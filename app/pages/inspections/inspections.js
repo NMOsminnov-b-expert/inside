@@ -2670,15 +2670,13 @@ export function mountInspections(host) {
     const fc = facetsOf(cur);
     const groups = [...new Set(SECS.map((x) => x.group))];
     const urgent = new Set(['Требует действия', 'Сроки']);
-    // Цвет группы — в шапке зоны меню и плитки обзора (03.12.2026 «Давай по нормальной цветовой гамме»).
-    const GK = { 'Требует действия': 'g-act', Сроки: 'g-due', 'Люди сегодня': 'g-ppl', Уведомления: 'g-ntf' };
     // «Обзор дня» (ответ пользователя 03.12.2026: «Сегодня выглядит сейчас очень слабо» — вариант «Обзор дня»): раздел
     // не выбран или опустел — обзор: плитки групп, «Требует действия» с формами на месте, «Люди сегодня».
     const overview = !SECS.some((x) => x.key === view.todaySec && x.list.length);
     const aside = `<aside class="ip-people" aria-label="Разделы «Сегодня»">
       <ul class="ip-people-list ip-note-kinds ip-today-secs">
         <li class="ip-person ip-today-ov ${overview ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="" aria-current="${overview}"><span class="ip-person-name">Обзор дня</span></button></li>
-        ${groups.map((g) => { const tot = SECS.filter((x) => x.group === g).reduce((s0, x) => s0 + x.list.length, 0); return `<li class="ip-today-zone ${GK[g]}" role="presentation">
+        ${groups.map((g) => { const tot = SECS.filter((x) => x.group === g).reduce((s0, x) => s0 + x.list.length, 0); return `<li class="ip-today-zone" role="presentation">
           <div class="ip-today-g">${esc(g)} <b>${tot}</b></div><ul class="ip-today-zl">
           ${SECS.filter((x) => x.group === g).map((x) => `<li class="ip-person ${!overview && x === cur ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="${x.key}" ${x.list.length ? '' : 'disabled'} aria-current="${!overview && x === cur}">
             <span class="ip-person-name">${esc(x.title)}</span><span class="ip-person-load"><span><b class="${x.list.length ? '' : 'is-zero'}">${x.list.length}</b></span></span></button></li>`).join('')}</ul></li>`; }).join('')}
@@ -2722,7 +2720,7 @@ export function mountInspections(host) {
         const xs = SECS.filter((x) => x.group === g);
         const tot = xs.reduce((s0, x) => s0 + x.list.length, 0);
         const on = xs.filter((x) => x.list.length);
-        return `<section class="ip-tov-tile ${GK[g]}" aria-label="${esc(g)}"><h3><span>${esc(g)}</span><b>${tot}</b></h3>
+        return `<section class="ip-tov-tile" aria-label="${esc(g)}"><h3><span>${esc(g)}</span><b>${tot}</b></h3>
           ${on.length ? `<ul>${on.map((x) => `<li><button type="button" class="ip-tov-sec" data-ip-today-sec="${x.key}"><span>${esc(x.title)}</span>
             <b class="${urgent.has(g) ? 'ip-today-hot' : ''}">${x.list.length}</b></button></li>`).join('')}</ul>` : '<p class="ip-hint">Нет</p>'}</section>`;
       }).join('');
