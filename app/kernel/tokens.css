@@ -620,4 +620,7 @@ input[list]::-webkit-calendar-picker-indicator{display:none !important}
   left:var(--gl-x);top:var(--gl-y);width:var(--gl-w);height:var(--gl-h);
   background:var(--gl-bg);border-radius:var(--gl-r);box-shadow:var(--gl-sh);
   transition:left .3s cubic-bezier(.3,.7,.2,1),top .3s cubic-bezier(.3,.7,.2,1),width .3s cubic-bezier(.3,.7,.2,1),height .3s cubic-bezier(.3,.7,.2,1)}
-[data-glide].is-gliding > .glide-hold{background:transparent!important;box-shadow:none!important;color:var(--gl-ink)!important;transition:none}
+/* Текст выбранной пилюли светлеет вместе с поездкой, а не по прибытии (03.12.2026 «Шрифт не сразу меняется»). */
+[data-glide].is-gliding > .glide-hold{background:transparent!important;box-shadow:none!important;transition:none;
+  animation:gl-ink .3s cubic-bezier(.3,.7,.2,1)}
+@keyframes gl-ink{from{color:var(--gl-ink)}}
