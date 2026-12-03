@@ -1634,34 +1634,56 @@ body[data-page="inspections"] .ip-picked-days .ell{white-space:normal;overflow:v
 /* «Сегодня» регионала: блоки утреннего обхода сеткой, строка — кнопка перехода (решение 05.11.2026). */
 /* «Сегодня» — разделами (26.11.2026: «Уходи от карточек! Нужны нормальные разделы!»): слева группы и разделы с
    числами, справа — список выбранного порциями. */
-body[data-page="inspections"] .ip-today-secs .ip-today-g{display:flex;align-items:center;gap:6px;margin:10px 0 2px;padding:0 10px;
+/* Меню зонами (03.12.2026 «есть проблемки с разделением на зоны даже в меню»): группа — своя зона с фоном, срочная
+   непустая — красноватая; выбранный пункт — белая плашка в зоне, без черты. */
+body[data-page="inspections"] .ip-today-secs{display:flex;flex-direction:column;gap:6px;padding:8px}
+body[data-page="inspections"] .ip-today-zone{padding:8px 4px 4px;border-radius:var(--radius-md);background:color-mix(in srgb,var(--slate-50) 60%,var(--panel))}
+body[data-page="inspections"] .ip-today-zone.is-hot{background:var(--red-50)}
+body[data-page="inspections"] .ip-today-zl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+body[data-page="inspections"] .ip-today-secs .ip-today-g{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:0 0 4px;padding:0 8px;
   font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-body[data-page="inspections"] .ip-today-secs .ip-today-g:first-child{margin-top:2px}
-body[data-page="inspections"] .ip-today-secs .ip-today-g b{font-weight:700;color:var(--ink)}
+body[data-page="inspections"] .ip-today-secs .ip-today-g b{font-weight:700;color:var(--ink);letter-spacing:0}
+body[data-page="inspections"] .ip-today-zone .ip-person:hover{background:color-mix(in srgb,var(--panel) 70%,transparent)}
+body[data-page="inspections"] .ip-today-secs .ip-today-ov{background:color-mix(in srgb,var(--slate-50) 60%,var(--panel))}
 /* Сводка разрезами, затем список (26.11.2026: «не утопить в данных, а показать сводку… тогда уже детализацию»;
    «Все сливается»): выбранный раздел и срочные числа заметнее, список узкий и по дням. */
-body[data-page="inspections"] .ip-todaysec .ip-person.on .ip-person-main{background:var(--blue-50);box-shadow:inset 3px 0 0 var(--blue-600);font-weight:600}
+body[data-page="inspections"] .ip-todaysec .ip-today-secs .ip-person.on{background:var(--panel);box-shadow:var(--card-sh)}
+body[data-page="inspections"] .ip-todaysec .ip-today-secs .ip-person.on .ip-person-main{color:var(--blue-700);font-weight:600}
 body[data-page="inspections"] .ip-today-secs .ip-today-hot{color:var(--danger)}
 body[data-page="inspections"] .ip-today-big{margin-left:8px;font-size:22px;font-weight:700;color:var(--blue-700);vertical-align:-1px}
-body[data-page="inspections"] .ip-today-body{display:flex;flex-direction:column;gap:18px}
-body[data-page="inspections"] .ip-tslices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;max-width:1100px}
-body[data-page="inspections"] .ip-tslice{background:var(--panel);border:1px solid var(--line-soft);border-radius:12px;padding:10px 10px 8px}
+body[data-page="inspections"] .ip-today-body{display:flex;flex-direction:column;gap:12px}
+body[data-page="inspections"] .ip-tslices{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;padding:8px;background:var(--panel);
+  border-radius:var(--radius-lg);box-shadow:var(--card-sh)}
+body[data-page="inspections"] .ip-tslice{min-width:0;padding:10px 8px 8px;border-radius:calc(var(--radius-lg) - 4px);background:color-mix(in srgb,var(--slate-50) 60%,var(--panel))}
+body[data-page="inspections"] .ip-tslice .ip-hint{margin:4px 8px 0}
 body[data-page="inspections"] .ip-tslice h3{margin:0 0 6px;padding:0 6px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 body[data-page="inspections"] .ip-tslice ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 body[data-page="inspections"] .ip-tslice-row{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:4px;column-gap:10px;align-items:center;width:100%;
-  padding:6px 8px;border:1px solid transparent;border-radius:8px;background:transparent;font:inherit;font-size:13px;color:var(--ink);text-align:left;cursor:pointer;
-  transition:background-color .15s,transform .15s}
-body[data-page="inspections"] .ip-tslice-row:hover{background:var(--fill-hover);transform:scale(1.01)}
-body[data-page="inspections"] .ip-tslice-row.on{background:var(--blue-50);border-color:var(--blue-600)}
+  padding:6px 8px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;color:var(--ink);text-align:left;cursor:pointer;
+  transition:background-color var(--dur-fast)}
+body[data-page="inspections"] .ip-tslice-row:hover{background:color-mix(in srgb,var(--panel) 70%,transparent)}
+body[data-page="inspections"] .ip-tslice-row.on{background:var(--panel);box-shadow:var(--card-sh);color:var(--blue-700);font-weight:600}
 body[data-page="inspections"] .ip-tslice-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body[data-page="inspections"] .ip-tslice-row b{font-weight:700}
-body[data-page="inspections"] .ip-tslice-bar{grid-column:1 / -1;height:4px;border-radius:999px;background:var(--line-soft);overflow:hidden}
+body[data-page="inspections"] .ip-tslice-bar{grid-column:1 / -1;height:4px;border-radius:999px;background:color-mix(in srgb,var(--slate-50) 40%,var(--line-soft));overflow:hidden}
 body[data-page="inspections"] .ip-tslice-bar i{display:block;height:100%;border-radius:inherit;background:var(--blue-600)}
-body[data-page="inspections"] .ip-today-detail{max-width:760px;display:flex;flex-direction:column;gap:8px}
-body[data-page="inspections"] .ip-today-dh{display:flex;align-items:center;gap:8px;font-size:14px}
-body[data-page="inspections"] .ip-today-detail .ip-note-day h3{margin:8px 0 4px;font-size:12px;font-weight:700;color:var(--muted)}
-body[data-page="inspections"] .ip-today-detail .ip-today-list{background:var(--panel);border:1px solid var(--line-soft);border-radius:12px;padding:4px}
-body[data-page="inspections"] .ip-today-pick{margin:0}
+body[data-page="inspections"] .ip-today-detail{flex:none;display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--panel);border-radius:var(--radius-lg);box-shadow:var(--card-sh)}
+body[data-page="inspections"] .ip-today-detail > .itoolbar{padding:0}
+body[data-page="inspections"] .ip-today-dh{display:flex;align-items:center;gap:8px;padding:2px 8px;font-size:14px}
+body[data-page="inspections"] .ip-today-detail .ip-note-day{padding:8px 4px 4px;border-radius:calc(var(--radius-lg) - 4px);background:color-mix(in srgb,var(--slate-50) 60%,var(--panel))}
+body[data-page="inspections"] .ip-today-detail .ip-note-day h3{margin:0 8px 4px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+body[data-page="inspections"] .ip-today-detail .ip-note-day .ip-today-row:hover{background:color-mix(in srgb,var(--panel) 70%,transparent)}
+body[data-page="inspections"] .ip-today-detail .ip-today-row{grid-template-columns:minmax(0,min(34%,360px)) minmax(0,1fr) auto;align-items:center}
+body[data-page="inspections"] .ip-today-detail .ip-today-s{grid-column:2}
+body[data-page="inspections"] .ip-today-detail .ip-today-c{grid-column:3;grid-row:1}
+body[data-page="inspections"] .ip-today-detail .ip-today-c .ip-fxs{justify-content:flex-end}
+body[data-page="inspections"] .ip-today-detail .ip-more{align-self:center}
+@media (max-width:1100px){body[data-page="inspections"] .ip-today-detail .ip-today-row{grid-template-columns:minmax(0,1fr) auto}
+  body[data-page="inspections"] .ip-today-detail .ip-today-s{grid-column:1}
+  body[data-page="inspections"] .ip-today-detail .ip-today-c{grid-column:2;grid-row:1 / span 2}}
+body[data-page="inspections"] .ip-today-pick{margin:0 4px}
+/* Узкий экран: меню над разделом — зоны в ряд, а не столбиком в полосе высотой 150. */
+@media (max-width:1100px){body[data-page="inspections"] .ip-today-secs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:start;max-height:220px}}
 @media (prefers-reduced-motion:reduce){body[data-page="inspections"] .ip-tslice-row{transition:none}}
 body[data-page="inspections"] .ip-today-b{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel, #fff);min-width:0}
 body[data-page="inspections"] .ip-today-b h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:13px;font-weight:600}
@@ -1670,7 +1692,8 @@ body[data-page="inspections"] .ip-today-n{min-width:22px;padding:0 6px;border-ra
 body[data-page="inspections"] .ip-today-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 body[data-page="inspections"] .ip-today-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;width:100%;padding:6px 8px;border:0;border-radius:8px;
   background:none;font:inherit;text-align:left;cursor:pointer;min-height:36px}
-body[data-page="inspections"] .ip-today-row:hover{background:var(--blue-50)}
+body[data-page="inspections"] .ip-today-row{transition:background-color var(--dur-fast)}
+body[data-page="inspections"] .ip-today-row:hover{background:var(--fill-hover)}
 body[data-page="inspections"] .ip-today-row:focus-visible{outline:2px solid var(--blue-600);outline-offset:1px}
 body[data-page="inspections"] .ip-today-a{font-size:12.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body[data-page="inspections"] .ip-today-s{grid-column:1;font-size:11.5px;color:var(--muted);min-width:0;overflow-wrap:anywhere}

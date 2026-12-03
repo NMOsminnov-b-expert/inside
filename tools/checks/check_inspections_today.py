@@ -40,6 +40,11 @@ def run(t):
     t.ck(groups == ['Требует действия', 'Сроки', 'Люди сегодня', 'Уведомления'], 'группы «Сегодня» не те: %s' % groups)
     pg.click('.ip-slice [data-ip-mode="all"]')
     t.wait_for('[data-ip-today-sec="hot"]')
+    # Меню зонами (03.12.2026 «есть проблемки с разделением на зоны даже в меню»): каждая группа — зона со своими
+    # разделами; «Горит срок» — в зоне «Сроки».
+    zones = pg.evaluate("() => [...document.querySelectorAll('.ip-today-zone')].map((z) => [z.querySelector('.ip-today-g').firstChild.textContent.trim(), z.querySelectorAll('[data-ip-today-sec]').length])")
+    t.ck(len(zones) == 4 and all(n > 0 for _, n in zones) and pg.locator('.ip-today-zone', has=pg.locator('[data-ip-today-sec="hot"]')).locator('.ip-today-g', has_text='Сроки').count() == 1,
+         'меню «Сегодня» не зонами по группам: %s' % zones)
 
     # «Обзор дня» (ответ пользователя 03.12.2026 «Сегодня выглядит сейчас очень слабо» — вариант «Обзор дня»): открыт по
     # умолчанию, отмечен один пункт слева; четыре плитки групп; первый запрос ЦОД — формой; выезжающие — с У и В.
@@ -68,6 +73,9 @@ def run(t):
     pg.click('[data-ip-today-sec="hot"]')
     hot = pg.locator('[data-ip-today-q="%s"]' % st['key'])
     t.ck(t.wait_until("(k) => !!document.querySelector('[data-ip-today-q=\"' + k + '\"]')", st['key']), 'объект со сроком сегодня не в «Горит срок»')
+    # «Выезжают» — с отметками отчётов У и В, как в обзоре.
+    pg.click('.ip-today-secs [data-ip-today-sec="trips"]')
+    t.ck(t.wait_until("() => document.querySelectorAll('[data-ip-today-day] .ip-fx').length >= 2"), 'в «Выезжают» нет отметок У и В')
     pg.click('[data-ip-today-sec="away"]')
     away = pg.locator('[data-ip-today-p="Айдай"]', has_text='переназначить')
     t.ck(t.wait_until("() => [...document.querySelectorAll('[data-ip-today-p]')].some((x) => x.textContent.includes('переназначить'))"),

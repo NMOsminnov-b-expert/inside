@@ -2608,6 +2608,8 @@ export function mountInspections(host) {
     // «Оно все поломается если будет 100500 граф в каждом блоке»): слева — разделы четырёх групп с числами (наверху
     // все четыре: требует действия, сроки, люди сегодня, уведомления), справа — список выбранного порциями, как в
     // «Журнале»; запросы ЦОД и переносы — с формой в строке.
+    // Отметки отчётов дня: У — утренний, В — вечерний.
+    const fx = (rep, miss, letter, what) => `<i class="ip-fx ${rep ? 'ok' : miss ? 'no' : 'wait'}" title="${esc(`${what}: ${rep ? 'сдан' : miss ? 'не сдан' : 'ещё не сдан'}`)}">${letter}</i>`;
     const noteRow = (n) => li(`data-ip-note="${esc(n.id)}"`, n.person || 'объект', n.text, n.date === todayD ? 'сегодня' : fmtDate(n.date));
     const byKind = (k) => late.filter((n) => n.kind === k);
     const noMorning = byKind('noMorning').filter((n) => n.date === todayD);
@@ -2635,7 +2637,7 @@ export function mountInspections(host) {
       sec('failed', 'Сроки', 'Осмотр не состоялся · 7 дн.', failedN, noteRow, 'За неделю все осмотры состоялись.', nText),
       sec('handed', 'Сроки', 'Сдано неполным · 7 дн.', handN, noteRow, 'За неделю неполных сдач нет.', nText),
       sec('trips', 'Люди сегодня', 'Выезжают', trips, ({ p, r }) => li(`data-ip-today-day="${esc(p.name)}"`, p.name, `${r.trips} ${r.trips === 1 ? 'выезд' : r.trips < 5 ? 'выезда' : 'выездов'}`,
-        r.morning ? `утренний ${esc(reportTime(r.morning.at))}` : r.missingMorning ? '<b class="ip-late">нет утреннего</b>' : 'утренний ещё не сдан'), 'На сегодня выездов не назначено.', (x) => x.p.name),
+        `<span class="ip-fxs">${fx(r.morning, r.missingMorning, 'У', 'Утренний отчёт')}${fx(r.evening, r.missingEvening, 'В', 'Вечерний отчёт')}</span>`), 'На сегодня выездов не назначено.', (x) => x.p.name),
       sec('noMorning', 'Люди сегодня', 'Без утреннего отчёта', noMorning, noteRow, 'Утренние отчёты сданы.', nText),
       sec('away', 'Люди сегодня', 'Отсутствуют', away, ({ p, ab, n }) => li(`data-ip-today-p="${esc(p.name)}"`, p.name, absenceLabel(ab.kind) + (ab.to && ab.to !== todayD ? ` до ${fmtDate(ab.to)}` : ''),
         n ? `<b class="ip-late">выездов на сегодня ${n} — переназначить</b>` : ''), 'Все осмотрщики на месте.', (x) => x.p.name),
@@ -2673,10 +2675,11 @@ export function mountInspections(host) {
     const overview = !SECS.some((x) => x.key === view.todaySec && x.list.length);
     const aside = `<aside class="ip-people" aria-label="Разделы «Сегодня»">
       <ul class="ip-people-list ip-note-kinds ip-today-secs">
-        <li class="ip-person ${overview ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="" aria-current="${overview}"><span class="ip-person-name">Обзор дня</span></button></li>
-        ${groups.map((g) => `<li class="ip-today-g" role="presentation">${esc(g)} <b>${SECS.filter((x) => x.group === g).reduce((s0, x) => s0 + x.list.length, 0)}</b></li>
+        <li class="ip-person ip-today-ov ${overview ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="" aria-current="${overview}"><span class="ip-person-name">Обзор дня</span></button></li>
+        ${groups.map((g) => { const tot = SECS.filter((x) => x.group === g).reduce((s0, x) => s0 + x.list.length, 0); return `<li class="ip-today-zone ${tot && urgent.has(g) ? 'is-hot' : ''}" role="presentation">
+          <div class="ip-today-g">${esc(g)} <b>${tot}</b></div><ul class="ip-today-zl">
           ${SECS.filter((x) => x.group === g).map((x) => `<li class="ip-person ${!overview && x === cur ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="${x.key}" ${x.list.length ? '' : 'disabled'} aria-current="${!overview && x === cur}">
-            <span class="ip-person-name">${esc(x.title)}</span><span class="ip-person-load"><span><b class="${x.list.length && urgent.has(g) ? 'ip-today-hot' : ''}">${x.list.length}</b></span></span></button></li>`).join('')}`).join('')}
+            <span class="ip-person-name">${esc(x.title)}</span><span class="ip-person-load"><span><b class="${x.list.length && urgent.has(g) ? 'ip-today-hot' : ''}">${x.list.length}</b></span></span></button></li>`).join('')}</ul></li>`; }).join('')}
       </ul>
     </aside>`;
     // Небольшой раздел (до 8) или без разрезов — сразу список; иначе — сводка, список — по строке разреза.
@@ -2730,7 +2733,6 @@ export function mountInspections(host) {
       const actBox = (x) => box(x.key, x.title, x.list.length, `<ul class="ip-today-list">${x.list.slice(0, ACT_N).map(x.row).join('')}</ul>`);
       const left = ['dq', 'mv'].map(secOf).filter((x) => x.list.length).map(actBox).join('');
       // Люди сегодня: выезжающие с отметками отчётов (У — утренний, В — вечерний) и отсутствующие с выездами на сегодня.
-      const fx = (rep, miss, letter, what) => `<i class="ip-fx ${rep ? 'ok' : miss ? 'no' : 'wait'}" title="${esc(`${what}: ${rep ? 'сдан' : miss ? 'не сдан' : 'ещё не сдан'}`)}">${letter}</i>`;
       const P_N = 12;
       const awayN = away.filter((x) => x.n);
       const people0 = trips.slice(0, P_N).map(({ p, r }) => `<li><button type="button" class="ip-tov-p" data-ip-today-day="${esc(p.name)}">
@@ -2756,7 +2758,7 @@ export function mountInspections(host) {
         ${cur.key === 'fresh' ? '<div class="ip-head-act"><button type="button" class="btn btn-ghost btn-sm" data-ip-section="notes">Все уведомления</button></div>' : ''}
       </header>
       <div class="ip-card-body ip-today-body">
-        ${summary ? `<div class="ip-tslices">${summary}</div>
+        ${summary ? `<div class="ip-tslices" aria-label="Сводка">${summary}</div>
           <div class="itoolbar ip-toolbar ip-today-q">${search('Найти в разделе: адрес, ЕНИ, учреждение, ФИО, текст')}</div>` : ''}
         ${showList ? `<div class="ip-today-detail">
           ${!small ? `<div class="ip-today-dh"><b>${sl ? esc(DIM_ONE[sl.dim]) + ': ' + esc(sl.dim === 'day' ? dayWord(sl.val) : sl.val) : 'Найдено'}</b> · ${found.length}
