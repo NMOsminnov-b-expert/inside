@@ -22,6 +22,8 @@ import { mountInstitutions } from '../pages/institutions/institutions.js';
 // (kernel/inspectionTab.js) — до первой карточки. Прежде её подгружал экран
 // осмотрщика #/insp, убранный 16.11.2026 (осмотрщики — приложение «Осмотр»).
 import '../pages/inspection/results.js';
+// Поездка выбранной пилюли переключателей (data-glide) — на весь макет.
+import './glide.js';
 import { mountInspections } from '../pages/inspections/inspections.js';
 import { mountScans } from '../pages/scans/scans.js';
 import { mountOsmotr } from '../pages/osmotr/osmotr.js';

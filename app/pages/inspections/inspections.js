@@ -595,7 +595,7 @@ export function mountInspections(host) {
   // вместо трёх). Числа — по срезу, те же, что в списках.
   function queueSwitchHTML(nQueue, nLive) {
     const b = (k, label, n) => `<button type="button" role="tab" data-ip-team="${k}" aria-selected="${view.tab === k}" aria-pressed="${view.tab === k}">${label} <b>${n}</b></button>`;
-    return `<div class="ip-seg ip-qswitch" role="tablist" aria-label="Очередь">${b('queue', 'К назначению', nQueue)}${b('assigned', 'Назначено', nLive)}</div>`;
+    return `<div class="ip-seg ip-qswitch" data-glide="queue" role="tablist" aria-label="Очередь">${b('queue', 'К назначению', nQueue)}${b('assigned', 'Назначено', nLive)}</div>`;
   }
 
   // Строка среза — рядом с меню.
@@ -606,7 +606,7 @@ export function mountInspections(host) {
   function sliceHTML() {
     const mine = myPeople();
     return `<div class="ip-isl ip-slice" role="group" aria-label="Срез">
-      <div class="ip-seg" role="group" aria-label="Чьи осмотрщики">
+      <div class="ip-seg" data-glide="mine" role="group" aria-label="Чьи осмотрщики">
         <button type="button" data-ip-mode="mine" aria-pressed="${view.peopleMode === 'mine'}" title="Закреплены за вами — «Ответственное лицо» в профиле">Мои <b>${mine.size}</b></button>
         <button type="button" data-ip-mode="all" aria-pressed="${view.peopleMode === 'all'}">Все <b>${people.filter((p) => !p.fired).length}</b></button></div>
       <select class="select ip-slice-region ${view.region ? 'on' : ''}" data-ip-region aria-label="Область"><option value="">Все области</option>
@@ -755,7 +755,7 @@ export function mountInspections(host) {
   }
 
   // Оглавление карточки — ссылки на блоки, а не вкладки: щелчок прокручивает к блоку.
-  const jumpsHTML = (attr, cur, items) => `<nav class="ip-jumps" aria-label="Разделы карточки">${items.map(([k, label]) =>
+  const jumpsHTML = (attr, cur, items) => `<nav class="ip-jumps" data-glide="${attr}" aria-label="Разделы карточки">${items.map(([k, label]) =>
     `<button type="button" class="ip-jump-b ${cur === k ? 'on' : ''}" ${attr}="${k}" aria-current="${cur === k}">${esc(label)}</button>`).join('')}</nav>`;
   const tile = (label, value, cls = '', hint = '') => `<div class="ip-tile ${cls}" ${hint ? `title="${esc(hint)}"` : ''}><span>${label}</span><b>${value}</b></div>`;
 
@@ -962,15 +962,15 @@ export function mountInspections(host) {
     const cur = blocks.find(([k]) => k === view.personTab) || blocks[0];
     const body = onRoute ? routeHTML(me) : `<section class="ip-pblock" data-ip-block="${cur[0]}" aria-label="${esc(cur[1])}">${cur[2]()}</section>`;
     return `<section class="ip-work ip-card" aria-label="${esc(me.name)}">
-      <header class="ip-card-head ${onRoute ? 'ip-card-head-route' : ''}">
+      <header class="ip-card-head ${onRoute ? 'ip-card-head-route' : 'ip-phead'}">
         ${onRoute ? '<button type="button" class="btn btn-ghost btn-sm ip-back" data-ip-ptab="profile" title="Личная карточка осмотрщика">‹ Карточка</button>' : ''}
         <div class="ip-card-title"><h1>${esc(me.name)}</h1>
-          <p class="ip-card-contacts">${me.fired ? '<span class="ip-badge off">уволен</span> ' : me.away ? `<span class="ip-badge away">${esc(me.away.label.toLowerCase())} до ${esc(me.away.to.split('-').reverse().join('.'))}</span> ` : ''}${prof.phone ? `<a href="tel:${esc(tel)}">${esc(prof.phone)}</a>` : '<span class="ip-muted">телефон не указан</span>'}
-            ${whatsappLink(me.name) ? ` · <a href="${esc(whatsappLink(me.name))}" target="_blank" rel="noopener" class="ip-wa">WhatsApp</a>` : ''}
-            ${/^https?:\/\//.test(prof.waGroup || '') ? ` · <a href="${esc(prof.waGroup)}" target="_blank" rel="noopener" class="ip-wa" title="Группа WhatsApp области">Группа WhatsApp</a>` : ''}
-            ${(() => { const d = poaDaysLeft(me.name); return d !== null && d <= 14 ? ` · <span class="ip-badge ${d < 0 ? 'off' : 'away'}">${d < 0 ? 'доверенность истекла' : `доверенность: ${d} дн.`}</span>` : ''; })()}
-            · ${prof.email ? `<a href="mailto:${esc(prof.email)}">${esc(prof.email)}</a>` : '<span class="ip-muted">почта не указана</span>'}
-            · ${esc(me.regions.join(', ') || 'область не указана')}${me.derived && me.regions.length ? ' <span class="ip-muted">(по объектам)</span>' : ''}</p></div>
+          <p class="ip-card-contacts">${me.fired ? '<span class="ip-badge off">уволен</span>' : me.away ? `<span class="ip-badge away">${esc(me.away.label.toLowerCase())} до ${esc(me.away.to.split('-').reverse().join('.'))}</span>` : ''}${prof.phone ? `<a class="ip-cc" href="tel:${esc(tel)}">${esc(prof.phone)}</a>` : '<span class="ip-cc ip-muted">телефон не указан</span>'}
+            ${whatsappLink(me.name) ? `<a href="${esc(whatsappLink(me.name))}" target="_blank" rel="noopener" class="ip-cc ip-wa">WhatsApp</a>` : ''}
+            ${/^https?:\/\//.test(prof.waGroup || '') ? `<a href="${esc(prof.waGroup)}" target="_blank" rel="noopener" class="ip-cc ip-wa" title="Группа WhatsApp области">Группа WhatsApp</a>` : ''}
+            ${(() => { const d = poaDaysLeft(me.name); return d !== null && d <= 14 ? `<span class="ip-badge ${d < 0 ? 'off' : 'away'}">${d < 0 ? 'доверенность истекла' : `доверенность: ${d} дн.`}</span>` : ''; })()}
+            ${prof.email ? `<a class="ip-cc" href="mailto:${esc(prof.email)}">${esc(prof.email)}</a>` : '<span class="ip-cc ip-muted">почта не указана</span>'}
+            <span class="ip-cc">${esc(me.regions.join(', ') || 'область не указана')}${me.derived && me.regions.length ? ' <span class="ip-muted">(по объектам)</span>' : ''}</span></p></div>
         ${onRoute
     // На «Маршруте» счётчики и «Назначить объекты» не повторяются: они в списке слева и в карточке (пользователь
     // 24.11.2026: «идет дублирование»); управление днём — сразу под шапкой («панели ниже перенести наверх»).
@@ -978,10 +978,11 @@ export function mountInspections(host) {
     : `<div class="ip-tiles ip-tiles-head">${tile('В работе', me.live)}${tile('Просрочено', me.late, me.late ? 'warn' : '')}
           ${tile('Свободно', `${me.free} дн.`, '', 'Рабочих дней без плановых осмотров из ближайших 10')}${tile('За 30 дн.', me.done, '', 'Законченных назначений')}</div>
         <div class="ip-head-act">
-          <button class="btn btn-primary btn-sm" data-ip-assign-to="${esc(me.name)}">Назначить объекты</button>
+          <button class="btn btn-primary" data-ip-assign-to="${esc(me.name)}">Назначить объекты</button>
         </div>`}
       </header>
-      ${onRoute ? '' : jumpsHTML('data-ip-ptab', cur[0], blocks.map(([k, l]) => [k, l.split(' · ')[0]]).concat([['route', 'Маршрут →']]))}
+      ${onRoute ? '' : `<div class="ip-ptabs">${jumpsHTML('data-ip-ptab', cur[0], blocks.map(([k, l]) => [k, l.split(' · ')[0]]))}
+        <button type="button" class="btn btn-ghost btn-sm ip-route-b" data-ip-ptab="route" title="Маршрут осмотрщика на карте">Маршрут на карте ›</button></div>`}
       <div class="ip-card-body">${body}</div>
     </section>`;
   }
@@ -1929,7 +1930,7 @@ export function mountInspections(host) {
         <div class="ip-card-title"><h1>Все осмотрщики</h1><p class="ip-card-contacts">${list.length} · ${esc(view.region || 'все области')}</p></div>
         <div class="ip-tiles ip-tiles-head">${tile('В работе', sum('live'))}${tile('Просрочено', sum('late'), sum('late') ? 'warn' : '')}
           ${tile('Свободных дней', sum('free'), '', 'Сумма рабочих дней без плановых осмотров из ближайших 10')}${tile('За 30 дн.', sum('done'))}</div>
-        <div class="ip-seg ip-allview" role="group" aria-label="Вид">${ALL_GROUPS.map(([k, l, ks]) => `<button type="button" data-ip-atab="${ks[0]}" aria-pressed="${g[0] === k}">${l}</button>`).join('')}</div>
+        <div class="ip-seg ip-allview" data-glide="allview" role="group" aria-label="Вид">${ALL_GROUPS.map(([k, l, ks]) => `<button type="button" data-ip-atab="${ks[0]}" aria-pressed="${g[0] === k}">${l}</button>`).join('')}</div>
       </header>
       ${many ? jumpsHTML('data-ip-atab', view.allTab, g[2].map((k) => [k, BLOCK[k][0].split(' · ')[0]])) : ''}
       <div class="ip-card-body">${top}${body}</div>
@@ -3193,7 +3194,7 @@ export function mountInspections(host) {
            24.11.2026: «Сегодня планирование и т.д. … переносим заместо плейсхолдера Осмотры. Туда же остальные
            пилюли»); узел — в странице (обработчики раздела), место — по полосе (placeTop). -->
       <div class="ip-topline">
-        <nav class="ip-isl ip-sections" role="tablist" aria-label="Режимы осмотров">
+        <nav class="ip-isl ip-sections" data-glide="sections" role="tablist" aria-label="Режимы осмотров">
           ${top('today', 'Сегодня')}${top('assign', 'Планирование')}${top('people', 'Люди')}${top('cadastre', 'Кадастр')}${top('history', `Журнал <b class="ip-tab-n" title="Событий по срезу">${(() => { const mine = myPeople(); return eventsOf().filter((e) => personInSlice(e.person, mine)).length; })()}</b>`)}
         </nav>
         ${sliceHTML()}

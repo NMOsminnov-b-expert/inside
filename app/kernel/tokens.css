@@ -610,3 +610,14 @@ input[list]::-webkit-calendar-picker-indicator{display:none !important}
 .apop-x:focus-visible{outline:2px solid var(--blue-600);outline-offset:1px}
 .apop-b{padding:12px 14px;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .apop-f{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:8px 12px;border-top:1px solid var(--line)}
+
+/* Поездка заливки выбранной пилюли (kernel/glide.js, 03.12.2026 «пилюли пускай ездят а не телепортируются»):
+   заливка — псевдоэлемент группы под пилюлями, место — переменными --gl-*; пилюля до прибытия без заливки.
+   position — через :where, чтобы не перебить группы-островки с position:absolute/fixed. */
+:where([data-glide].is-gliding){position:relative}
+[data-glide].is-gliding{isolation:isolate}
+[data-glide].is-gliding::before{content:"";position:absolute;z-index:-1;pointer-events:none;
+  left:var(--gl-x);top:var(--gl-y);width:var(--gl-w);height:var(--gl-h);
+  background:var(--gl-bg);border-radius:var(--gl-r);box-shadow:var(--gl-sh);
+  transition:left .3s cubic-bezier(.3,.7,.2,1),top .3s cubic-bezier(.3,.7,.2,1),width .3s cubic-bezier(.3,.7,.2,1),height .3s cubic-bezier(.3,.7,.2,1)}
+[data-glide].is-gliding > .glide-hold{background:transparent!important;box-shadow:none!important;color:var(--gl-ink)!important;transition:none}

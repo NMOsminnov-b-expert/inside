@@ -37,7 +37,9 @@ def run(t):
     blocks = lambda: pg.eval_on_selector_all('[data-ip-block]', 'els => els.map((e) => e.dataset.ipBlock)')
     t.ck(blocks() == ['trips'], 'в карточке не один раздел: %s' % blocks())
     tabs = pg.eval_on_selector_all('.ip-jumps [data-ip-ptab]', 'els => els.map((e) => e.dataset.ipPtab)')
-    t.ck(tabs == ['profile', 'car', 'trips', 'plan', 'assigns', 'reports', 'stats', 'route'], 'разделы карточки не те: %s' % tabs)
+    t.ck(tabs == ['profile', 'car', 'trips', 'plan', 'assigns', 'reports', 'stats'], 'разделы карточки не те: %s' % tabs)
+    # «Маршрут» — отдельной кнопкой справа от разделов, не разделом (03.12.2026: шапка карточки).
+    t.ck(pg.locator('.ip-ptabs > [data-ip-ptab="route"]').count() == 1, 'нет кнопки «Маршрут на карте» рядом с разделами')
     calm = "() => document.getAnimations().every((a) => a.playState !== 'running')"
     t.wait_until(calm)
     head_y = pg.evaluate("() => document.querySelector('.ip-card-head').getBoundingClientRect().top")
