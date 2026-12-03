@@ -2711,6 +2711,8 @@ export function mountInspections(host) {
     const sub = `Сегодня, ${esc(wd)}, ${esc(fmtDate(todayD))}${[view.peopleMode === 'mine' ? 'мои осмотрщики' : '', view.region, view.inst ? `учреждение «${view.inst}»` : ''].filter(Boolean).map((x) => ' · ' + esc(x)).join('')}`;
     if (overview) {
       const secOf = (k) => SECS.find((x) => x.key === k);
+      // Сводка — одной панелью, четыре группы рядом; высота — по содержимому (03.12.2026: «Разделяем на удобные разделы
+      // БЕЗ кучи пустого места!», «Подчеркивания не используем»).
       const tiles = groups.map((g) => {
         const xs = SECS.filter((x) => x.group === g);
         const tot = xs.reduce((s0, x) => s0 + x.list.length, 0);
@@ -2722,9 +2724,11 @@ export function mountInspections(host) {
       // Первым раскрыт запрос ЦОД, иначе — перенос.
       autoOpen = todayOpen ? '' : ((dqs[0] || moves[0] || {}).id || '');
       const ACT_N = 3;
-      const acts = ['dq', 'mv', 'early', 'hot'].map(secOf).filter((x) => x.list.length).map((x) => `<section class="ip-tov-act" aria-label="${esc(x.title)}">
-          <h3>${esc(x.title)} <b class="ip-tov-n">${x.list.length}</b>${x.list.length > ACT_N ? `<button type="button" class="btn btn-ghost btn-sm" data-ip-today-sec="${x.key}">все ${x.list.length}</button>` : ''}</h3>
-          <ul class="ip-today-list">${x.list.slice(0, ACT_N).map(x.row).join('')}</ul></section>`).join('');
+      // Раздел — своя панель по содержимому: заголовок с числом, до трёх строк, «все N».
+      const box = (key, title, n, body, all = n > ACT_N) => `<section class="ip-tov-box" aria-label="${esc(title)}">
+          <h3>${esc(title)} <b class="ip-tov-n">${n}</b>${all ? `<button type="button" class="btn btn-ghost btn-sm" data-ip-today-sec="${key}">все ${n}</button>` : ''}</h3>${body}</section>`;
+      const actBox = (x) => box(x.key, x.title, x.list.length, `<ul class="ip-today-list">${x.list.slice(0, ACT_N).map(x.row).join('')}</ul>`);
+      const left = ['dq', 'mv'].map(secOf).filter((x) => x.list.length).map(actBox).join('');
       // Люди сегодня: выезжающие с отметками отчётов (У — утренний, В — вечерний) и отсутствующие с выездами на сегодня.
       const fx = (rep, miss, letter, what) => `<i class="ip-fx ${rep ? 'ok' : miss ? 'no' : 'wait'}" title="${esc(`${what}: ${rep ? 'сдан' : miss ? 'не сдан' : 'ещё не сдан'}`)}">${letter}</i>`;
       const P_N = 12;
@@ -2734,16 +2738,15 @@ export function mountInspections(host) {
           <span class="ip-fxs">${fx(r.morning, r.missingMorning, 'У', 'Утренний отчёт')}${fx(r.evening, r.missingEvening, 'В', 'Вечерний отчёт')}</span></button></li>`).join('')
         + awayN.map(({ p, ab, n }) => `<li><button type="button" class="ip-tov-p is-away" data-ip-today-p="${esc(p.name)}">
           <span class="ip-tov-pn">${esc(p.name)}</span><span class="ip-muted">${esc(absenceLabel(ab.kind))}</span><b class="ip-late">выездов ${n} — переназначить</b></button></li>`).join('');
+      const right = (people0 ? box('trips', 'Люди сегодня', trips.length + awayN.length, `<ul class="ip-tov-people">${people0}</ul>`, trips.length > P_N) : '')
+        + ['hot', 'early'].map(secOf).filter((x) => x.list.length).map(actBox).join('');
+      const cols = left && right ? `<div class="ip-tov-cols"><div class="ip-tov-col">${left}</div><div class="ip-tov-col">${right}</div></div>`
+        : `<div class="ip-tov-col">${left || right || '<p class="ip-hint">Запросов ЦОД, переносов, горящих сроков и выездов на сегодня нет.</p>'}</div>`;
       const card0 = `<section class="ip-work ip-card ip-today ip-tov" aria-label="Обзор дня">
         <header class="ip-card-head"><div class="ip-card-title"><h1>Обзор дня</h1><p class="ip-card-contacts">${sub}</p></div></header>
         <div class="ip-card-body ip-today-body">
           <div class="ip-tov-tiles">${tiles}</div>
-          <div class="ip-tov-cols">
-            <section class="ip-tov-col" aria-label="Требует действия"><h2 class="ip-tov-h">Требует действия</h2>
-              <div class="ip-tov-scroll">${acts || '<p class="ip-hint">Запросов ЦОД, переносов, досрочных без назначения и горящих сроков нет.</p>'}</div></section>
-            <section class="ip-tov-col" aria-label="Люди сегодня"><h2 class="ip-tov-h">Люди сегодня${trips.length > P_N ? ` <button type="button" class="btn btn-ghost btn-sm" data-ip-today-sec="trips">все ${trips.length}</button>` : ''}</h2>
-              <div class="ip-tov-scroll">${people0 ? `<ul class="ip-tov-people">${people0}</ul>` : '<p class="ip-hint">На сегодня выездов не назначено.</p>'}</div></section>
-          </div>
+          ${cols}
         </div></section>`;
       return { cls: 'ip-peoplesec ip-todaysec', html: aside + card0 };
     }
