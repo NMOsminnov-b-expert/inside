@@ -53,6 +53,13 @@ def run(t):
     t.ck(pg.locator('.ip-tov-people .ip-tov-p').count() > 0 and pg.locator('.ip-tov-people .ip-fx').count() >= 2,
          'в обзоре нет выезжающих с отметками У и В')
     t.ck(pg.locator('.ip-tov-p.is-away', has_text='переназначить').count() >= 1, 'в обзоре нет отсутствующего с выездом')
+    # По высоте экрана (03.12.2026 «приходится прокручивать… а тут и вовсе разрез»): тело обзора не прокручивается,
+    # плитки целиком в нём; прокрутка — только внутри колонок.
+    pg.set_viewport_size({'width': 1600, 'height': 900})
+    fit = pg.evaluate("""() => { const b = document.querySelector('.ip-tov .ip-card-body'), r = b.getBoundingClientRect();
+      const tl = [...document.querySelectorAll('.ip-tov-tile')].every((x) => { const q = x.getBoundingClientRect(); return q.top >= r.top && q.bottom <= r.bottom; });
+      return { over: b.scrollHeight - b.clientHeight, tl }; }""")
+    t.ck(fit['over'] <= 1 and fit['tl'], '«Обзор дня» не по высоте экрана: %s' % fit)
     pg.click('.ip-tov-tile [data-ip-today-sec="hot"]')
     t.ck(t.wait_until("() => !document.querySelector('.ip-tov') && document.querySelector('.ip-today-secs [data-ip-today-sec=\"hot\"][aria-current=\"true\"]')"),
          'раздел в плитке обзора не открыл раздел')

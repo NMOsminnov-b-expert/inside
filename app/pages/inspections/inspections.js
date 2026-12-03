@@ -2577,28 +2577,32 @@ export function mountInspections(host) {
     // видеть. И крестики уехали»); из запроса — в карточку объекта и к назначению («Нужно уметь перейти в карточку»).
     // «К назначению» — только у объекта, который стоит в очереди (иначе экран снимал отборы и открывал другой объект).
     const inQueueKeys = new Set(queueBase(all).map((x) => x.typeId + '|' + x.id));
-    const dqField = (k, label, v, wide = false) => `<label class="field ip-dq-f ${wide ? 'wide' : ''}"><span>${label}</span>
+    const dqField = (k, label, v) => `<label class="field ip-dq-f ip-dq-f-${k}"><span>${label}</span>
         <input class="input" data-ip-dq-k="${k}" value="${esc(v || '')}" autocomplete="off" ${k === 'date' ? 'type="date"' : ''}></label>`;
+    // Компактно (03.12.2026 «Надо оформление доработать… приходится прокручивать»): «Подтвердить» и «Отклонить» — в шапке
+    // запроса; документы — таблицей, строка на документ, подписи столбцов — над первой строкой; все поля на виду.
     const dqLi = (r) => `<li class="ip-today-dq" data-ip-dq="${esc(r.id)}">
-      <span class="ip-today-a">ЦОД просит получить на месте — ${r.rows.length} ${r.rows.length === 1 ? 'документ' : r.rows.length < 5 ? 'документа' : 'документов'}</span>
-      <span class="ip-today-s">Запрос № ${esc(String(r.no))} · ${esc((objOf(r.typeId, r.ocId) || {}).title || r.title || '—')}</span>
-      <span class="ip-today-s">${esc(r.by || '—')} · ${esc(fmtDate(String(r.at).slice(0, 10)))}</span>
-      ${r.note ? `<span class="ip-dq-note">${esc(r.note)}</span>` : ''}
-      <span class="ip-dq-links"><a class="btn btn-ghost btn-sm" href="${esc(build({ typeId: r.typeId, ocId: r.ocId }))}">Карточка объекта</a>
-        ${inQueueKeys.has(r.typeId + '|' + r.ocId) ? `<button type="button" class="btn btn-ghost btn-sm" data-ip-today-q="${esc(r.typeId + '|' + r.ocId)}">К назначению</button>` : ''}</span>
-      <span class="ip-dq-rows">${r.rows.map((x, i) => `<span class="ip-dq-row" data-ip-dq-row="${i}">
-        <span class="ip-dq-rh"><b>Документ ${i + 1}</b>${x.party ? ` · <span title="${esc(docReqRowLabel(x))}">участник: ${esc(x.party.name || '—')}</span>` : ''}
-          <button type="button" class="isearch-clear ip-dq-x" data-ip-dq-del="${i}" aria-label="Убрать документ ${esc(x.type)}" title="Убрать">×</button></span>
-        ${dqField('type', 'Вид документа', x.type, true)}${dqField('no', '№', x.no)}${dqField('date', 'Дата', x.date)}
-        ${dqField('issuer', 'Кем выдан', x.issuer, true)}${dqField('note', 'Примечание', x.note, true)}</span>`).join('')}</span>
-      <span class="ip-today-acts"><button type="button" class="btn btn-ghost btn-sm" data-ip-dq-add>+ документ</button>
-        <button type="button" class="btn btn-primary btn-sm" data-ip-dq-ok>Подтвердить</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-ip-dq-no aria-expanded="${dqRefusing === r.id}">Отклонить</button></span>
+      <div class="ip-dq-head"><div class="ip-dq-what">
+        <span class="ip-today-a">ЦОД просит получить на месте — ${r.rows.length} ${r.rows.length === 1 ? 'документ' : r.rows.length < 5 ? 'документа' : 'документов'}</span>
+        <span class="ip-today-s">Запрос № ${esc(String(r.no))} · ${esc((objOf(r.typeId, r.ocId) || {}).title || r.title || '—')}</span>
+        <span class="ip-today-s">${esc(r.by || '—')} · ${esc(fmtDate(String(r.at).slice(0, 10)))}</span></div>
+        <span class="ip-today-acts"><button type="button" class="btn btn-primary btn-sm" data-ip-dq-ok>Подтвердить</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-ip-dq-no aria-expanded="${dqRefusing === r.id}">Отклонить</button></span></div>
       ${dqRefusing === r.id ? `<span class="ip-today-why"><label for="ip-dq-why-${esc(r.id)}">Причина отказа</label>
         <input class="input" id="ip-dq-why-${esc(r.id)}" data-ip-dq-why autocomplete="off" placeholder="Например: документ уже есть в учреждении">
         <span class="ip-err" data-ip-dq-err role="alert"></span>
         <span class="ip-today-acts"><button type="button" class="btn btn-danger btn-sm" data-ip-dq-refuse>Отклонить запрос</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-ip-dq-cancel>Отмена</button></span></span>` : ''}</li>`;
+        <button type="button" class="btn btn-ghost btn-sm" data-ip-dq-cancel>Отмена</button></span></span>` : ''}
+      ${r.note ? `<span class="ip-dq-note">${esc(r.note)}</span>` : ''}
+      <span class="ip-dq-rows">${r.rows.map((x, i) => `<span class="ip-dq-row" data-ip-dq-row="${i}">
+        <b class="ip-dq-i" aria-label="Документ ${i + 1}">${i + 1}</b>
+        ${dqField('type', 'Вид документа', x.type)}${dqField('no', '№', x.no)}${dqField('date', 'Дата', x.date)}
+        ${dqField('issuer', 'Кем выдан', x.issuer)}${dqField('note', 'Примечание', x.note)}
+        <button type="button" class="isearch-clear ip-dq-x" data-ip-dq-del="${i}" aria-label="Убрать документ ${esc(x.type)}" title="Убрать">×</button>
+        ${x.party ? `<span class="ip-dq-rh" title="${esc(docReqRowLabel(x))}">участник: ${esc(x.party.name || '—')}</span>` : ''}</span>`).join('')}</span>
+      <span class="ip-dq-links"><button type="button" class="btn btn-ghost btn-sm" data-ip-dq-add>+ документ</button>
+        <a class="btn btn-ghost btn-sm" href="${esc(build({ typeId: r.typeId, ocId: r.ocId }))}">Карточка объекта</a>
+        ${inQueueKeys.has(r.typeId + '|' + r.ocId) ? `<button type="button" class="btn btn-ghost btn-sm" data-ip-today-q="${esc(r.typeId + '|' + r.ocId)}">К назначению</button>` : ''}</span></li>`;
     const li = (attr, a, b, c = '') => `<li><button type="button" class="ip-today-row" ${attr}><span class="ip-today-a">${esc(a)}</span><span class="ip-today-s">${esc(b)}</span>${c ? `<span class="ip-today-c">${c}</span>` : ''}</button></li>`;
     // «Сегодня» — разделами, а не карточками (пользователь 26.11.2026: «Уходи от карточек! Нужны нормальные разделы!»;
     // «Оно все поломается если будет 100500 граф в каждом блоке»): слева — разделы четырёх групп с числами (наверху
@@ -2719,7 +2723,7 @@ export function mountInspections(host) {
       autoOpen = todayOpen ? '' : ((dqs[0] || moves[0] || {}).id || '');
       const ACT_N = 3;
       const acts = ['dq', 'mv', 'early', 'hot'].map(secOf).filter((x) => x.list.length).map((x) => `<section class="ip-tov-act" aria-label="${esc(x.title)}">
-          <h3>${esc(x.title)} <b>${x.list.length}</b>${x.list.length > ACT_N ? `<button type="button" class="btn btn-ghost btn-sm" data-ip-today-sec="${x.key}">все ${x.list.length}</button>` : ''}</h3>
+          <h3>${esc(x.title)} <b class="ip-tov-n">${x.list.length}</b>${x.list.length > ACT_N ? `<button type="button" class="btn btn-ghost btn-sm" data-ip-today-sec="${x.key}">все ${x.list.length}</button>` : ''}</h3>
           <ul class="ip-today-list">${x.list.slice(0, ACT_N).map(x.row).join('')}</ul></section>`).join('');
       // Люди сегодня: выезжающие с отметками отчётов (У — утренний, В — вечерний) и отсутствующие с выездами на сегодня.
       const fx = (rep, miss, letter, what) => `<i class="ip-fx ${rep ? 'ok' : miss ? 'no' : 'wait'}" title="${esc(`${what}: ${rep ? 'сдан' : miss ? 'не сдан' : 'ещё не сдан'}`)}">${letter}</i>`;
@@ -2735,10 +2739,10 @@ export function mountInspections(host) {
         <div class="ip-card-body ip-today-body">
           <div class="ip-tov-tiles">${tiles}</div>
           <div class="ip-tov-cols">
-            <div class="ip-tov-col"><h2 class="ip-tov-h">Требует действия</h2>
-              ${acts || '<p class="ip-hint">Запросов ЦОД, переносов, досрочных без назначения и горящих сроков нет.</p>'}</div>
-            <div class="ip-tov-col"><h2 class="ip-tov-h">Люди сегодня${trips.length > P_N ? ` <button type="button" class="btn btn-ghost btn-sm" data-ip-today-sec="trips">все ${trips.length}</button>` : ''}</h2>
-              ${people0 ? `<ul class="ip-tov-people">${people0}</ul>` : '<p class="ip-hint">На сегодня выездов не назначено.</p>'}</div>
+            <section class="ip-tov-col" aria-label="Требует действия"><h2 class="ip-tov-h">Требует действия</h2>
+              <div class="ip-tov-scroll">${acts || '<p class="ip-hint">Запросов ЦОД, переносов, досрочных без назначения и горящих сроков нет.</p>'}</div></section>
+            <section class="ip-tov-col" aria-label="Люди сегодня"><h2 class="ip-tov-h">Люди сегодня${trips.length > P_N ? ` <button type="button" class="btn btn-ghost btn-sm" data-ip-today-sec="trips">все ${trips.length}</button>` : ''}</h2>
+              <div class="ip-tov-scroll">${people0 ? `<ul class="ip-tov-people">${people0}</ul>` : '<p class="ip-hint">На сегодня выездов не назначено.</p>'}</div></section>
           </div>
         </div></section>`;
       return { cls: 'ip-peoplesec ip-todaysec', html: aside + card0 };
