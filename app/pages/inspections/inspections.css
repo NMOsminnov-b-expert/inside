@@ -1681,7 +1681,13 @@ body[data-page="inspections"] .ip-today-detail > .itoolbar{padding:0}
 body[data-page="inspections"] .ip-today-dh{display:flex;align-items:center;gap:8px;padding:2px 8px;font-size:14px}
 body[data-page="inspections"] .ip-today-detail .ip-note-day{padding:8px 4px 4px;border:1px solid var(--line-soft);border-radius:calc(var(--radius-lg) - 4px);background:var(--fill-head)}
 body[data-page="inspections"] .ip-today-detail .ip-note-day h3{margin:0 8px 4px;font-size:12.5px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--blue-700)}
-body[data-page="inspections"] .ip-today-detail .ip-note-day .ip-today-row:hover{background:color-mix(in srgb,var(--panel) 70%,transparent)}
+/* Строка списка — своей плашкой с рамкой (03.12.2026 «Тут строки стоит тоже выделять»): в простом списке — на голубоватом
+   фоне, в зоне дня — белая; наведение — голубая подсветка. */
+body[data-page="inspections"] .ip-today-detail .ip-today-list{gap:6px}
+body[data-page="inspections"] .ip-today-detail .ip-today-row{min-height:40px;border:1px solid var(--line-soft);background:var(--fill-head);transition:background-color var(--dur-fast),border-color var(--dur-fast)}
+body[data-page="inspections"] .ip-today-detail .ip-note-day .ip-today-row{background:var(--panel)}
+body[data-page="inspections"] .ip-today-detail .ip-today-row:hover,body[data-page="inspections"] .ip-today-detail .ip-note-day .ip-today-row:hover{background:var(--blue-50);border-color:var(--blue-200)}
+body[data-page="inspections"] .ip-today-detail .ip-note-day .ip-today-list{padding:0 4px 4px}
 body[data-page="inspections"] .ip-today-detail .ip-today-row{grid-template-columns:minmax(0,min(34%,360px)) minmax(0,1fr) auto;align-items:center}
 body[data-page="inspections"] .ip-today-detail .ip-today-s{grid-column:2}
 body[data-page="inspections"] .ip-today-detail .ip-today-c{grid-column:3;grid-row:1}
@@ -1953,7 +1959,14 @@ body[data-page="inspections"] .ip-mlog{list-style:none;margin:0;padding:0;displa
 /* Средние экраны (до 1400 px): верхняя строка не помещалась до меню пользователя — поиск уходил под колокольчик. */
 @media (max-width:1400px){body[data-page="inspections"] .ip-topline .ip-slice .select{width:120px}
   body[data-page="inspections"] .ip-topline .ip-sections .itab{padding:0 7px}}
-body[data-page="inspections"] .ip-today-q{max-width:760px}
+/* Поиск и фильтры списка раздела — одной строкой на всю ширину (03.12.2026 «Есть список — нужен поиск и фильтрация»). */
+body[data-page="inspections"] .ip-today-q{margin:0;flex-wrap:wrap;gap:8px}
+body[data-page="inspections"] .ip-today-q .isearch{flex:1 1 320px;min-width:0;max-width:none}
+body[data-page="inspections"] .ip-today-q .ip-filter{flex:0 1 220px;min-width:160px}
+body[data-page="inspections"] .ip-cad-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+body[data-page="inspections"] .ip-cad-f .ip-filter{min-width:0;width:100%}
+body[data-page="inspections"] .ip-notes-q{margin:0 0 10px}
+body[data-page="inspections"] .ip-cad-f .ip-filter.on,body[data-page="inspections"] .ip-today-q .ip-filter.on{border-color:var(--blue-600);background-color:var(--blue-50);color:var(--blue-700);font-weight:600}
 
 /* «Сегодня» — «Обзор дня» (03.12.2026): сводка одной панелью, ниже — разделы панелями по содержимому, без растяжки
    на высоту и без черт и подчёркиваний («Подчеркивания не используем. Разделяем на удобные разделы БЕЗ кучи пустого

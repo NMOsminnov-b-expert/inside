@@ -63,3 +63,18 @@ def run(t):
     pg.reload()
     t.wait_for('[data-ip-section]')
     t.ck(pg.locator('[data-ip-section="notes"] .ip-unread').count() == 0, 'прочитанное не пережило перезагрузку')
+
+    # Поиск и фильтр по осмотрщику (03.12.2026 «Есть список — нужен поиск и фильтрация»): фильтр оставляет записи
+    # осмотрщика (их число — в строке списка), поиск без совпадений — «Под отбор ничего не нашлось».
+    pg.click('[data-ip-section="notes"]')
+    pg.click('[data-ip-notes-kind=""]')
+    if t.ck(pg.locator('[data-ip-notes-person]').count() == 1 and pg.locator('[data-ip-notes-q]').count() == 1, 'у «Уведомлений» нет поиска и фильтра по осмотрщику'):
+        want = pg.evaluate("(sel) => +document.querySelector(sel).options[1].textContent.split('· ').pop()", '[data-ip-notes-person]')
+        who = pg.evaluate("() => document.querySelector('[data-ip-notes-person]').options[1].value")
+        pg.select_option('[data-ip-notes-person]', index=1)
+        t.ck(t.wait_until("(k) => document.querySelectorAll('.ip-note').length === +k", str(want)), 'фильтр по осмотрщику: строк %d, а не %d' % (pg.locator('.ip-note').count(), want))
+        t.ck(all(who in x for x in pg.eval_on_selector_all('.ip-note .ip-note-who', 'els => els.map((e) => e.textContent)')), 'в отборе чужие уведомления')
+        pg.select_option('[data-ip-notes-person]', index=0)
+        pg.fill('[data-ip-notes-q]', 'нет-такого-текста-xyz')
+        t.ck(t.wait_until("() => !document.querySelector('.ip-note') && /Под отбор/.test(document.querySelector('.ip-card-body').textContent)"), 'поиск по уведомлениям не отбирает')
+        pg.fill('[data-ip-notes-q]', '')

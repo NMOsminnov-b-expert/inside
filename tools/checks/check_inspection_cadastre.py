@@ -139,6 +139,18 @@ def run(t):
         t.ck(t.wait_until("(id) => /закрыт/.test(document.querySelector('[data-ip-cad=\"' + id + '\"]')?.textContent || '')", rid), 'закрытый запрос не помечен «закрыт» в списке')
         pg.click('[data-ip-cad-reopen="%s"]' % rid)
         t.ck(t.wait_for('[data-ip-cad-close="%s"]' % rid), '«Открыть снова» не вернуло запрос в работу')
+        # Поиск и фильтры списка запросов (03.12.2026 «Есть список — нужен поиск и фильтрация»): по виду — столько
+        # запросов, сколько в строке фильтра; поиск по номеру находит запрос; без совпадений — «Под отбор».
+        if t.ck(pg.locator('[data-ip-cad-list-q]').count() == 1 and pg.locator('[data-ip-cad-st]').count() == 1 and pg.locator('[data-ip-cad-kind]').count() == 1,
+                'у списка запросов нет поиска и фильтров'):
+            want = pg.evaluate("(sel) => +document.querySelector(sel).options[1].textContent.split('· ').pop()", '[data-ip-cad-kind]')
+            pg.select_option('[data-ip-cad-kind]', index=1)
+            t.ck(t.wait_until("(k) => document.querySelectorAll('[data-ip-cad]').length === +k", str(want)), 'фильтр по виду запроса не отобрал')
+            pg.select_option('[data-ip-cad-kind]', index=0)
+            pg.fill('[data-ip-cad-list-q]', 'нет-такого-xyz')
+            t.ck(t.wait_until("() => !document.querySelector('[data-ip-cad]') && /Под отбор/.test(document.querySelector('.ip-people-list').textContent)"), 'поиск запросов не отбирает')
+            pg.fill('[data-ip-cad-list-q]', '')
+            t.wait_for('[data-ip-cad="%s"]' % rid)
         os.remove(out)
         t.ck(pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'страница прокручивается вбок')
     finally:

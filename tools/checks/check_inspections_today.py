@@ -76,6 +76,7 @@ def run(t):
     # «Выезжают» — с отметками отчётов У и В, как в обзоре.
     pg.click('.ip-today-secs [data-ip-today-sec="trips"]')
     t.ck(t.wait_until("() => document.querySelectorAll('[data-ip-today-day] .ip-fx').length >= 2"), 'в «Выезжают» нет отметок У и В')
+    t.ck(pg.locator('.ip-today-q [data-ip-q]').count() == 1 and pg.locator('[data-ip-today-f="rep"]').count() == 1, 'у списка «Выезжают» нет поиска и фильтра по отчёту')
     pg.click('[data-ip-today-sec="away"]')
     away = pg.locator('[data-ip-today-p="Айдай"]', has_text='переназначить')
     t.ck(t.wait_until("() => [...document.querySelectorAll('[data-ip-today-p]')].some((x) => x.textContent.includes('переназначить'))"),
@@ -111,5 +112,22 @@ def run(t):
         t.wait_for('.ip-today-detail .ip-today-list > li')
         t.ck(pg.locator('.ip-today-detail .ip-today-list > li').count() == n,
              'строка сводки не открыла список своих записей (%d): %s' % (n, pg.evaluate("() => [document.querySelectorAll('.ip-today-detail .ip-today-list > li').length, (document.querySelector('.ip-today-dh') || {}).textContent]")))
+        # Фильтры сочетаются (03.12.2026 «везде добавь возможность фильтрации. Есть список — нужен поиск и фильтрация»):
+        # к строке сводки — второй признак выпадающим списком; в списке — записи под оба, число в шапке списка — их.
+        rows = "() => document.querySelectorAll('.ip-today-detail .ip-today-list > li').length"
+        # Выпадающий список ядро заменяет кнопкой с классами селекта — отмеченный фильтр это .ip-filter.on.
+        dim1 = pg.locator('[data-ip-today-slice]').first.get_attribute('data-ip-today-slice').split('|')[0]
+        dim2 = pg.evaluate("(d1) => { const s = [...document.querySelectorAll('[data-ip-today-f]')].find((x) => x.dataset.ipTodayF !== d1 && x.options.length > 1); return s ? s.dataset.ipTodayF : null; }", dim1)
+        if t.ck(dim2, 'у большого раздела нет второго фильтра'):
+            pg.select_option('[data-ip-today-f="%s"]' % dim2, index=1)
+            t.wait_until("() => document.querySelectorAll('.ip-today-q .ip-filter.on').length === 2")
+            both = pg.evaluate(r"() => [document.querySelectorAll('.ip-today-detail .ip-today-list > li').length, document.querySelector('.ip-today-dh').textContent.replace(/\s+/g, ' ')]")
+            m = __import__('re').search(r'· (\d+)', both[1])
+            t.ck(m and int(m.group(1)) == both[0] and both[0] <= n and both[1].count(':') == 2, 'два фильтра не сочетаются: %s' % both)
+            pg.click('.ip-today-dh [data-ip-today-slice=""]')
+            t.wait_until("() => !document.querySelector('.ip-today-detail')")
+            want = int(pg.evaluate("(d) => document.querySelector('[data-ip-today-f=\"' + d + '\"]').options[1].textContent.split('· ').pop()", dim2))
+            pg.select_option('[data-ip-today-f="%s"]' % dim2, index=1)
+            t.ck(t.wait_until("(k) => document.querySelectorAll('.ip-today-detail .ip-today-list > li').length === +k", str(want)), 'фильтр выпадающим списком не отобрал записи: %s из %s' % (pg.evaluate(rows), want))
         pg.click('.ip-today-dh [data-ip-today-slice=""]')
         t.ck(t.wait_until("() => !document.querySelector('.ip-today-detail')"), '«Снять отбор» не вернул сводку')
