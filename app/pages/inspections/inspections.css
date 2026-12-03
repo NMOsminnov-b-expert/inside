@@ -1928,9 +1928,11 @@ body[data-page="inspections"] .ip-today-q{max-width:760px}
    места!»); разделяют фон и отступы. Прокрутка, если нужна, гаснет у верхнего края, а не режет. */
 body[data-page="inspections"] .ip-tov .ip-card-body{padding:12px 4px 12px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 12px);mask-image:linear-gradient(to bottom,transparent 0,#000 12px)}
 body[data-page="inspections"] .ip-tov .ip-today-body{display:flex;flex-direction:column;gap:12px}
-body[data-page="inspections"] .ip-tov-tiles{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 20px;padding:12px 14px;
+body[data-page="inspections"] .ip-tov-tiles{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;padding:8px;
   background:var(--panel);border-radius:var(--radius-lg);box-shadow:var(--card-sh)}
-body[data-page="inspections"] .ip-tov-tile{display:flex;flex-direction:column;gap:2px;min-width:0}
+/* Группа сводки — своей зоной: подложка внутри панели, без линий (03.12.2026 «подобные моменты тоже надо зонировать»); срочная — тёплый оттенок. */
+body[data-page="inspections"] .ip-tov-tile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 8px 8px;border-radius:calc(var(--radius-lg) - 4px);background:color-mix(in srgb,var(--slate-50) 60%,var(--panel))}
+body[data-page="inspections"] .ip-tov-tile.is-hot{background:var(--red-50)}
 body[data-page="inspections"] .ip-tov-tile h3{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 6px 4px;font-size:11.5px;font-weight:700;
   letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 body[data-page="inspections"] .ip-tov-tile h3 b{font-size:22px;line-height:1;letter-spacing:0;color:var(--ink)}
@@ -1939,7 +1941,7 @@ body[data-page="inspections"] .ip-tov-tile ul{list-style:none;margin:0;padding:0
 body[data-page="inspections"] .ip-tov-tile .ip-hint{margin:0 6px}
 body[data-page="inspections"] .ip-tov-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:3px 6px;border:0;border-radius:8px;
   background:transparent;font:inherit;font-size:13px;color:var(--ink);text-align:left;cursor:pointer;transition:background var(--dur-fast),scale var(--dur-fast) var(--ease-spring)}
-body[data-page="inspections"] .ip-tov-sec:hover{background:var(--fill-hover);scale:1.02}
+body[data-page="inspections"] .ip-tov-sec:hover{background:var(--panel);scale:1.02}
 body[data-page="inspections"] .ip-tov-sec span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body[data-page="inspections"] .ip-tov-cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:12px;align-items:start}
 body[data-page="inspections"] .ip-tov-col{display:flex;flex-direction:column;gap:12px;min-width:0}
