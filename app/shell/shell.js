@@ -1,7 +1,7 @@
 import { $, esc } from '../kernel/dom.js';
 import { testDataOn, setTestDataOn } from '../kernel/testData.js';
 import { createScope } from '../kernel/scope.js';
-import { MENU_HREF, ARCHIVE_HREF, DOCS_HREF, DICTS_HREF, INST_HREF, OSMOTR_HREF, INSPECTIONS_HREF, SCANS_HREF, ANALYTICS_HREF } from '../kernel/router.js';
+import { MENU_HREF, ARCHIVE_HREF, DOCS_HREF, DICTS_HREF, INST_HREF, OSMOTR_HREF, INSPECTIONS_HREF, SCANS_HREF } from '../kernel/router.js';
 import { session, seesEverything, seesInspectors, myInstitutions, ROLES, roleLabel } from '../kernel/session.js';
 import { registerPersisted } from '../kernel/persist.js';
 import { scanCounts } from '../kernel/scanQueue.js';
@@ -106,7 +106,6 @@ function bindNav() {
       if (b.dataset.nav === 'insp') location.hash = INSPECTIONS_HREF;
       if (b.dataset.nav === 'insp-field') location.hash = OSMOTR_HREF;
       if (b.dataset.nav === 'scans') location.hash = SCANS_HREF;
-      if (b.dataset.nav === 'analytics') location.hash = ANALYTICS_HREF;
     };
   });
 

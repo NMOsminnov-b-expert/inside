@@ -11,7 +11,7 @@
 
 Данные — не в git (пользователь 16.11.2026: «Запрещаем их отправку»):
 документы docs/, карточки data/local/, ответы Кадастра и Дарека
-(tools/checks/fixtures/, app/data/analytics/), граф знаний (knowledge/,
+(tools/checks/fixtures/), граф знаний (knowledge/,
 .claude/knowledge-graph/), архивы и таблицы. pre-commit не даёт их добавить
 или изменить (убрать из git можно), pre-push не отправляет коммиты, в
 которых они есть. Уже лежащее в истории на GitHub остаётся там.
@@ -29,7 +29,7 @@ import subprocess
 import sys
 
 ROOT = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip()
-FORBIDDEN = re.compile(r'^(docs/|data/local/|tools/checks/fixtures/|app/data/analytics/|knowledge/|\.claude/knowledge-graph/)'
+FORBIDDEN = re.compile(r'^(docs/|data/local/|tools/checks/fixtures/|knowledge/|\.claude/knowledge-graph/)'
                        r'|\.(zip|rar|7z|xlsx|docx)$', re.I)
 ZERO = '0' * 40
 NUL = chr(0)

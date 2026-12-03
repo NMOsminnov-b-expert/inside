@@ -52,9 +52,55 @@ const VERSION = 3;
 const LEGACY_VERSION = 2;
 
 // Больше этого в localStorage не кладём: браузер даёт около 5 МБ на источник, и
-// при переполнении запись падает целиком. Молча терять данные нельзя, поэтому
-// говорим об этом в консоль — в макете это единственный канал.
+// при переполнении запись падает целиком. Снимок больше предела уходит в
+// IndexedDB (сотни мегабайт), а в localStorage остаётся метка «снимок там»
+// (03.12.2026: предел 4 МБ срабатывал у пользователя, данные переставали
+// сохраняться). Пока снимок меньше — всё как прежде, одной строкой в localStorage.
+// Выключатель «inside.persist.max» (байты) — только для сценария проверки: так
+// перенос в IndexedDB проверяется без четырёх мегабайт данных.
 const MAX_BYTES = 4 * 1024 * 1024;
+const maxBytes = () => { try { return Number(localStorage.getItem('inside.persist.max')) || MAX_BYTES; } catch (e) { return MAX_BYTES; } };
+
+// Части снятых разделов: в снимок больше не переписываются. «analytics.aimaks» —
+// расчёты вкладки «Аналитика» (снята 03.12.2026: «Снеси вообще вкладку
+// аналитики… Ее данные тоже снеси»).
+const DROPPED = new Set(['analytics.aimaks']);
+
+// --- IndexedDB: снимок больше предела --------------------------------------
+const IDB_NAME = 'inside-data';
+const IDB_STORE = 'snapshot';
+let dbp = null;
+function openDb() {
+  if (!dbp) {
+    dbp = new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB недоступен')); return; }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    dbp.catch(() => { dbp = null; });
+  }
+  return dbp;
+}
+function idb(mode, fn) {
+  return openDb().then((d) => new Promise((resolve, reject) => {
+    const t = d.transaction(IDB_STORE, mode);
+    const req = fn(t.objectStore(IDB_STORE));
+    t.oncomplete = () => resolve(req ? req.result : undefined);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error);
+  }));
+}
+const idbGet = (key) => idb('readonly', (st) => st.get(key));
+const idbPut = (key, value) => idb('readwrite', (st) => st.put(value, key));
+
+// Метка в localStorage: { v, idb: время записи }. Время меняется с каждой
+// записью — соседние вкладки получают событие storage и забирают снимок.
+function markerOf(raw) {
+  if (!raw || raw.length > 200) return null;
+  try { const p = JSON.parse(raw); return p && p.v === VERSION && p.idb && !p.data ? p : null; } catch (e) { return null; }
+}
 
 // Общие части снимка — записи ОЦ, контакты узлов учреждений
 // (kernel/contacts.js), свои шаблоны машин (modules/vehicle/templates.js) и
@@ -153,7 +199,7 @@ function readSnapshot() {
   loaded = { local: {}, mine: {}, legacy: {} };
 
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = stored;
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.v === VERSION && parsed.data) {
@@ -175,7 +221,7 @@ function readSnapshot() {
     // Сохранённое не читается (испортилось) — начинаем с засева, но снимок не
     // стираем: первый же щелчок перезаписал бы его, и без сервера макета свои
     // правки пропали бы безвозвратно.
-    try { putAside(localStorage.getItem(KEY), 'снимок не читается'); } catch (x) { /* хранилище недоступно */ }
+    try { putAside(stored, 'снимок не читается'); } catch (x) { /* хранилище недоступно */ }
   }
 
   try { localStorage.removeItem(LEGACY_CIVIL); } catch (e) { /* хранилище недоступно */ }
@@ -198,11 +244,28 @@ export const takeLoadProblem = () => { const p = loadProblem; loadProblem = ''; 
 function putAside(raw, why) {
   if (!raw) return;
   const key = KEY + ':broken:' + new Date().toISOString();
-  try { localStorage.setItem(key, raw); } catch (e) { /* места нет — останется только предупреждение */ }
+  // Большой снимок в localStorage не поместится — откладывается в IndexedDB под тем же ключом.
+  try { localStorage.setItem(key, raw); } catch (e) { idbPut(key, raw).catch(() => { /* места нет — останется только предупреждение */ }); }
   localStorage.removeItem(KEY);
   loadProblem = `Сохранённые в браузере данные не прочитаны (${why}). Они отложены в «${key}».`;
   console.warn('[persist] ' + loadProblem);
 }
+
+// Сохранённый снимок — строкой, до первой регистрации источника (как файлы
+// сотрудников выше): по метке он читается из IndexedDB, а это только асинхронно.
+async function loadStored() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { return null; }
+  if (!markerOf(raw)) return raw;
+  try {
+    const big = await idbGet(KEY);
+    if (typeof big === 'string') return big;
+  } catch (e) { /* ниже — предупреждение */ }
+  loadProblem = 'Сохранённые данные не найдены в хранилище браузера (IndexedDB) — открыт исходный набор данных.';
+  console.warn('[persist] ' + loadProblem);
+  return null;
+}
+const stored = await loadStored();
 
 // Свои правки и строки записей, с которыми они сравниваются при записи.
 const mine = () => readSnapshot().mine;
@@ -379,7 +442,7 @@ export function saveNow({ leaving = false } = {}) {
   // Части модулей, которые ещё не загружались, переписываются как были: иначе
   // первое же сохранение до открытия модуля стёрло бы их.
   const data = {};
-  Object.entries(readSnapshot().local).forEach(([name, v]) => { if (!sources.has(name)) data[name] = v; });
+  Object.entries(readSnapshot().local).forEach(([name, v]) => { if (!sources.has(name) && !DROPPED.has(name)) data[name] = v; });
   sources.forEach(({ snapshot }, name) => {
     try {
       if (isShared(name)) collectEdits(name, snapshot());
@@ -395,7 +458,8 @@ export function saveNow({ leaving = false } = {}) {
     const legacy = readSnapshot().legacy;
     const text = JSON.stringify({ v: VERSION, data, mine: mine(), ...(Object.keys(legacy).length ? { legacy } : {}) });
     // Граница — в байтах (UTF-8), а не в символах: кириллица занимает по два.
-    if (new Blob([text]).size > MAX_BYTES) {
+    if (new Blob([text]).size > maxBytes() && typeof indexedDB !== 'undefined') return saveBig(text);
+    if (new Blob([text]).size > maxBytes()) {
       // Что разрослось — три самые тяжёлые части (26.11.2026: предел сработал у пользователя, а не в чистом браузере;
       // без названия части не понять, чьи данные чистить).
       const mb = (x) => `${(new Blob([JSON.stringify(x)]).size / 1024 / 1024).toFixed(1)} МБ`;
@@ -405,6 +469,7 @@ export function saveNow({ leaving = false } = {}) {
       return false;
     }
     localStorage.setItem(KEY, text);
+    bigSeq++;   // запоздавшая запись в IndexedDB не должна сменить этот снимок меткой
     lastSaved = new Date();
     document.dispatchEvent(new CustomEvent('inside:saved', { detail: lastSaved }));
     return true;
@@ -412,6 +477,22 @@ export function saveNow({ leaving = false } = {}) {
     fail('storage', 'Не удалось сохранить данные в браузере.', e);
     return false;
   }
+}
+
+// Снимок больше предела — в IndexedDB; метка в localStorage ставится после
+// записи и только для последней: до того действует прежний снимок. Запись
+// асинхронная — при уходе со страницы браузер обычно её завершает, но не обещает;
+// правки на сервере макета это не задевает (свой файл уходит отдельно).
+let bigSeq = 0;
+function saveBig(text) {
+  const seq = ++bigSeq;
+  idbPut(KEY, text).then(() => {
+    if (seq !== bigSeq) return;
+    localStorage.setItem(KEY, JSON.stringify({ v: VERSION, idb: new Date().toISOString() }));
+    lastSaved = new Date();
+    document.dispatchEvent(new CustomEvent('inside:saved', { detail: lastSaved }));
+  }).catch((e) => fail('storage', 'Не удалось сохранить данные в браузере.', e));
+  return true;
 }
 
 export function scheduleSave(delay = 400) {
@@ -438,7 +519,12 @@ function listen() {
   document.addEventListener('inside:rendered', () => scheduleSave());
 
   // Соседняя вкладка записала снимок — забираем её правки.
-  window.addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) syncFrom(e.newValue); });
+  // Метка «снимок в IndexedDB» — снимок забирается оттуда.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue) return;
+    if (!markerOf(e.newValue)) { syncFrom(e.newValue); return; }
+    idbGet(KEY).then((big) => { if (typeof big === 'string') syncFrom(big); }).catch(() => { /* снимок не прочитан — придёт со следующей записью */ });
+  });
 
   // Уход со страницы — сохраняем всегда: правка могла прийти без события.
   window.addEventListener('beforeunload', () => {

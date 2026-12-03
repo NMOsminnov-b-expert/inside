@@ -227,3 +227,57 @@ def run(t):
     }""" % KEY)
     t.ck(not blob_saved,
          'ссылка на файл (blob:) попала в снимок — после перезагрузки она ведёт в никуда')
+
+    # --- 7. снимок больше предела — в IndexedDB ------------------------------
+    #
+    # 03.12.2026: предел localStorage (4 МБ) срабатывал у пользователя, и данные
+    # переставали сохраняться. Теперь снимок больше предела уходит в IndexedDB,
+    # в localStorage — метка; меньше предела — снова строкой в localStorage.
+    # Предел снижается выключателем «inside.persist.max», чтобы не набирать 4 МБ.
+    # Заодно — часть снятой вкладки «Аналитика» (analytics.aimaks) в снимок не
+    # переписывается.
+    t.open(CIVIL, wait='[data-oc-head]')
+    pg.evaluate("""async () => {
+      const store = await import('./app/modules/civil/data/store.js');
+      store.getRecord('oc-cv-1').purposeTP = 'ДО-ПЕРЕНОСА';
+      (await import('./app/kernel/persist.js')).saveNow();
+    }""")
+    # Снимок правится на странице без приложения: приложение при уходе
+    # переписывает его своим.
+    origin = pg.evaluate('() => location.origin')
+    pg.goto(origin + '/data/local/manifest.json')
+    pg.evaluate("""(k) => {
+      const s = JSON.parse(localStorage.getItem(k));
+      s.data['analytics.aimaks'] = [{ code: '1-03-07', name: 'Проверочный а.а.' }];
+      localStorage.setItem(k, JSON.stringify(s));
+      localStorage.setItem('inside.persist.max', '2000');
+    }""", KEY)
+    t.open(CIVIL, wait='[data-oc-head]')
+    t.ck(_purpose(t, 'civil', 'oc-cv-1') == 'ДО-ПЕРЕНОСА', 'снимок из localStorage не прочитан')
+    pg.evaluate("""async () => {
+      const store = await import('./app/modules/civil/data/store.js');
+      store.getRecord('oc-cv-1').purposeTP = 'В-INDEXEDDB';
+      (await import('./app/kernel/persist.js')).saveNow();
+    }""")
+    marked = t.wait_until("""(k) => { const raw = localStorage.getItem(k) || ''; return raw.length < 200 && /"idb"/.test(raw); }""", KEY)
+    t.ck(marked, 'снимок больше предела не ушёл в IndexedDB: в localStorage нет метки')
+
+    pg.reload()
+    t.wait_for('[data-oc-head]')
+    t.ck(_purpose(t, 'civil', 'oc-cv-1') == 'В-INDEXEDDB', 'снимок из IndexedDB не прочитан после перезагрузки')
+    big = pg.evaluate("""(k) => new Promise((resolve) => {
+      const req = indexedDB.open('inside-data', 1);
+      req.onsuccess = () => { const g = req.result.transaction('snapshot').objectStore('snapshot').get(k);
+        g.onsuccess = () => { const s = JSON.parse(g.result || '{}'); resolve({ data: Object.keys(s.data || {}), mine: Object.keys(s.mine || {}) }); }; };
+      req.onerror = () => resolve(null);
+    })""", KEY)
+    t.ck(big and 'records.civil' in big['mine'], 'в снимке IndexedDB нет правок записей: %s' % big)
+    t.ck(big and 'analytics.aimaks' not in big['data'], 'часть снятой «Аналитики» осталась в снимке: %s' % big)
+
+    # Предел снова обычный — снимок возвращается строкой в localStorage.
+    pg.evaluate("""async () => {
+      localStorage.removeItem('inside.persist.max');
+      (await import('./app/kernel/persist.js')).saveNow();
+    }""")
+    back = pg.evaluate("(k) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); return !!(s.data && s.mine && !s.idb); }", KEY)
+    t.ck(back, 'снимок меньше предела не вернулся в localStorage')

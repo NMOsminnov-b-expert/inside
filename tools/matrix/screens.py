@@ -90,10 +90,6 @@ _add('Осмотрщик · Запросы документов', 'osmotry', 'in
 _add('Осмотрщик · Планы', 'osmotry', 'insp', '#/osmotr?v=plans', '.om-app[data-v="plans"] .om-days', _OM_TOUCH)
 _add('Осмотрщик · Инструкции', 'osmotry', 'insp', '#/osmotr?v=instr', '.om-app[data-v="instr"]', _OM_TOUCH)
 
-# Аналитика · Земли по айыл аймакам (04.11.2026): Дарек и Кадастр — записанными
-# ответами (harness: map.darek.kg, use_cadastre_fixture).
-_add('Аналитика · Земли по айыл аймакам', 'analytics', 'rm', '#/analytics', '.an-page',
-     ('app/pages/analytics/', 'app/kernel/landStats.js', 'app/kernel/darekAdmin.js', 'app/kernel/mapgl.js'))
 
 # Реестры объектов оценки — три пункта меню вместо вкладок (как в рабочей системе, 23.11.2026; запись графа
 # maket-v-format-rabochey-sistemy-…).

@@ -13,7 +13,7 @@
 // здесь обходятся данные вкладки.
 import { $, esc } from '../kernel/dom.js';
 import { sortedTypes } from '../kernel/registry.js';
-import { build, MENU_HREF, DOCS_HREF, DICTS_HREF, INST_HREF, OSMOTR_HREF, INSPECTIONS_HREF, SCANS_HREF, ANALYTICS_HREF, ARCHIVE_HREF } from '../kernel/router.js';
+import { build, MENU_HREF, DOCS_HREF, DICTS_HREF, INST_HREF, OSMOTR_HREF, INSPECTIONS_HREF, SCANS_HREF, ARCHIVE_HREF } from '../kernel/router.js';
 import { profileNames } from '../kernel/inspections.js';
 import { scanQueue } from '../kernel/scanQueue.js';
 
@@ -29,7 +29,6 @@ const SECTIONS = [
   ['Сканы с осмотров', 'разбор документов и ответов кадастра', SCANS_HREF, 'разбор скан'],
   ['Документы', 'поиск по всем документам', DOCS_HREF, 'реестр документов'],
   ['Учреждения', 'дерево учреждений', INST_HREF, 'министерство подвед'],
-  ['Аналитика', 'земли по айыл аймакам', ANALYTICS_HREF, 'земля участки'],
   ['Архив', 'архивные объекты', ARCHIVE_HREF, ''],
   ['Справочники', 'перечни значений', DICTS_HREF, 'словари'],
 ];
