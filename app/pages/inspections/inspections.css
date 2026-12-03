@@ -1913,3 +1913,30 @@ body[data-page="inspections"] .ip-mlog{list-style:none;margin:0;padding:0;displa
 @media (max-width:1400px){body[data-page="inspections"] .ip-topline .ip-slice .select{width:120px}
   body[data-page="inspections"] .ip-topline .ip-sections .itab{padding:0 7px}}
 body[data-page="inspections"] .ip-today-q{max-width:760px}
+
+/* «Сегодня» — «Обзор дня» (03.12.2026): плитки групп, «Требует действия» с формами на месте, «Люди сегодня». */
+body[data-page="inspections"] .ip-tov .ip-today-body{display:flex;flex-direction:column;gap:12px;max-width:1400px}
+body[data-page="inspections"] .ip-tov-cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:20px;align-items:start}
+body[data-page="inspections"] .ip-tov-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (max-width:1100px){body[data-page="inspections"] .ip-tov-cols{grid-template-columns:minmax(0,1fr)}}
+body[data-page="inspections"] .ip-tov-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+body[data-page="inspections"] .ip-tov-tile{padding:12px 12px 8px;background:var(--panel);border-radius:var(--radius-lg);box-shadow:var(--card-sh);min-width:0}
+body[data-page="inspections"] .ip-tov-tile h3{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 6px;font-size:11.5px;font-weight:700;
+  letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+body[data-page="inspections"] .ip-tov-tile h3 b{font-size:22px;letter-spacing:0;color:var(--ink)}
+body[data-page="inspections"] .ip-tov-tile.is-hot h3 b{color:var(--danger)}
+body[data-page="inspections"] .ip-tov-tile ul{list-style:none;margin:0;padding:0}
+body[data-page="inspections"] .ip-tov-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:5px 6px;border:0;border-radius:8px;
+  background:transparent;font:inherit;font-size:13px;color:var(--ink);text-align:left;cursor:pointer;transition:background var(--dur-fast,.15s),scale var(--dur-fast,.15s) var(--ease-spring,ease)}
+body[data-page="inspections"] .ip-tov-sec:hover{background:var(--fill-hover);scale:1.02}
+body[data-page="inspections"] .ip-tov-sec span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-page="inspections"] .ip-tov-h{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:15px;font-weight:700;color:var(--ink)}
+body[data-page="inspections"] .ip-tov-act h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
+body[data-page="inspections"] .ip-tov-act h3 b{color:var(--ink)}
+body[data-page="inspections"] .ip-tov-act h3 .btn{margin-left:auto}
+body[data-page="inspections"] .ip-tov-people{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+body[data-page="inspections"] .ip-tov-p{display:flex;width:100%;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 12px;border:0;border-radius:var(--radius-md);text-align:left;background:var(--panel);box-shadow:var(--card-sh);
+  font:inherit;font-size:13px;color:var(--ink);cursor:pointer;transition:scale var(--dur-fast,.15s) var(--ease-spring,ease)}
+body[data-page="inspections"] .ip-tov-p:hover{scale:1.02}
+body[data-page="inspections"] .ip-tov-p .ip-fxs{margin-left:auto}
+body[data-page="inspections"] .ip-tov-pn{font-weight:600}

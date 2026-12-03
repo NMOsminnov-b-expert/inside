@@ -79,7 +79,7 @@ def run(t):
     pg.click('[data-ip-section="today"]')
     # «Сегодня» разделами (26.11.2026: «Уходи от карточек! Нужны нормальные разделы!»): слева разделы с числами.
     t.wait_for('[data-ip-today-sec="early"]')
-    secs = pg.eval_on_selector_all('[data-ip-today-sec]', 'els => els.map((e) => e.dataset.ipTodaySec)')
+    secs = pg.eval_on_selector_all('.ip-today-secs [data-ip-today-sec]:not([data-ip-today-sec=""])', 'els => els.map((e) => e.dataset.ipTodaySec)')
     t.ck(secs[:3] == ['dq', 'mv', 'early'] and 'fresh' in secs, 'разделы «Сегодня» не те или не в том порядке: %s' % secs)
     dqn = int(pg.inner_text('[data-ip-today-sec="dq"] b') or 0)
     if dqn:

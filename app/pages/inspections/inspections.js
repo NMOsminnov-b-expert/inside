@@ -2609,9 +2609,11 @@ export function mountInspections(host) {
     const noMorning = byKind('noMorning').filter((n) => n.date === todayD);
     const sec = (key, group, title, list, row, empty, text) => ({ key, group, title, list, row, empty, text });
     const objTitle = (x) => (objOf(x.typeId, x.ocId) || {}).title || x.title || '—';
-    const dqRow = (r) => (todayOpen === r.id ? dqLi(r) : li(`data-ip-today-open="${esc(r.id)}"`, `Запрос № ${r.no} · ${objTitle(r)}`,
+    // В «Обзоре дня» первый запрос ЦОД или перенос раскрыт формой сразу (autoOpen), остальные — строкой.
+    let autoOpen = '';
+    const dqRow = (r) => ((todayOpen || autoOpen) === r.id ? dqLi(r) : li(`data-ip-today-open="${esc(r.id)}"`, `Запрос № ${r.no} · ${objTitle(r)}`,
       `ЦОД: ${r.by || '—'} · ${fmtDate(String(r.at).slice(0, 10))} · документов ${r.rows.length}`, 'разобрать'));
-    const mvRow = (a) => (todayOpen === a.id ? moveLi(a) : li(`data-ip-today-open="${esc(a.id)}"`, objTitle(a),
+    const mvRow = (a) => ((todayOpen || autoOpen) === a.id ? moveLi(a) : li(`data-ip-today-open="${esc(a.id)}"`, objTitle(a),
       `${a.person} · ${a.moveReq.from ? fmtDate(a.moveReq.from) : 'без даты'} → ${fmtDate(a.moveReq.date)} · ${a.moveReq.reason}`, 'ответить'));
     // Поиск по разделу: адрес, ЕНИ, учреждение, ФИО, текст.
     const sText = (s0) => [s0.title, s0.eniAll || s0.eni, s0.institution, s0.typeLabel].join(' ');
@@ -2662,10 +2664,14 @@ export function mountInspections(host) {
     const fc = facetsOf(cur);
     const groups = [...new Set(SECS.map((x) => x.group))];
     const urgent = new Set(['Требует действия', 'Сроки']);
+    // «Обзор дня» (ответ пользователя 03.12.2026: «Сегодня выглядит сейчас очень слабо» — вариант «Обзор дня»): раздел
+    // не выбран или опустел — обзор: плитки групп, «Требует действия» с формами на месте, «Люди сегодня».
+    const overview = !SECS.some((x) => x.key === view.todaySec && x.list.length);
     const aside = `<aside class="ip-people" aria-label="Разделы «Сегодня»">
       <ul class="ip-people-list ip-note-kinds ip-today-secs">
+        <li class="ip-person ${overview ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="" aria-current="${overview}"><span class="ip-person-name">Обзор дня</span></button></li>
         ${groups.map((g) => `<li class="ip-today-g" role="presentation">${esc(g)} <b>${SECS.filter((x) => x.group === g).reduce((s0, x) => s0 + x.list.length, 0)}</b></li>
-          ${SECS.filter((x) => x.group === g).map((x) => `<li class="ip-person ${x === cur ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="${x.key}" ${x.list.length ? '' : 'disabled'} aria-current="${x === cur}">
+          ${SECS.filter((x) => x.group === g).map((x) => `<li class="ip-person ${!overview && x === cur ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="${x.key}" ${x.list.length ? '' : 'disabled'} aria-current="${!overview && x === cur}">
             <span class="ip-person-name">${esc(x.title)}</span><span class="ip-person-load"><span><b class="${x.list.length && urgent.has(g) ? 'ip-today-hot' : ''}">${x.list.length}</b></span></span></button></li>`).join('')}`).join('')}
       </ul>
     </aside>`;
@@ -2698,9 +2704,48 @@ export function mountInspections(host) {
             <ul class="ip-today-list">${page.filter((x) => dayOf2(dayFn(x)) === d).map(cur.row).join('')}</ul></section>`).join('')
         : `<ul class="ip-today-list">${page.map(cur.row).join('')}</ul>`;
     const wd = WDL[new Date(todayD + 'T00:00:00').getDay()];
+    const sub = `Сегодня, ${esc(wd)}, ${esc(fmtDate(todayD))}${[view.peopleMode === 'mine' ? 'мои осмотрщики' : '', view.region, view.inst ? `учреждение «${view.inst}»` : ''].filter(Boolean).map((x) => ' · ' + esc(x)).join('')}`;
+    if (overview) {
+      const secOf = (k) => SECS.find((x) => x.key === k);
+      const tiles = groups.map((g) => {
+        const xs = SECS.filter((x) => x.group === g);
+        const tot = xs.reduce((s0, x) => s0 + x.list.length, 0);
+        const on = xs.filter((x) => x.list.length);
+        return `<section class="ip-tov-tile ${tot && urgent.has(g) ? 'is-hot' : ''}" aria-label="${esc(g)}"><h3><span>${esc(g)}</span><b>${tot}</b></h3>
+          ${on.length ? `<ul>${on.map((x) => `<li><button type="button" class="ip-tov-sec" data-ip-today-sec="${x.key}"><span>${esc(x.title)}</span>
+            <b class="${urgent.has(g) ? 'ip-today-hot' : ''}">${x.list.length}</b></button></li>`).join('')}</ul>` : '<p class="ip-hint">Нет</p>'}</section>`;
+      }).join('');
+      // Первым раскрыт запрос ЦОД, иначе — перенос.
+      autoOpen = todayOpen ? '' : ((dqs[0] || moves[0] || {}).id || '');
+      const ACT_N = 3;
+      const acts = ['dq', 'mv', 'early', 'hot'].map(secOf).filter((x) => x.list.length).map((x) => `<section class="ip-tov-act" aria-label="${esc(x.title)}">
+          <h3>${esc(x.title)} <b>${x.list.length}</b>${x.list.length > ACT_N ? `<button type="button" class="btn btn-ghost btn-sm" data-ip-today-sec="${x.key}">все ${x.list.length}</button>` : ''}</h3>
+          <ul class="ip-today-list">${x.list.slice(0, ACT_N).map(x.row).join('')}</ul></section>`).join('');
+      // Люди сегодня: выезжающие с отметками отчётов (У — утренний, В — вечерний) и отсутствующие с выездами на сегодня.
+      const fx = (rep, miss, letter, what) => `<i class="ip-fx ${rep ? 'ok' : miss ? 'no' : 'wait'}" title="${esc(`${what}: ${rep ? 'сдан' : miss ? 'не сдан' : 'ещё не сдан'}`)}">${letter}</i>`;
+      const P_N = 12;
+      const awayN = away.filter((x) => x.n);
+      const people0 = trips.slice(0, P_N).map(({ p, r }) => `<li><button type="button" class="ip-tov-p" data-ip-today-day="${esc(p.name)}">
+          <span class="ip-tov-pn">${esc(p.name)}</span><span class="ip-muted">${r.trips} ${r.trips === 1 ? 'выезд' : r.trips < 5 ? 'выезда' : 'выездов'}</span>
+          <span class="ip-fxs">${fx(r.morning, r.missingMorning, 'У', 'Утренний отчёт')}${fx(r.evening, r.missingEvening, 'В', 'Вечерний отчёт')}</span></button></li>`).join('')
+        + awayN.map(({ p, ab, n }) => `<li><button type="button" class="ip-tov-p is-away" data-ip-today-p="${esc(p.name)}">
+          <span class="ip-tov-pn">${esc(p.name)}</span><span class="ip-muted">${esc(absenceLabel(ab.kind))}</span><b class="ip-late">выездов ${n} — переназначить</b></button></li>`).join('');
+      const card0 = `<section class="ip-work ip-card ip-today ip-tov" aria-label="Обзор дня">
+        <header class="ip-card-head"><div class="ip-card-title"><h1>Обзор дня</h1><p class="ip-card-contacts">${sub}</p></div></header>
+        <div class="ip-card-body ip-today-body">
+          <div class="ip-tov-tiles">${tiles}</div>
+          <div class="ip-tov-cols">
+            <div class="ip-tov-col"><h2 class="ip-tov-h">Требует действия</h2>
+              ${acts || '<p class="ip-hint">Запросов ЦОД, переносов, досрочных без назначения и горящих сроков нет.</p>'}</div>
+            <div class="ip-tov-col"><h2 class="ip-tov-h">Люди сегодня${trips.length > P_N ? ` <button type="button" class="btn btn-ghost btn-sm" data-ip-today-sec="trips">все ${trips.length}</button>` : ''}</h2>
+              ${people0 ? `<ul class="ip-tov-people">${people0}</ul>` : '<p class="ip-hint">На сегодня выездов не назначено.</p>'}</div>
+          </div>
+        </div></section>`;
+      return { cls: 'ip-peoplesec ip-todaysec', html: aside + card0 };
+    }
     const card = `<section class="ip-work ip-card ip-today" aria-label="Сегодня">
       <header class="ip-card-head">
-        <div class="ip-card-title"><h1>${esc(cur.title)} <span class="ip-today-big">${cur.list.length}</span></h1><p class="ip-card-contacts">Сегодня, ${esc(wd)}, ${esc(fmtDate(todayD))}${[view.peopleMode === 'mine' ? 'мои осмотрщики' : '', view.region, view.inst ? `учреждение «${view.inst}»` : ''].filter(Boolean).map((x) => ' · ' + esc(x)).join('')}</p></div>
+        <div class="ip-card-title"><h1>${esc(cur.title)} <span class="ip-today-big">${cur.list.length}</span></h1><p class="ip-card-contacts">${sub}</p></div>
         ${cur.key === 'fresh' ? '<div class="ip-head-act"><button type="button" class="btn btn-ghost btn-sm" data-ip-section="notes">Все уведомления</button></div>' : ''}
       </header>
       <div class="ip-card-body ip-today-body">

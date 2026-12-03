@@ -40,6 +40,24 @@ def run(t):
     t.ck(groups == ['Требует действия', 'Сроки', 'Люди сегодня', 'Уведомления'], 'группы «Сегодня» не те: %s' % groups)
     pg.click('.ip-slice [data-ip-mode="all"]')
     t.wait_for('[data-ip-today-sec="hot"]')
+
+    # «Обзор дня» (ответ пользователя 03.12.2026 «Сегодня выглядит сейчас очень слабо» — вариант «Обзор дня»): открыт по
+    # умолчанию, отмечен один пункт слева; четыре плитки групп; первый запрос ЦОД — формой; выезжающие — с У и В.
+    t.ck(t.wait_for('.ip-tov'), '«Сегодня» открылся не «Обзором дня»')
+    t.ck(pg.locator('.ip-today-secs .ip-person.on').count() == 1 and pg.locator('.ip-today-secs .ip-person.on [data-ip-today-sec=""]').count() == 1,
+         'слева отмечен не один «Обзор дня»')
+    tiles = pg.eval_on_selector_all('.ip-tov-tile h3 span', 'els => els.map((e) => e.textContent.trim())')
+    t.ck(tiles == ['Требует действия', 'Сроки', 'Люди сегодня', 'Уведомления'], 'плитки обзора не те: %s' % tiles)
+    if pg.locator('.ip-tov-tile [data-ip-today-sec="dq"]').count():
+        t.ck(pg.locator('.ip-tov [data-ip-dq-ok]').count() == 1, 'в обзоре первый запрос ЦОД не раскрыт формой')
+    t.ck(pg.locator('.ip-tov-people .ip-tov-p').count() > 0 and pg.locator('.ip-tov-people .ip-fx').count() >= 2,
+         'в обзоре нет выезжающих с отметками У и В')
+    t.ck(pg.locator('.ip-tov-p.is-away', has_text='переназначить').count() >= 1, 'в обзоре нет отсутствующего с выездом')
+    pg.click('.ip-tov-tile [data-ip-today-sec="hot"]')
+    t.ck(t.wait_until("() => !document.querySelector('.ip-tov') && document.querySelector('.ip-today-secs [data-ip-today-sec=\"hot\"][aria-current=\"true\"]')"),
+         'раздел в плитке обзора не открыл раздел')
+    pg.click('.ip-today-secs [data-ip-today-sec=""]')
+    t.ck(t.wait_for('.ip-tov'), '«Обзор дня» слева не вернул обзор')
     pg.click('[data-ip-today-sec="hot"]')
     hot = pg.locator('[data-ip-today-q="%s"]' % st['key'])
     t.ck(t.wait_until("(k) => !!document.querySelector('[data-ip-today-q=\"' + k + '\"]')", st['key']), 'объект со сроком сегодня не в «Горит срок»')
@@ -68,7 +86,7 @@ def run(t):
 
     # Сводка разрезами, затем список (26.11.2026: «не утопить в данных, а показать сводку… тогда уже детализацию»).
     t.open('#/inspections?s=today', wait='[data-ip-today-sec]')
-    big = pg.evaluate("() => [...document.querySelectorAll('[data-ip-today-sec]')].map((b) => [b.dataset.ipTodaySec, +b.querySelector('b').textContent]).find((x) => x[1] > 8 && !['trips', 'away'].includes(x[0]))")
+    big = pg.evaluate("() => [...document.querySelectorAll('.ip-today-secs [data-ip-today-sec]')].filter((b) => b.dataset.ipTodaySec).map((b) => [b.dataset.ipTodaySec, +b.querySelector('b').textContent]).find((x) => x[1] > 8 && !['trips', 'away'].includes(x[0]))")
     if t.ck(big, 'в демо нет раздела «Сегодня» больше 8 записей — сводку нечем проверить'):
         pg.click('[data-ip-today-sec="%s"]' % big[0])
         t.ck(t.wait_until("() => document.querySelectorAll('.ip-tslice').length >= 2 && !document.querySelector('.ip-today-detail')"),
