@@ -42,6 +42,7 @@ import { sections, setNetsRec } from './form.js';
 import { pwaSections } from '../osmotr/params.js';
 import { oiLabel, ownOis, mechProgress, oiBrief, objBrief } from './tasks.js';
 import { setRecStatus } from '../../kernel/statusStamp.js';
+import { EARLY_STATES, EARLY_FROM, earlyOf, markEarlyDone } from '../../kernel/earlyInspection.js';
 
 ensureStyle('./app/pages/inspection/results.css');
 
@@ -446,6 +447,20 @@ function acceptAll(c) {
   const pending = toAccept(c.items).filter((x) => x.stage.key !== 'accepted');
   if (!toAccept(c.items).length) return say(c.v, 'Принимать нечего: на ОИ этого объекта осмотр не назначали.');
   if (pending.length) return say(c.v, `Осмотр принимается, когда приняты все ОИ. Не приняты: ${pending.map((x) => `${x.label} (${x.stage.label})`).join('; ')}.`);
+  // Досрочно направленный объект: статус не ставится — флаг «Осмотр проведён досрочно» (kernel/earlyInspection.js).
+  if (markEarlyDone(c.rec)) {
+    scheduleSave();
+    logEvent('inspection-accepted', null, { typeId: c.typeId, ocId: c.rec.id });
+    changed();
+    say(c.v, `Осмотр принят: «${EARLY_STATES.done.label}». Статус объекта не меняется — «${c.rec.status}».`, 'ok');
+    window.dispatchEvent(new CustomEvent('inside:redraw'));
+    return null;
+  }
+  // Принятый досрочно — «Осмотрен» только после обычного направления на осмотр (ТЗ 23.11.2026: «После повторного
+  // направления на осмотр… сразу перевести в статус осмотрен»); до того статус не трогается.
+  if ((earlyOf(c.rec) || {}).state === 'done' && EARLY_FROM.includes(c.rec.status || '')) {
+    return say(c.v, `Осмотр уже принят: «${EARLY_STATES.done.label}». Статус «${DONE_STATUS}» — после направления на осмотр.`, 'ok');
+  }
   const at = STATUS_MAIN.indexOf(c.rec.status);
   const to = STATUS_MAIN.indexOf(DONE_STATUS);
   if (at >= to) return say(c.v, `Все ОИ приняты. Статус уже «${c.rec.status}» — дальше по шкале, менять не нужно.`, 'ok');

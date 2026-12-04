@@ -15,6 +15,7 @@
   * правка «Авто» показала полосу сохранения профиля; «Отменить» у «Авто» сняло черновик профиля;
   * сетка Планирования уходит без анимации ухода и появляется без анимации появления;
   * поля ввода и выбора увеличиваются при наведении (23.11.2026), кнопки — нет;
+  * «В работе» у осмотрщика считает назначения, а не объекты (04.12.2026: «Считаем обьекты»);
   * ошибки консоли.
 """
 from urllib.parse import quote
@@ -22,6 +23,7 @@ from urllib.parse import quote
 NAME = 'люди: карточка блоками и движение'
 
 TOUCHES = ('app/pages/inspections/inspections.js', 'app/pages/inspections/inspections.css', 'app/pages/inspections/stats.js',
+           'app/pages/inspections/model.js',
            'app/kernel/motion.css', 'app/kernel/motion.js')
 
 WHO = 'Айдай'
@@ -117,3 +119,14 @@ def run(t):
         sc[name] = el.evaluate("(e) => getComputedStyle(e).scale")
     t.ck(sc['input'] in ('none', '1') and sc['select'] in ('none', '1'), 'поле ввода или выбора увеличивается при наведении: %s' % sc)
     t.ck(sc['btn'] not in ('none', '1'), 'кнопка не увеличивается при наведении: %s' % sc)
+
+    # «В работе» — объекты: два назначения одного человека на разные ОИ одного объекта — один объект.
+    got = pg.evaluate("""async () => { const K = await import('./app/kernel/inspections.js'); const M = await import('./app/pages/inspections/model.js');
+      const R = await import('./app/kernel/registry.js'); const t = R.getType('civil'); const who = 'Проверка Объектов';
+      const s = t.records.queryRecords({ filter: {}, offset: 0, limit: 600 }).rows.find((x) => (t.records.loadRecord(x.id).oi || []).length >= 2
+        && !K.assignmentsOf('civil', x.id).length);
+      if (!s) return null; const ois = t.records.loadRecord(s.id).oi;
+      K.assign({ typeId: 'civil', ocId: s.id, person: who, oiIds: [ois[0].id] }); K.assign({ typeId: 'civil', ocId: s.id, person: who, oiIds: [ois[1].id] });
+      const n = K.assignmentsOfPerson(who).length; const row = M.inspectorRows(new Map()).find((p) => p.name === who);
+      return [n, row ? row.live : -1]; }""")
+    t.ck(got and got[0] == 2 and got[1] == 1, '«В работе» считает назначения, а не объекты: [назначений, в работе] = %s' % got)

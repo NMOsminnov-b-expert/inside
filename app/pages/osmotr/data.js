@@ -242,6 +242,8 @@ export function myObjects(person) {
       // Снято регионалом сегодня; запрос переноса и ответ на него (решения 06.11.2026).
       removed: list.every((a) => a.state === 'removed'), removedAt: list.every((a) => a.state === 'removed') ? (list[0].removedAt || '') : '',
       moveReq: (list.find((a) => a.moveReq) || {}).moveReq || null,
+      // Назначено по досрочному направлению ЦОД (kernel/inspections.js, a.early) — пометка осмотрщику (пользователь 04.12.2026).
+      early: list.some((a) => a.early && a.state !== 'removed'),
       moveRefused: (list.find((a) => a.moveRefused) || {}).moveRefused || null,
       // Сканы на пересъёмку: какой документ, к какому ОИ, какие страницы и почему (решение 06.11.2026).
       retakes: (resultsOf(typeId, ocId).scans || []).filter((x) => x.retake).map((x) => ({ title: x.title || '', oiId: x.oiId || '',

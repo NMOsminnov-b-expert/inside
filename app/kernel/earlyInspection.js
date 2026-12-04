@@ -86,5 +86,16 @@ export function cancelEarly(rec, typeId) {
   delete rec.early;
 }
 
+// Приёмка ЦОД досрочного осмотра: «Досрочно направлен на осмотр» → «Осмотр проведён досрочно»; статус ОЦ не меняется
+// (пользователь 23.11.2026; 04.12.2026: «Не ставится статус осмотрен. Ставится флаг»). Объект уходит из досрочной
+// очереди регионала (pages/inspection/tasks.js, isEarlySent). true — флаг переведён.
+export function markEarlyDone(rec) {
+  const e = earlyOf(rec);
+  if (!e || e.state !== 'sent') return false;
+  e.state = 'done';
+  logTo(rec, 'done', '');
+  return true;
+}
+
 // Входит ли ОИ в досрочное направление (пусто — весь объект).
 export const earlyCovers = (rec, oiId) => { const e = earlyOf(rec); return !!e && (!e.oiIds.length || e.oiIds.includes(oiId)); };

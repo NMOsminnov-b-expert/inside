@@ -102,6 +102,23 @@ export function approveDocRequest(id) {
   return r;
 }
 
+// Подтверждённый запрос следует за назначением (пользователь 04.12.2026): объект переназначили — запрос «Документы на
+// месте» переезжает к новому осмотрщику; подтверждён до назначения — достаётся назначенному. Пока осмотрщик запроса
+// среди действующих назначений объекта — запрос у него. Сверка — после каждого изменения осмотров.
+// ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: адресат — по назначению при выдаче задач, а не полем запроса.
+function followAssign() {
+  reqs.forEach((r) => {
+    if (r.state !== 'approved' || !r.cadId) return;
+    const cad = cadRequest(r.cadId);
+    if (!cad || cad.closedAt) return;
+    const people = assignmentsOf(r.typeId, r.ocId).map((a) => a.person);
+    if (!people.length || people.includes(cad.person)) return;
+    cad.person = people[0];
+    scheduleSave();
+  });
+}
+window.addEventListener('inside:inspections', followAssign);
+
 export function rejectDocRequest(id, reason) {
   const r = docRequest(id);
   const why = String(reason || '').trim();

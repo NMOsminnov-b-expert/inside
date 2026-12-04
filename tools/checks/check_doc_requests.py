@@ -14,6 +14,7 @@
     запрошенные; пустой запрос уходит; отправленный не встаёт «На проверке»;
   * у регионала на «Сегодня» нет запроса на проверке; правка, удаление и добавление строки не доходят до запроса;
     отказ без причины проходит; подтверждение не создаёт запрос «Документы на месте» со строками и участником;
+  * запрос не достаётся назначенному позже осмотрщику и не переезжает при переназначении;
   * у осмотрщика блок называется не «Запросить документы»; «Нет на месте» в счёте;
   * при окончании осмотра нет вопроса «Найдены ли документы по запросу?»; «Прикрепить» не ведёт к блоку;
     «Документов нет» не ставит «Нет на месте»;
@@ -92,6 +93,12 @@ def run(t):
     t.ck(t.wait_until("async (id) => %s.docRequest(id).state === 'approved'" % DQ, rid), '«Подтвердить» не подтвердил')
     made = pg.evaluate("async (id) => { const r = %s.docRequest(id); const c = %s.cadRequest(r.cadId); return c ? [c.kind, c.rows.length, c.rows[0].party && c.rows[0].party.uid, c.rows[0].doc] : null; }" % (DQ, K), rid)
     t.ck(made and made[0] == 'site' and made[2] == 'u-chk-1' and '№ 7-а' in made[3], 'подтверждение не создало запрос «Документы на месте»: %s' % made)
+    # Запрос следует за назначением (04.12.2026): назначили — у назначенного; переназначили — у нового.
+    WHO = "async (id) => %s.cadRequest(%s.docRequest(id).cadId).person" % (K, DQ)
+    pg.evaluate("async () => { const k = %s; k.assignmentsOf('civil', 'oc-cv-b91').forEach((a) => k.unassign(a.id)); k.assign({ typeId: 'civil', ocId: 'oc-cv-b91', person: 'Айдай' }); }" % K)
+    t.ck(t.wait_until(WHO + " === 'Айдай'", rid), 'запрос не достался назначенному осмотрщику: %r' % pg.evaluate(WHO, rid))
+    pg.evaluate("async () => { const k = %s; k.reassign(k.assignmentsOf('civil', 'oc-cv-b91')[0].id, 'Абдылдаев Айсултан Марсович'); }" % K)
+    t.ck(t.wait_until(WHO + " === 'Абдылдаев Айсултан Марсович'", rid), 'запрос не переехал к новому осмотрщику: %r' % pg.evaluate(WHO, rid))
     gid = pg.evaluate("async () => %s.docRequestsOf('civil', 'oc-cv-1').find((r) => r.state === 'review').id" % DQ)
     gli = '[data-ip-dq="%s"]' % gid
     t.wait_for('[data-ip-today-open="%s"]' % gid)

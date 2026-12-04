@@ -160,7 +160,7 @@ function kindChips(list, f, v, keep = {}) {
 // (пользователь 20.11.2026: «почему здесь нет адреса и учреждения» — у ТС без адреса учреждение пряталось).
 function objRow(o) {
   const ask = o.state !== 'done' && !o.car ? askCount(o) : 0;
-  const meta = [o.eni ? esc(fmtEni(o.eni) || o.eni) : '', o.docs.length ? `${ico('docs', 14)} Документы · ${o.docs.length}` : '',
+  const meta = [o.early ? '<b class="om-site-n om-t-amber">Досрочно</b>' : '', o.eni ? esc(fmtEni(o.eni) || o.eni) : '', o.docs.length ? `${ico('docs', 14)} Документы · ${o.docs.length}` : '',
     ask ? `<b class="om-site-n om-t-violet">Запросить документы · ${ask}</b>` : '',
     o.plannedAt && o.state !== 'done' ? `на ${esc(shortDate(o.plannedAt))}` : '', o.deadline && o.state !== 'done' ? `срок ${esc(shortDate(o.deadline))}` : '']
     .filter(Boolean).map((x) => `<span>${x}</span>`).join('');
@@ -573,6 +573,7 @@ const codFact = (c) => (c ? `<div class="om-cod"><small>Оператор ЦОД<
 function taskBlock(o, rec, ui = {}) {
   const facts = [
     o.address && o.institution ? ['Учреждение', o.institution] : null,
+    o.early ? ['Направление', 'Досрочно'] : null,
     ...(o.facts || []).map((f) => [f.label, f.value]),
     o.plannedAt ? ['Выезд', shortDate(o.plannedAt)] : null,
     o.deadline ? ['Срок', shortDate(o.deadline)] : null,

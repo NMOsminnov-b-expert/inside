@@ -733,7 +733,7 @@ export function mountInspections(host) {
           <span class="ip-person-load"><span>в работе <b>${p.live}</b></span>
             ${p.late ? `<span class="ip-late">просрочено <b>${p.late}</b></span>` : ''}
             <span title="Рабочих дней без плановых осмотров на две недели">свободно <b>${p.free}</b> дн.</span>
-            <span title="Законченных назначений за 30 дней">за 30 дн. <b>${p.done}</b></span></span>
+            <span title="Объектов с законченным осмотром за 30 дней">за 30 дн. <b>${p.done}</b></span></span>
         </button>
       </li>`;
     return `<aside class="ip-people" aria-label="Осмотрщики">
@@ -765,9 +765,9 @@ export function mountInspections(host) {
     const sel = detail.length && detail[detail.length - 1].kind === 'person' ? detail[detail.length - 1].name : '';
     return `<div class="icols ip-cols ip-ptable"><div class="ip-scroll"><table class="itbl ip-tbl">
       <colgroup><col><col class="c-region"><col class="c-k"><col class="c-k"><col class="c-k"><col class="c-k"></colgroup>
-      <thead><tr><th>Осмотрщик</th><th>Области</th><th class="num" title="Действующих назначений">В работе</th>
+      <thead><tr><th>Осмотрщик</th><th>Области</th><th class="num" title="Объектов по действующим назначениям">В работе</th>
         <th class="num" title="Плановая дата прошла">Просрочено</th><th class="num" title="Рабочих дней без плановых осмотров на две недели">Свободно</th>
-        <th class="num" title="Законченных назначений за 30 дней">За 30 дн.</th></tr></thead>
+        <th class="num" title="Объектов с законченным осмотром за 30 дней">За 30 дн.</th></tr></thead>
       <tbody>${list.map((p) => `<tr data-ip-dp-open="person:${esc(p.name)}" class="${sel === p.name ? 'cur' : ''}">
         <td>${esc(p.name)}</td><td>${esc(p.regions.join(', ') || '—')}</td>
         <td class="num">${p.live}</td><td class="num ${p.late ? 'ip-late' : ''}">${p.late || '—'}</td>
@@ -976,7 +976,7 @@ export function mountInspections(host) {
     // 24.11.2026: «идет дублирование»); управление днём — сразу под шапкой («панели ниже перенести наверх»).
     ? ''
     : `<div class="ip-tiles ip-tiles-head">${tile('В работе', me.live)}${tile('Просрочено', me.late, me.late ? 'warn' : '')}
-          ${tile('Свободно', `${me.free} дн.`, '', 'Рабочих дней без плановых осмотров из ближайших 10')}${tile('За 30 дн.', me.done, '', 'Законченных назначений')}</div>
+          ${tile('Свободно', `${me.free} дн.`, '', 'Рабочих дней без плановых осмотров из ближайших 10')}${tile('За 30 дн.', me.done, '', 'Объектов с законченным осмотром')}</div>
         <div class="ip-head-act">
           <button class="btn btn-primary" data-ip-assign-to="${esc(me.name)}">Назначить объекты</button>
         </div>`}

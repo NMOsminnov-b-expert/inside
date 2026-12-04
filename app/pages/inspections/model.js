@@ -133,17 +133,20 @@ export const isOverdue = (a) => !!a.plannedAt && a.plannedAt < todayIso() && isL
 // Все осмотрщики с загрузкой: в работе (действующие назначения), из них
 // просрочено, закончено за 30 дней.
 // all — сводки записей (summaries): нужны для области по коду ЕНИ.
+// Числа — объекты, а не назначения (пользователь 04.12.2026: «Считаем обьекты»): объект, разделённый на два
+// назначения одного человека, — один, как в приложении «Осмотр».
 export function inspectorRows(all) {
   const live = new Map();
   const late = new Map();
   const done = new Map();
+  const add = (m, a) => { if (!m.has(a.person)) m.set(a.person, new Set()); m.get(a.person).add(key(a.typeId, a.ocId)); };
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   allAssignments().forEach((a) => {
     if (isLive(a)) {
-      live.set(a.person, (live.get(a.person) || 0) + 1);
-      if (isOverdue(a)) late.set(a.person, (late.get(a.person) || 0) + 1);
+      add(live, a);
+      if (isOverdue(a)) add(late, a);
     } else if (a.state === 'done' && a.doneAt >= since) {
-      done.set(a.person, (done.get(a.person) || 0) + 1);
+      add(done, a);
     }
   });
   // Справочник: профили, люди из записей и из назначений — любых, не только
@@ -153,9 +156,9 @@ export function inspectorRows(all) {
   const today = todayIso();
   return [...names].map((name) => ({
     name,
-    live: live.get(name) || 0,
-    late: late.get(name) || 0,
-    done: done.get(name) || 0,
+    live: (live.get(name) || new Set()).size,
+    late: (late.get(name) || new Set()).size,
+    done: (done.get(name) || new Set()).size,
     // Свободных рабочих дней на две недели — кому можно дать задачи.
     free: freeDays(name, 10),
     // Отсутствие сегодня (отпуск, больничный…) и увольнение — в списке и
