@@ -9,8 +9,11 @@
 // главной 01.10.2026). Здесь — та же логика, что у модулей недвижимого
 // (modules/civil/data/query.js, matches), но одна на все такие модули.
 import { eniRegion } from './fmt.js';
+import { inspectorsOf } from './inspectors.js';
 
 const inList = (list, v) => !list || !list.length || list.includes(v);
+// Осмотрщики объекта — все по назначениям, а не только resp.insp (inspections.js inspectorsOf).
+const insps = (s) => inspectorsOf(s.typeId, s.id, s.resp);
 
 function daysBetween(fromIso, toIso) {
   const a = Date.parse(fromIso || '');
@@ -27,7 +30,7 @@ export function matchSummary(s, f, skip) {
   if (skip !== 'status' && !inList(f.status, s.status)) return false;
   if (skip !== 'city' && !inList(f.city, s.city)) return false;
   if (skip !== 'institution' && !inList(f.institution, s.institution)) return false;
-  if (skip !== 'insp' && !inList(f.insp, resp.insp)) return false;
+  if (skip !== 'insp' && f.insp && f.insp.length && !insps(s).some((p) => f.insp.includes(p))) return false;
   if (skip !== 'typeId' && f.typeId && f.typeId.length && !f.typeId.includes(s.typeId)
     && !f.typeId.includes(s.typeKey)) return false;
   if (skip !== 'region' && !inList(f.region, eniRegion(s.eni))) return false;
@@ -42,8 +45,8 @@ export function matchSummary(s, f, skip) {
   if (skip !== 'mine' && f.mine && f.mine.person) {
     const p = f.mine.person;
     if (f.mine.role === 'any') {
-      if (resp.gov !== p && resp.cod !== p && resp.appr !== p && resp.insp !== p) return false;
-    } else if (resp[f.mine.role] !== p) {
+      if (resp.gov !== p && resp.cod !== p && resp.appr !== p && !insps(s).includes(p)) return false;
+    } else if (f.mine.role === 'insp' ? !insps(s).includes(p) : resp[f.mine.role] !== p) {
       return false;
     }
   }
@@ -57,7 +60,7 @@ export function matchSummary(s, f, skip) {
 
 function countBy(rows, get) {
   const out = {};
-  rows.forEach((r) => { const v = get(r); if (v) out[v] = (out[v] || 0) + 1; });
+  rows.forEach((r) => [].concat(get(r) || []).forEach((v) => { if (v) out[v] = (out[v] || 0) + 1; }));
   return out;
 }
 
@@ -74,7 +77,7 @@ export function facetsFrom(rows, f) {
     region: countBy(by('region'), (r) => eniRegion(r.eni)),
     city: countBy(by('city'), (r) => r.city),
     institution: countBy(by('institution'), (r) => r.institution),
-    insp: countBy(by('insp'), (r) => (r.resp || {}).insp),
+    insp: countBy(by('insp'), insps),
     typeId: countBy(by('typeId'), (r) => r.typeId),
     flags,
   };

@@ -1,5 +1,6 @@
 import { flagBadgesHTML, activeBadges } from '../../kernel/flagBadges.js';
 import { esc } from '../../kernel/dom.js';
+import { inspectorsOf } from '../../kernel/inspectors.js';
 import { fmtNum, fmtInt, fmtEni } from '../../kernel/fmt.js';
 import {
   orderedColumns, cellStyle, columnVarsStyle, headAttrs, resizeGripHTML,
@@ -79,7 +80,9 @@ function cell(col, s) {
     case 'notes': return s.metrics.pendingNotes
       ? `<span class="pill-mini pill-pend">${s.metrics.pendingNotes}</span>`
       : '<span class="muted">—</span>';
-    case 'insp': return `<span class="ell" title="${esc(s.resp.insp || '')}">${esc(s.resp.insp || '—')}</span>`;
+    // Все осмотрщики объекта (объект бывает разбит по ОИ между несколькими), а не только resp.insp.
+    case 'insp': { const who = inspectorsOf(s.typeId, s.id, s.resp).join(', ');
+      return `<span class="ell" title="${esc(who)}">${esc(who || '—')}</span>`; }
     case 'appr': return `<span class="ell" title="${esc(s.resp.appr || '')}">${esc(s.resp.appr || '—')}</span>`;
     // К типу ОЦ приписывается тип земель записи: «Земельный участок · с/х»
     // (заметка Даниила, уточнение пользователя 05.09.2026 — приписка идёт в
@@ -171,7 +174,7 @@ function plain(col, s) {
     case 'photos': return String(s.metrics.photos);
     case 'docs': return String(s.metrics.docs);
     case 'notes': return String(s.metrics.pendingNotes);
-    case 'insp': return s.resp.insp || '';
+    case 'insp': return inspectorsOf(s.typeId, s.id, s.resp).join(', ');
     case 'appr': return s.resp.appr || '';
     case 'updatedAt': return s.updatedAt || '';
     default: return '';

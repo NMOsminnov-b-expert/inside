@@ -64,7 +64,7 @@ def run(t):
     dl.value.save_as(out)
     import openpyxl
     wb = openpyxl.load_workbook(out)
-    t.ck(wb.sheetnames == ['Итоги', 'По дням'] and wb['Итоги'].freeze_panes == 'A2' and wb['Итоги'].max_row >= 2,
+    t.ck(wb.sheetnames == ['Итоги', 'По дням'] and (wb['Итоги'].freeze_panes or 'A1') != 'A1' and wb['Итоги'].max_row >= 2,
          'выгрузка итогов неверна: %s' % wb.sheetnames)
     os.remove(out)
 

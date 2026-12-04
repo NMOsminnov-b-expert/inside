@@ -23,7 +23,18 @@ import { gpsOfObject } from '../inspections/route.js';
 // «3 сущности. ТС, недвижка и опись. Документы - раздел»): объект-ТС — сама
 // машина (снимки и «Документы» прямо в объекте), опись — механизмы, остальное —
 // недвижимость (литеры, квартира, участки; ТС и механизмы внутри — своими ОИ).
-export const entityOf = (typeId) => (typeId === 'vehicle' ? 'vehicle' : typeId === 'mechanisms' ? 'inventory' : 'real');
+export const entityOf = (typeId) => (typeId === 'vehicle' ? 'vehicle' : typeId === 'mechanisms' || typeId === INV_TYPE ? 'inventory' : 'real');
+
+// Назначение описи без объекта (экран регионалов, тип «inv»; задание графа
+// tz-mehanizmy-kartochki-iz-opisi-osmotrschik-gruppiruet-cod-validiruet, решение 04.12.2026 «Делаем»): отдельная
+// поездка «Опись — <учреждение>» (двоеточие в имени папки нельзя). Записи ОЦ нет — объект поездки собирается из описи: без ОИ и документов,
+// учреждение и подвед — владельца описи; работа — сама опись (inventoriesOf).
+export const INV_TYPE = 'inv';
+function invRec(invId) {
+  const d = inventoryById(invId);
+  return d ? { id: d.id, name: `Опись — ${d.podved || d.institution}`, institution: d.institution, podved: d.podved || '', eni: '', address: '', oi: [], docs: [] } : null;
+}
+export const taskRec = (typeId, ocId) => (typeId === INV_TYPE ? invRec(ocId) : loadTask(typeId, ocId));
 
 export const REAL = 'Недвижимое';
 export const VEHICLES = 'Транспортные средства';
@@ -200,7 +211,7 @@ export function myObjects(person) {
   const out = [];
   by.forEach((list, key) => {
     const { typeId, ocId } = list[0];
-    const rec = loadTask(typeId, ocId);
+    const rec = taskRec(typeId, ocId);
     if (!rec) return;
     const t = getType(typeId);
     const whole = list.some((a) => !a.oiIds || !a.oiIds.length);
@@ -210,7 +221,8 @@ export function myObjects(person) {
       .map((o) => ({ o, f: folderOf(o, rec, entity, o.card === 'land' ? ++landNo : 0) })).filter((x) => x.f)
       .map(({ o, f }) => ({ id: o.id, kind: o.card, label: withPlate(oiLabel(o), o), path: f.path, depth: f.path ? f.path.split('/').length : 0,
         oiType: oiTypeOf(o, typeId), eni: digits(o.eni),
-        review: (reviewOf(typeId, ocId, o.id) || {}).state || '', reason: (reviewOf(typeId, ocId, o.id) || {}).reason || '' }));
+        // Решение ЦОД — по данным этого осмотрщика (совместный осмотр: возврат другому его не касается).
+        review: (reviewOf(typeId, ocId, o.id, person) || {}).state || '', reason: (reviewOf(typeId, ocId, o.id, person) || {}).reason || '' }));
     // Документы назначения: выбранные регионалом (пусто — все), у каждого — чей (ОИ) и есть ли файл.
     const docIds = new Set(list.flatMap((a) => a.docs || []));
     const docs = docsOf(rec).filter((d) => !docIds.size || docIds.has(d.id))
@@ -219,13 +231,13 @@ export function myObjects(person) {
     const state = list.every((a) => a.state === 'done') ? 'done' : list.some((a) => a.state === 'progress') ? 'progress' : 'assigned';
     const gps = gpsOfObject(typeId, ocId);
     // Возвраты — только по ОИ, которые всё ещё «возвращены» (принятый заново ОИ возврат снимает).
-    const stillBack = (ids) => (ids || []).some((id) => (reviewOf(typeId, ocId, id) || {}).state === 'returned');
+    const stillBack = (ids) => (ids || []).some((id) => (reviewOf(typeId, ocId, id, person) || {}).state === 'returned');
     const returned = list.flatMap((a) => (a.returned || []).filter((r) => stillBack(r.oiIds))
       .map((r) => ({ oiIds: r.oiIds || [], reason: r.reason || '', at: r.at || '', by: r.by || '' })));
     const contacts = institutionChain(rec.institution, rec.podved).flatMap((x) => x.contacts)
       .map((c) => ({ name: c.name || '', role: c.position || '', phone: c.phone || '' })).filter((c) => c.name || c.phone).slice(0, 12);
     out.push({
-      id: key, typeId, ocId, entity, typeLabel: t ? t.manifest.label : '', title: titleOf(rec, ocId),
+      id: key, typeId, ocId, entity, typeLabel: t ? t.manifest.label : typeId === INV_TYPE ? 'Опись' : '', title: titleOf(rec, ocId),
       state, plannedAt: list.map((a) => a.plannedAt).filter(Boolean).sort()[0] || '', deadline: deadlineOf(typeId, ocId) || '',
       note: list.map((a) => a.note).filter(Boolean).join('\n'), by: list[0].by || '',
       // ЕНИ — назначенных ОИ (решение пользователя 05.11.2026 «Только назначенных ОИ»), объект целиком — всех.
@@ -269,7 +281,7 @@ export function docsOf(rec) {
 // закончен, пока есть то, что относится к обьекту - отправляем»).
 export function findObject(person, id) {
   const [typeId, ocId] = String(id || '').split('|');
-  const rec = typeId && ocId ? loadTask(typeId, ocId) : null;
+  const rec = typeId && ocId ? taskRec(typeId, ocId) : null;
   const mine = rec && assignmentsOfPerson(person, { live: false }).some((a) => a.typeId === typeId && a.ocId === ocId);
   if (!mine) throw new Error('объект не назначен этому осмотрщику');
   return { typeId, ocId, rec };

@@ -14,7 +14,7 @@
 //
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: демо-данных нет — история и загрузка строятся из
 // настоящих назначений и журнала.
-import { allInventories } from './inventories.js';
+import { allInventories, putDemoMark } from './inventories.js';
 import { sortedTypes, isTsHolder } from './registry.js';
 import { stepOf } from './status/flow.js';
 import { DEMO_PARCELS } from './demoParcels.js';
@@ -75,6 +75,9 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
   const recs = [];
   const people = new Set();
   sortedTypes().forEach((t) => {
+    // Тип, чья шкала начинается после осмотра (manifest.statusFrom; ОЦ «Механизмы и оборудование», 04.12.2026),
+    // сам на осмотр не ходит: его карточки собираются из описей после осмотра (demoInventoryRounds ниже).
+    if (t.manifest.statusFrom) return;
     // Без предела: с демо-объёмом первые 1000 строк — одни синтетические, и
     // записи сида до демо не доходили (статистика пустела, 13.10.2026).
     const res = t.records.queryRecords({ filter: {}, offset: 0, limit: Number.MAX_SAFE_INTEGER });
@@ -82,7 +85,7 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
       // Состав осмотрщиков — и из синтетических (по сводке): иначе он зависел
       // от правок сида, и демо-история менялась от перезагрузки к перезагрузке.
       if (s.resp && s.resp.insp) people.add(s.resp.insp);
-      const base = { typeId: t.manifest.id, ocId: s.id, status: s.status, place: [s.institution, s.title].filter(Boolean).join(' — '), eni: s.eni || '', inst: s.institution || '', area: (s.metrics && s.metrics.area) || 0, kind: s.typeLabel || '',
+      const base = { typeId: t.manifest.id, ocId: s.id, status: s.status, place: [s.institution, s.title].filter(Boolean).join(' — '), eni: s.eni || '', inst: s.institution || '', podved: s.podved || '', area: (s.metrics && s.metrics.area) || 0, kind: s.typeLabel || '',
         cod: (s.resp && s.resp.cod) || '' };
       // Синтетические записи (…-b<N>) — по сводке, карточку не собираем:
       // loadRecord кладёт её в список, и тысяча сборок на каждом старте
@@ -272,9 +275,74 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
   const results = demoResultsTab(demoTs(names, recs, partial, assignments, events, today, () => ++n, me),
     recs, assignments, events, today, () => ++n, me, names);
   tidyDays(assignments, events, results, recs, today);
+  demoInventoryRounds(assignments, recs);
   const { reports, profiles } = demoReports(names, assignments, recs, today, rnd);
   const deadlines = demoAssignDetails(names, assignments, recs, profiles, today);
   return { resultsVer: DEMO_RESULTS_VER, assignments, results, events, reports, profiles, activities: demoActivities(names, assignments, today), cadastre: demoCadastre(names, recs, today, me, assignments), plans: demoPlans(names, assignments, recs, today), deadlines };
+}
+
+// Описи на осмотре (пользователь 04.12.2026: «добавь тестовые описи и от них в том числе и оборудование.
+// Генераторами»; «пара чистых описей, несколько карточек с описями и карточками. Что бы можно было быстро каждый
+// этап глянуть»; карточки — все «Осмотрен»). Описи — генератор kernel/inventories.js; здесь — отметки осмотрщика:
+//   * в работе — выезд на частично осмотренный объект (опись приложена выше, назначение «В работе»): во второй
+//     описи часть позиций отмечена, одна карточка собрана — карточек ещё нет, назначение не закончено;
+//   * осмотрены — несколько законченных назначений получают по описи учреждения объекта: большая часть позиций
+//     найдена, несколько не найдены; позиции одного вида собраны в карточки (общая группа), остальные — вне
+//     карточки. Из групп законченного назначения генератор модуля механизмов собирает карточки «Осмотрен»
+//     (modules/mechanisms/fromInventory.js) — тем же путём, что после настоящего осмотра;
+//   * чистые — не меньше двух описей без назначений и отметок: путь «назначить → осмотреть → карточки» с начала.
+// Отметки — слой демо-отметок описи (putDemoMark): при выключенном тумблере «Тестовые данные» их нет.
+const INV_ROUNDS = 4;
+const INV_GROUPS = 3;
+function invShot(name, n) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">'
+    + `<rect width="480" height="360" fill="hsl(${200 + (n % 5) * 8},30%,72%)"/><rect x="120" y="90" width="240" height="170" rx="10" fill="hsl(210,18%,52%)"/>`
+    + `<text x="240" y="310" fill="#26323f" font-family="Arial" font-size="18" text-anchor="middle">${name.replace(/[<&>]/g, '')} · демо-снимок</text></svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+function demoInventoryRounds(assignments, recs) {
+  const invs = allInventories();
+  const busy = new Set(assignments.flatMap((a) => a.inventories || []));
+  const recOf = (a) => recs.find((r) => r.typeId === a.typeId && r.ocId === a.ocId);
+  const fits = (inv, r) => r && r.inst === inv.institution && (!inv.podved || !r.podved || r.podved === inv.podved);
+  const rnd = mulberry32(20261204);
+  const at = (a, k) => new Date(new Date(a.doneAt || a.at).getTime() - (60 - k) * 60000).toISOString();
+  const mark = (inv, it, a, k, patch) => putDemoMark(inv.id, it.id, {
+    photos: [], ...patch, by: a.person, assignId: a.id, at: at(a, k), log: [{ by: a.person, at: at(a, k), state: patch.state, cond: patch.cond || '', assignId: a.id }] });
+  const shot = (it, a, k) => ({ id: `ip-demo-${it.id}`, name: `${it.name}.svg`, size: 0, at: at(a, k), by: a.person, assignId: a.id, dataUrl: invShot(it.name, k) });
+  // Осмотр описи: доля найденных; позиции одного вида — карточки (групп не больше limit).
+  const walk = (inv, a, share, limit) => {
+    const seen = [];
+    inv.items.forEach((it, k) => {
+      const x = rnd();
+      if (x < share) seen.push([it, k]);
+      else if (x < share + 0.06) mark(inv, it, a, k, { state: 'missing' });
+    });
+    const byKind = new Map();
+    seen.forEach(([it, k]) => { if (!byKind.has(it.kind)) byKind.set(it.kind, []); byKind.get(it.kind).push([it, k]); });
+    const groups = [...byKind.values()].filter((g) => g.length >= 2).slice(0, limit);
+    const inGroup = new Map(groups.flatMap((g) => g.map(([it]) => [it.id, `g-${g[0][0].id}`])));
+    seen.forEach(([it, k]) => {
+      const group = inGroup.get(it.id);
+      mark(inv, it, a, k, { state: 'seen', ...(group ? { group, photos: [shot(it, a, k)] } : {}), ...(rnd() < 0.1 ? { cond: 'Нерабочее' } : {}) });
+    });
+  };
+  // В работе: выезд с приложенными описями (частично осмотренный объект).
+  const live = assignments.find((a) => a.demo && a.state === 'progress' && (a.inventories || []).length > 1);
+  if (live) walk(invs.find((d) => d.id === live.inventories[1]), live, 0.35, 1);
+  // Осмотрены: последние законченные выезды на объекты учреждений описей; две описи остаются чистыми.
+  const done = assignments.filter((a) => a.demo && a.state === 'done' && !(a.inventories || []).length)
+    .sort((x, y) => String(y.doneAt).localeCompare(String(x.doneAt)));
+  const free = invs.filter((d) => !busy.has(d.id));
+  let rounds = Math.min(INV_ROUNDS, free.length - 2);
+  free.forEach((inv) => {
+    if (rounds <= 0) return;
+    const a = done.find((x) => !(x.inventories || []).length && fits(inv, recOf(x)));
+    if (!a) return;
+    a.inventories = [inv.id];
+    walk(inv, a, 0.8, INV_GROUPS);
+    rounds -= 1;
+  });
 }
 
 // День осмотрщика правдоподобен (пользователь 17.11.2026: «причеши демо данные для осмотров. Что бы не
@@ -927,12 +995,6 @@ function demoResultsTab(prev, recs, assignments, events, today, next, me, names)
   // записей не собирается (см. выше) — результаты по объекту в целом.
   const forSlice = recs.find((r) => r.status === READY && /-b\d+$/.test(r.ocId) && me && r.cod === me && !mine(r).length);
   if (forSlice) richSlice(forSlice, mkA, entry, p0, today);
-  // ОЦ «Механизмы и оборудование» — осмотр закончен, значения по единицам.
-  const mechOc = recs.find((r) => r.typeId === 'mechanisms' && (r.ois || []).length && r.ois[0].units.length && !mine(r).length);
-  if (mechOc) {
-    mkA(mechOc, p0, [], 'done', -2);
-    fill(mechOc, mechOc.ois, p0, -2).note = 'Оборудование на месте, инвентарные номера сверены по табличкам';
-  }
   return out;
 }
 

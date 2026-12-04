@@ -164,9 +164,10 @@ def run(t):
     import openpyxl
     wb = openpyxl.load_workbook(path)
     ws = wb.active
-    t.ck(ws.freeze_panes == 'A2' and ws.cell(1, 1).value == 'ФИО', 'выгрузка таблицы без шапки или закрепления')
-    head = [c.value for c in ws[1]]
-    for r in range(2, ws.max_row + 1):
+    hr = int((ws.freeze_panes or 'A1')[1:]) - 1   # шапка — над закреплённой областью; выше — заголовок и даты
+    t.ck(hr >= 1 and ws.cell(hr, 1).value == 'ФИО', 'выгрузка таблицы без шапки или закрепления')
+    head = [c.value for c in ws[hr]]
+    for r in range(hr + 1, ws.max_row + 1):
         if ws.cell(r, 1).value == name0:
             ws.cell(r, head.index('Почта') + 1).value = 'new@test.kg'          # изменить
         if ws.cell(r, 1).value == name1:

@@ -123,3 +123,12 @@ body[data-module] .ir-oistrip-go { margin-left: auto; }
 /* Сверка — текст в ячейках переносится, решение «В карточку» — под пометкой. */
 body[data-module] .ir-cmp td { white-space: normal; overflow-wrap: break-word; hyphens: auto; vertical-align: top; }
 body[data-module] .ir-cmp .ir-chk { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+/* Разбор выявленного: решение у места, над сведениями */
+body[data-module] .ir-found-acts, body[data-module] .ir-found-form { margin: 0 0 12px; }
+/* Совместный осмотр: чьи данные смотреть — сводка или осмотрщик; таблицы осмотрщиков и разных значений. */
+body[data-module] .ir-who { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; }
+body[data-module] .ir-team, body[data-module] .ir-conf { table-layout: auto; }
+body[data-module] .ir-team td, body[data-module] .ir-conf td { vertical-align: middle; }
+body[data-module] .ir-team .pill { white-space: nowrap; }
+body[data-module] .ir-team th.num, body[data-module] .ir-team td.num { width: 64px; white-space: nowrap; }
+body[data-module] .ir-conf .btn { max-width: 100%; white-space: normal; text-align: left; }

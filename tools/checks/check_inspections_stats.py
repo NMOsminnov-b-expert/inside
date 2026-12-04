@@ -37,7 +37,7 @@ def sheets_of(t, pg, name):
     import openpyxl
     wb = openpyxl.load_workbook(out)
     for ws in wb.worksheets:
-        t.ck(ws.freeze_panes == 'A2', 'лист «%s»: шапка не закреплена' % ws.title)
+        t.ck((ws.freeze_panes or 'A1') != 'A1', 'лист «%s»: шапка не закреплена' % ws.title)
         t.ck(bool(ws.auto_filter.ref), 'лист «%s»: нет автофильтра' % ws.title)
     return [ws.title for ws in wb.worksheets]
 

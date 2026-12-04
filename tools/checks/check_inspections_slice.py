@@ -45,10 +45,10 @@ def run(t):
     shown = pg.eval_on_selector_all('[data-ip-row]', 'els => els.length')
     t.ck(shown == min(want['queue'], 200) or pg.locator('.ip-grp-t[aria-expanded="false"]').count() > 0, 'строк очереди не по срезу: %d из %d' % (shown, want['queue']))
     t.ck(t.wait_until("(i) => decodeURIComponent(location.hash).includes('i=' + i)", inst), 'учреждение не в адресе: %s' % pg.evaluate('location.hash'))
-    # Карта: подпись «На карте N из M» — M по срезу.
+    # Карта: объектов среза (data-n у скрытой подписи; видимой подписи нет с 04.12.2026) — по срезу.
     pg.click('[data-ip-center="map"]')
-    t.ck(t.wait_until("([n]) => { const e = document.querySelector('[data-ip-scene-note]'); return !!e && (e.hidden || (e.textContent || '').includes('из ' + n)); }", [want['queue']]),
-         'карта не по срезу (ждали из %s): %s' % (want['queue'], pg.evaluate("() => (document.querySelector('[data-ip-scene-note]') || {}).textContent")))
+    t.ck(t.wait_until("([n]) => { const e = document.querySelector('[data-ip-scene-note]'); return !!e && e.dataset.n === String(n); }", [want['queue']]),
+         'карта не по срезу (ждали %s): %s' % (want['queue'], pg.evaluate("() => (document.querySelector('[data-ip-scene-note]') || {dataset: {}}).dataset.n")))
     pg.click('[data-ip-center="grid"]')
 
     # Переход и возврат — срез держится; перезагрузка — из адреса.

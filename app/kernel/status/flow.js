@@ -40,6 +40,19 @@ export const STATUS_ALL = [...STATUS_MAIN, ...Object.values(STATUS_BRANCH)];
 // объекта имущества — свои (kernel/oiStage.js); разметка и поведение одни.
 export const OC_FLOW = { main: STATUS_MAIN, branch: STATUS_BRANCH };
 
+// Шкала типа ОЦ. Тип, чьи карточки рождаются позже начала шкалы, называет в
+// манифесте первый шаг (statusFrom): у ОЦ «Механизмы и оборудование» карточка
+// появляется из группы осмотрщика уже после осмотра — шкала с «Осмотрен»
+// (решение пользователя 04.12.2026, задание «механизмы — карточки из описи»).
+const cut = new Map();
+export function flowOf(manifest) {
+  const from = manifest && manifest.statusFrom;
+  const i = from ? STATUS_MAIN.indexOf(from) : -1;
+  if (i <= 0) return OC_FLOW;
+  if (!cut.has(from)) cut.set(from, { main: STATUS_MAIN.slice(i), branch: STATUS_BRANCH });
+  return cut.get(from);
+}
+
 const parentOf = (flow) => Object.fromEntries(Object.entries(flow.branch).map(([p, b]) => [b, p]));
 
 export const isBranch = (status, flow = OC_FLOW) => status in parentOf(flow);

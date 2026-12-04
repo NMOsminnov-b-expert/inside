@@ -92,11 +92,9 @@ export function attachCadastreGL(gl, map, { beforeId } = {}) {
   const queue = [];
   let running = 0;
   let failed = false;
-  const status = () => {
-    if (map.getZoom() < MIN_ZOOM) return say('Участки и строения Кадастра — при приближении карты');
-    if (failed) return say('Кадастр ответил не на всё — подвиньте карту, чтобы повторить', 'err');
-    say(`Кадастр: участков ${parcels.length} · строений ${builds.length}${running || queue.length ? ' · загружаю…' : ''}`);
-  };
+  // Строки состояния слоя на карте нет (пользователь 04.12.2026 о подписях карты: «Мешанина тут... Стоит избавиться
+  // от всех упоминаний»): участки и строения видны сами, при отдалении их просто нет.
+  const status = () => { note.hidden = true; };
   const take = (list, out, prefix, keyOf) => list.forEach((f) => {
     const key = prefix + keyOf(f);
     if (seen.has(key)) return;

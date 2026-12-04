@@ -23,8 +23,8 @@ const blank = (typeId, ocId) => ({ id: key(typeId, ocId), typeId, ocId, note: ''
 
 // Пустой результат (заведён чтением через resultsOf) — не данные: в сохранение не идёт,
 // иначе каждая копия писала бы пустые записи в свой файл.
-const isEmpty = (r) => !(r.note || r.done || (r.photos || []).length || (r.found || []).length || (r.contacts || []).length
-  || (r.scans || []).length || (r.voices || []).length || Object.keys(r.assets || {}).length || Object.keys(r.review || {}).length);
+const isEmpty = (r) => !(r.note || r.done || (r.photos || []).length || (r.found || []).length || (r.foundDecided || []).length || (r.contacts || []).length
+  || (r.scans || []).length || (r.voices || []).length || Object.keys(r.assets || {}).length || Object.keys(r.people || {}).length || Object.keys(r.review || {}).length);
 
 registerPersisted('inspections.results', {
   snapshot: () => [...results.values()].filter((r) => !isEmpty(r)),
@@ -88,7 +88,7 @@ export const allResults = () => [...results.values()].filter((r) => testDataOn()
 // Был ли осмотр объекта вообще — без создания пустой записи.
 export function hasResults(typeId, ocId) {
   const r = results.get(key(typeId, ocId));
-  return !!(r && (r.photos.length || r.found.length || r.note || r.done || Object.keys(r.assets).length));
+  return !!(r && (r.photos.length || r.found.length || (r.foundDecided || []).length || r.note || r.done || Object.keys(r.assets).length));
 }
 
 // Значения осмотра одного ОИ.
@@ -99,8 +99,116 @@ export function valuesOf(typeId, ocId, oiId) {
   return a[k];
 }
 
-// Правка дошла до данных — сохранить (с задержкой, пачкой).
-export const saveResults = () => scheduleSave();
+// Правка дошла до данных — сохранить (с задержкой, пачкой). Сводка ОИ, у которых правили личный слой, — пересобрать.
+export const saveResults = () => { flushSummaries(); scheduleSave(); };
+
+// --- Совместный осмотр (запись графа sovmestnyy-osmotr-odin-oc-ili-literu-naznachayut-neskolkim-osmotrschik;
+// пользователь 04.12.2026: «может быть 1 огромная литера, на которую нужно уметь назначить нескольких осмотрщиков…
+// ЦОДу приходит суммарная информация (но можно посмотреть и принять данные конкретного осмотрщика, либо конкретному
+// вернуть на доработку)»). Значения осмотра — личным слоем осмотрщика: r.people[осмотрщик][ОИ]. r.assets[ОИ] — сводка,
+// её читают «Результаты осмотра», карточка и прогресс по описи; собирается из слоёв:
+//   * поле заполнил один или все одинаково — это значение;
+//   * у действующих осмотрщиков ОИ разные значения («Оба значения, выбирает ЦОД») — выбор ЦОД (r.picks[ОИ][поле] —
+//     чьё значение), а пока не выбрано — поля в сводке нет, поле в «разных значениях» (mergeOf, conflicts);
+//   * у снятого с ОИ (передан другому, назначение снято) — только там, где действующие ничего не ввели;
+//   * введённое до слоёв (r.base[ОИ]) — самым нижним.
+// Действующие осмотрщики ОИ — не снятые назначения, покрывающие ОИ: их называет kernel/inspections.js (setCoActive),
+// без круга импортов.
+// ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: слой — записи осмотра ОИ с автором и временем каждого поля; сводка и разные значения
+// считаются запросом, выбор ЦОД — запись с автором и временем.
+let coActive = () => null;
+export const setCoActive = (fn) => { coActive = fn; };
+export const coPeopleOf = (typeId, ocId, oiId) => coActive(typeId, ocId, oiId || '') || [];
+
+const filledV = (v) => v != null && v !== '' && !(Array.isArray(v) && !v.length);
+function flat(o, pre = '', out = {}) {
+  Object.entries(o || {}).forEach(([k, v]) => {
+    const p = pre ? `${pre}.${k}` : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) flat(v, p, out);
+    else if (filledV(v)) out[p] = v;
+  });
+  return out;
+}
+function unflat(m) {
+  const out = {};
+  Object.entries(m).forEach(([p, v]) => {
+    const keys = p.split('.');
+    const last = keys.pop();
+    keys.reduce((o, k) => (o[k] && typeof o[k] === 'object' ? o[k] : (o[k] = {})), out)[last] = v;
+  });
+  return out;
+}
+const normV = (v) => (Array.isArray(v) ? v.map((x) => normV(x)).sort() : typeof v === 'string' ? v.trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ') : v);
+const sameV = (a, b) => JSON.stringify(normV(a)) === JSON.stringify(normV(b));
+
+const hasLayer = (r, k) => Object.values(r.people || {}).some((m) => m && m[k] && Object.keys(m[k]).length);
+const dirty = new Set();
+
+// Личный слой осмотрщика по ОИ — для правки (создаётся). Введённое до слоёв уходит в r.base.
+export function personValuesOf(typeId, ocId, oiId, person) {
+  const r = resultsOf(typeId, ocId);
+  const k = oiId || '';
+  if (!r.people || typeof r.people !== 'object') r.people = {};
+  if (!hasLayer(r, k) && !(r.base && r.base[k]) && r.assets[k] && Object.keys(r.assets[k]).length) {
+    r.base = { ...(r.base || {}), [k]: JSON.parse(JSON.stringify(r.assets[k])) };
+  }
+  const mine = r.people[person || ''] || (r.people[person || ''] = {});
+  if (!mine[k] || typeof mine[k] !== 'object') mine[k] = {};
+  dirty.add(`${key(typeId, ocId)}|${k}`);
+  return mine[k];
+}
+// Личный слой — только чтение (без создания).
+export function peekPersonValues(typeId, ocId, oiId, person) {
+  const r = results.get(key(typeId, ocId));
+  return (r && r.people && r.people[person] && r.people[person][oiId || '']) || null;
+}
+// Кто вносил значения по ОИ (личные слои с данными).
+export function layerPeople(typeId, ocId, oiId) {
+  const r = results.get(key(typeId, ocId));
+  const k = oiId || '';
+  return r ? Object.entries(r.people || {}).filter(([, m]) => m && m[k] && Object.keys(flat(m[k])).length).map(([p]) => p) : [];
+}
+
+// Сводка ОИ из слоёв: { values, conflicts: [{ path, by: {осмотрщик: значение}, pick }], people }.
+export function mergeOf(typeId, ocId, oiId) {
+  const r = results.get(key(typeId, ocId));
+  const k = oiId || '';
+  if (!r) return { values: {}, conflicts: [], people: [] };
+  const layers = Object.entries(r.people || {}).map(([p, m]) => [p, flat(m && m[k])]).filter(([, f]) => Object.keys(f).length);
+  const act = new Set(coPeopleOf(typeId, ocId, k));
+  const on = layers.filter(([p]) => act.has(p));
+  const out = flat(r.base && r.base[k]);
+  layers.filter(([p]) => !act.has(p)).forEach(([, f]) => Object.assign(out, f));
+  const pick = (r.picks && r.picks[k]) || {};
+  const conflicts = [];
+  new Set(on.flatMap(([, f]) => Object.keys(f))).forEach((path) => {
+    const vals = on.filter(([, f]) => path in f).map(([p, f]) => [p, f[path]]);
+    if (vals.every(([, v]) => sameV(v, vals[0][1]))) { out[path] = vals[0][1]; return; }
+    const chosen = vals.find(([p]) => p === pick[path]);
+    conflicts.push({ path, by: Object.fromEntries(vals), pick: chosen ? chosen[0] : '' });
+    if (chosen) out[path] = chosen[1]; else delete out[path];
+  });
+  return { values: unflat(out), conflicts, people: layers.map(([p]) => p) };
+}
+// Пересобрать сводку ОИ (r.assets[ОИ]) — после правки слоя, выбора ЦОД, смены осмотрщиков ОИ.
+export function syncSummary(typeId, ocId, oiId) {
+  const r = results.get(key(typeId, ocId));
+  const k = oiId || '';
+  if (!r || (!hasLayer(r, k) && !(r.base && r.base[k]))) return;
+  r.assets[k] = mergeOf(typeId, ocId, k).values;
+}
+function flushSummaries() {
+  dirty.forEach((d) => { const [t, o, k] = d.split('|'); syncSummary(t, o, k); });
+  dirty.clear();
+}
+// Выбор ЦОД из разных значений: чьё значение поля берётся в сводку.
+export function setPick(typeId, ocId, oiId, path, person) {
+  const r = resultsOf(typeId, ocId);
+  const k = oiId || '';
+  r.picks = { ...(r.picks || {}), [k]: { ...((r.picks || {})[k] || {}), [path]: person } };
+  syncSummary(typeId, ocId, k);
+  scheduleSave();
+}
 
 let photoSeq = 0;
 export function addResultPhoto(typeId, ocId, file, fields) {
@@ -220,14 +328,29 @@ export function markDone(typeId, ocId, done) {
 //
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: решение по ОИ — запись приёмки с автором и временем
 // сервера и историей (принят → возвращён → принят), а не последнее значение.
-export function reviewOf(typeId, ocId, oiId) {
+// person — решение по данным этого осмотрщика (совместный осмотр, review[oiId].people[осмотрщик]); его нет —
+// решение по ОИ, если ОИ принят целиком, иначе ничего: возврат другому осмотрщику этого не касается.
+export function reviewOf(typeId, ocId, oiId, person) {
   const r = results.get(key(typeId, ocId));
-  return (r && r.review && r.review[oiId]) || null;
+  const rv = (r && r.review && r.review[oiId]) || null;
+  if (!person || !rv || !rv.people) return rv;
+  return rv.people[person] || (rv.state === 'accepted' ? rv : null);
 }
+// Решение по ОИ; решения по осмотрщикам (people) сохраняются, если их не передали.
 export function setReview(typeId, ocId, oiId, patch) {
   const r = resultsOf(typeId, ocId);
   if (!r.review || typeof r.review !== 'object') r.review = {};
-  r.review[oiId] = { ...patch, at: new Date().toISOString() };
+  const was = r.review[oiId];
+  r.review[oiId] = { ...(was && was.people ? { people: was.people } : {}), ...patch, at: new Date().toISOString() };
   scheduleSave();
   return r.review[oiId];
+}
+// Решение по данным одного осмотрщика (совместный осмотр): { state: 'accepted' | 'returned', reason, by }.
+export function setPersonReview(typeId, ocId, oiId, person, patch) {
+  const r = resultsOf(typeId, ocId);
+  if (!r.review || typeof r.review !== 'object') r.review = {};
+  const was = r.review[oiId] || {};
+  r.review[oiId] = { ...was, people: { ...(was.people || {}), [person]: { ...patch, at: new Date().toISOString() } } };
+  scheduleSave();
+  return r.review[oiId].people[person];
 }

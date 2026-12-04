@@ -3,10 +3,13 @@
 // остальные. Общий у всех только СМЫСЛ полей (см. app/README.md, контракты).
 import { STATUS_OC } from './dictionaries.js';
 import { eniRegion } from '../../../kernel/fmt.js';
+import { inspectorsOf } from '../../../kernel/inspectors.js';
 
 const STATUS_ORDER = new Map(STATUS_OC.map((s, i) => [s, i]));
 
 const inList = (list, value) => !list || !list.length || list.includes(value);
+// Осмотрщики объекта — все по назначениям, а не только resp.insp (kernel/inspections.js inspectorsOf).
+const insps = (s) => inspectorsOf(s.typeId, s.id, s.resp);
 
 function daysBetween(fromIso, toIso) {
   const a = new Date(fromIso).getTime();
@@ -23,7 +26,7 @@ export function matches(s, f, skip) {
   if (skip !== 'status' && !inList(f.status, s.status)) return false;
   if (skip !== 'city' && !inList(f.city, s.city)) return false;
   if (skip !== 'institution' && !inList(f.institution, s.institution)) return false;
-  if (skip !== 'insp' && !inList(f.insp, s.resp.insp)) return false;
+  if (skip !== 'insp' && f.insp && f.insp.length && !insps(s).some((p) => f.insp.includes(p))) return false;
 
   // Область считается из ЕНИ, поэтому проверяется не полем записи, а разбором кода.
   if (skip !== 'region' && !inList(f.region, eniRegion(s.eni))) return false;
@@ -47,8 +50,8 @@ export function matches(s, f, skip) {
     if (role === 'any') {
       const r = s.resp;
       if (r.gov !== f.mine.person && r.cod !== f.mine.person
-        && r.appr !== f.mine.person && r.insp !== f.mine.person) return false;
-    } else if (s.resp[role] !== f.mine.person) {
+        && r.appr !== f.mine.person && !insps(s).includes(f.mine.person)) return false;
+    } else if (role === 'insp' ? !insps(s).includes(f.mine.person) : s.resp[role] !== f.mine.person) {
       return false;
     }
   }
@@ -102,7 +105,7 @@ const FACET_KEYS = {
   region: (s) => eniRegion(s.eni),
   city: (s) => s.city,
   institution: (s) => s.institution,
-  insp: (s) => s.resp.insp,
+  insp: (s) => insps(s),
   typeId: (s) => s.typeId,
 };
 
@@ -110,6 +113,12 @@ const FACET_KEYS = {
 // иначе после первого выбора остальные варианты исчезают.
 // Когда фасетные критерии не выбраны, всё считается одной проходкой.
 const FLAG_KEYS = ['specials', 'pendingNotes', 'mlUnverified', 'defects', 'ml'];
+
+// Значение фасета — одно или список (осмотрщиков у объекта бывает несколько: каждый считается).
+function tally(bucket, v) {
+  const list = Array.isArray(v) ? (v.length ? v : ['—']) : [v || '—'];
+  list.forEach((x) => { bucket[x] = (bucket[x] || 0) + 1; });
+}
 
 function emptyFacets() {
   return { status: {}, region: {}, city: {}, institution: {}, insp: {}, typeId: {}, flags: {} };
@@ -129,8 +138,7 @@ export function computeFacets(all, f) {
 
       for (let k = 0; k < facetKeys.length; k++) {
         const key = facetKeys[k];
-        const v = FACET_KEYS[key](s) || '—';
-        out[key][v] = (out[key][v] || 0) + 1;
+        tally(out[key], FACET_KEYS[key](s));
       }
 
       for (let k = 0; k < FLAG_KEYS.length; k++) {
@@ -149,8 +157,7 @@ export function computeFacets(all, f) {
     for (let i = 0; i < all.length; i++) {
       const s = all[i];
       if (!matches(s, f, key)) continue;
-      const v = get(s) || '—';
-      bucket[v] = (bucket[v] || 0) + 1;
+      tally(bucket, get(s));
     }
   }
 

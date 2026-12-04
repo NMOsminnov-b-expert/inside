@@ -156,7 +156,6 @@ const merc = ([lon, lat]) => [lon * 20037508.34 / 180, Math.log(Math.tan((90 + l
 // без договора: для работы — официальный доступ (решение 14.10.2026 о Кадастре).
 const BOUNDS_KEY = 'inside.map.bounds';
 const BOUNDS_MAXZOOM = 12.5;
-const BOUNDS_ATTR = 'Границы: ГУ «Кадастр», <a href="http://darek.kg/Map" target="_blank" rel="noopener">адресный регистр «Дарек»</a>';
 const boundsOn = () => { try { return localStorage.getItem(BOUNDS_KEY) !== '0'; } catch (e) { return true; } };
 const setBoundsOn = (v) => { try { localStorage.setItem(BOUNDS_KEY, v ? '1' : '0'); } catch (e) { /* до перезагрузки */ } };
 
@@ -251,7 +250,8 @@ class BoundsControl {
 export async function createMap(gl, el, { center = [74.6, 42.87], zoom = 6.5, ...more } = {}) {
   const map = new gl.Map({
     container: el, style: OSM_STYLE, center, zoom, maxZoom: 19.5,
-    attributionControl: { compact: true, customAttribution: BOUNDS_ATTR }, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+    // Подписи источника границ нет (04.12.2026, «избавиться от всех упоминаний»); подпись OSM — по лицензии подложки.
+    attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false,
     locale: LOCALE_RU, ...more,
   });
   map.touchZoomRotate.disableRotation();

@@ -682,6 +682,8 @@ export function addPhoto(typeId, ocId, file, { oiId = '', cat = '' } = {}) {
   startWork(currentInspector(), typeId, ocId);
   const photo = addResultPhoto(typeId, ocId, file, {
     oiId,
+    // Автор снимка: в совместном осмотре осмотрщик видит свои снимки, ЦОД принимает по осмотрщику.
+    by: currentInspector(),
     cat: cat || PHOTO_CATS[0],
     gps: '',
     // Полная отметка времени с поясом: прежнее «ГГГГ-ММ-ДД ЧЧ:ММ», вырезанное

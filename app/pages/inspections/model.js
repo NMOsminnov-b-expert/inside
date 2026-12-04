@@ -14,7 +14,9 @@ import { inspectorsInData, oiLabel, oiBrief, READY_STATUS, inQueueStatus, inQueu
 import { earlyOf } from '../../kernel/earlyInspection.js';
 import { statusSince } from '../../kernel/statusStamp.js';
 import { institutionChain } from '../../kernel/contacts.js';
-import { inventoriesForRecord, progressOf } from '../../kernel/inventories.js';
+import { inventoriesForRecord, progressOf, allInventories, inventoryById } from '../../kernel/inventories.js';
+import { allNodes, regionOf as nodeRegion } from '../../kernel/institutions.js';
+import { inventoryHolders } from '../../kernel/inspections.js';
 import { hasResults } from '../../kernel/inspectionResults.js';
 
 export { READY_STATUS };
@@ -36,10 +38,43 @@ export function summaries() {
     const res = t.records.queryRecords({ filter: {}, offset: 0, limit: Number.MAX_SAFE_INTEGER });
     res.rows.forEach((s) => map.set(key(t.manifest.id, s.id), { ...s, typeId: t.manifest.id }));
   });
+  allInventories().forEach((d) => map.set(key(INV_TYPE, d.id), invSummary(d)));
   return map;
 }
 
-export const regionOf = (s) => eniRegion(s.eni) || '';
+// Опись — своя строка экрана регионала (пользователь 04.12.2026: «Я не вижу, где назначить описи», ответ «Все
+// описи»): назначается без объекта оценки, выезд «Опись: <учреждение>» (запись графа
+// tz-mehanizmy-kartochki-iz-opisi-osmotrschik-gruppiruet-cod-validiruet). Тип INV_TYPE — не тип ОЦ: записей реестра
+// у него нет (loadTask и getType дают null), назначение держит опись в a.inventories. Область — по учреждению описи.
+export const INV_TYPE = 'inv';
+export const isInvRow = (s) => !!s && s.typeId === INV_TYPE;
+const instRegion = new Map();
+function invRegion(name) {
+  if (!instRegion.has(name)) { const n = allNodes().find((x) => x.name === name); instRegion.set(name, n ? nodeRegion(n) : ''); }
+  return instRegion.get(name);
+}
+function invSummary(d) {
+  const pr = progressOf(d.id) || { total: d.items.length, seen: 0, missing: 0 };
+  const region = invRegion(d.podved || d.institution) || invRegion(d.institution);
+  return {
+    id: d.id, typeId: INV_TYPE, typeLabel: 'Опись', title: d.title, institution: d.institution, podved: d.podved || '',
+    eni: '', city: '', status: '', region, resp: {}, flags: {}, metrics: { area: 0, docs: 0, oiCount: pr.total },
+    inv: { total: pr.total, done: pr.seen + pr.missing },
+    search: `${d.title} ${d.institution} ${d.podved || ''}`.toLowerCase(),
+  };
+}
+// Покрытие описи — по позициям: осмотрено (отмечено) и выдана ли действующим назначением.
+function invCoverage(s) {
+  const d = inventoryById(s.id);
+  const pr = d ? progressOf(d.id) : null;
+  const total = Math.max(pr ? pr.total : 0, 1);
+  const done = pr ? pr.seen + pr.missing : 0;
+  const held = inventoryHolders(s.id);
+  const free = Math.max(total - done, 0);
+  return { total, done, live: 0, free, state: done ? 'inspected' : held.length ? 'assigned' : 'none', by: new Map(), held };
+}
+
+export const regionOf = (s) => eniRegion(s.eni) || s.region || '';
 
 // --- очередь «К назначению» -----------------------------------------------------
 
@@ -178,6 +213,20 @@ export function inspectorRows(all) {
 // ОИ записи и документы — сгруппированные по владельцу: сначала объект
 // оценки, затем каждый ОИ (ТЗ 3.3).
 export function objectContents(typeId, ocId) {
+  // Опись без объекта (INV_TYPE): состав — сама опись; ОИ и документов нет.
+  if (typeId === INV_TYPE) {
+    const d = inventoryById(ocId);
+    if (!d) return null;
+    const pr = progressOf(d.id);
+    return {
+      inv: true,
+      rec: { id: d.id, title: d.title, institution: d.institution, podved: d.podved || '', oi: [], docs: [] },
+      oi: [], groups: [],
+      inventories: [{ id: d.id, type: 'Опись', name: d.title, date: `${pr.total} поз.${pr.seen || pr.missing ? ` · осмотрено ${pr.seen + pr.missing}` : ''}` }],
+      taken: assignmentsOf(typeId, ocId),
+      cov: invCoverage({ id: d.id }),
+    };
+  }
   const t = getType(typeId);
   const rec = t && t.records.loadRecord(ocId);
   if (!rec) return null;
@@ -237,6 +286,8 @@ export const EVENT_LABELS = {
   // Приёмка ЦОД во вкладке «Результаты осмотра» (решение 02.11.2026).
   returned: 'ЦОД вернул ОИ на доосмотр', accepted: 'ЦОД принял ОИ', applied: 'значение осмотра перенесено в карточку',
   'inspection-accepted': 'ЦОД принял осмотр',
+  // Совместный осмотр (04.12.2026): выбор ЦОД из разных значений осмотрщиков.
+  picked: 'ЦОД выбрал значение осмотрщика',
   // Исход из приложения «Осмотр» (решение 03.11.2026): не на месте, нет доступа, объект закрыт, другое ТС.
   outcome: 'осмотр не состоялся',
   // Перенос выезда осмотрщиком с подтверждением регионала (решение 06.11.2026).
@@ -457,6 +508,11 @@ function sentAtOf(s) {
 export function queueBase(all) {
   const out = [];
   all.forEach((s) => {
+    // Описи — все, и осмотренные, и выданные (ответ пользователя 04.12.2026 «Все описи»): пометка в строке.
+    if (isInvRow(s)) {
+      out.push({ ...s, cov: invCoverage(s), deadline: '', due: 'none', place: s.region || 'Место не указано', early: false, sentAt: '', partial: false });
+      return;
+    }
     if (!inQueue(s)) return;
     const cov = coverageOf(s.typeId, s.id);
     if (cov.state === 'full') return;
@@ -499,6 +555,9 @@ export function settlementOf(s) {
 // фильтр»).
 const EARLY_ORDER = [{ key: 'early', label: 'Досрочно' }, { key: 'usual', label: 'Обычное' }];
 export const QUEUE_FACETS = [
+  // Тип — первым (пользователь 04.12.2026: «надо настроить фильтрацию… В том числе по типам»); пилюли типов над
+  // списком — тот же отбор.
+  { key: 'type', title: 'Тип ОЦ', val: (s) => s.typeId, label: (s) => s.typeLabel },
   { key: 'early', title: 'Направление', val: (s) => (s.early ? 'early' : 'usual'), order: EARLY_ORDER },
   { key: 'due', title: 'Срок', val: (s) => s.due, order: DUE },
   // Статус карточки — отбор по признакам вместо приоритета досрочных (ответ пользователя 24.11.2026: «фильтр
@@ -508,7 +567,6 @@ export const QUEUE_FACETS = [
   { key: 'region', title: 'Область', val: (s) => regionOf(s) },
   { key: 'district', title: 'Район', val: districtOf },
   { key: 'settlement', title: 'Населённый пункт', val: settlementOf },
-  { key: 'type', title: 'Тип ОЦ', val: (s) => s.typeId, label: (s) => s.typeLabel },
   { key: 'inst', title: 'Учреждение', val: (s) => s.institution },
   // Состав (замечание пользователя 17.11.2026: «ТС — отдельные карточки… Я не вижу ТС к назначению»):
   // отдельные карточки ТС и механизмов и ОЦ, у которых ТС или механизмы — среди ещё не назначенных ОИ.
@@ -651,7 +709,9 @@ export function tripGroups(rows) {
   return [...by.entries()].map(([place, list]) => ({
     place,
     rows: list.sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') || String(b.updatedAt).localeCompare(String(a.updatedAt))),
-    free: list.reduce((n, s) => n + s.cov.free, 0),
+    // Описи (isInvRow) — не ОИ: свободные ОИ — только по объектам, описи — отдельным числом.
+    free: list.reduce((n, s) => n + (isInvRow(s) ? 0 : s.cov.free), 0),
+    invs: list.filter(isInvRow).length,
     nearest: minDue(list),
   })).sort((a, b) => a.nearest.localeCompare(b.nearest) || b.free - a.free || a.place.localeCompare(b.place, 'ru'));
 }
@@ -830,7 +890,7 @@ export function employeeSummary(all, names, from, to) {
     });
     const missedTrips = allAssignments().filter((a) => a.person === name && isLive(a) && a.state === 'assigned' && a.plannedAt && a.plannedAt < today && inRange(a.plannedAt)).length;
     const cad = { got: 0, none: 0, refused: 0 };
-    allCadRequests().filter((r) => r.person === name).forEach((r) => r.rows.forEach((x) => { if (x.result && inRange(x.answeredAt)) cad[x.result]++; }));
+    allCadRequests().forEach((r) => r.rows.forEach((x) => { if (x.result && (x.answeredBy || r.person) === name && inRange(x.answeredAt)) cad[x.result]++; }));
     return { name, tripDays, objects, oi, photos, km: t.km, litres: t.litres, onTime, late, missedReports: t.missing, missedTrips, cad, days };
   });
 }

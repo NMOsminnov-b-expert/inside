@@ -133,7 +133,8 @@ def run(t):
         dl.value.save_as(out)
         import openpyxl
         ws = openpyxl.load_workbook(out).active
-        t.ck(ws.freeze_panes == 'A2' and ws.max_row == 2 and ws.cell(2, 7).value == 'Получен', 'отчёт по запросу неверен')
+        fr = int((ws.freeze_panes or 'A1')[1:])   # первая строка данных: над ней шапка, выше — заголовок и даты
+        t.ck(fr > 1 and ws.max_row == fr and ws.cell(fr, 7).value == 'Получен', 'отчёт по запросу неверен')
         # Закрыть — запрос «закрыт» в списке, «Открыть снова» возвращает.
         pg.click('[data-ip-cad-close="%s"]' % rid)
         t.ck(t.wait_until("(id) => /закрыт/.test(document.querySelector('[data-ip-cad=\"' + id + '\"]')?.textContent || '')", rid), 'закрытый запрос не помечен «закрыт» в списке')

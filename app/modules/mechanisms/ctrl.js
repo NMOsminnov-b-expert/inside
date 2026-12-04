@@ -4,6 +4,8 @@ import { bindSplitPanes } from '../../kernel/viewer/shell.js';
 import { bindStatusFlow } from '../../kernel/status/flow.ctrl.js';
 import { bindParties } from './parties.ctrl.js';
 import { bindMechForm } from './form/ctrl.js';
+import { bindInvPanel } from './invPanel.ctrl.js';
+import { openAttach } from './attach.js';
 import { mechOf } from './records.js';
 import { localIso } from '../../kernel/fmt.js';
 
@@ -13,6 +15,7 @@ import { localIso } from '../../kernel/fmt.js';
 export function bindMech(ctx) {
   const s = ctx.scope;
   bindMechForm(ctx, mechOf(ctx.rec));
+  bindInvPanel(ctx);
 
   bindParties(ctx);
   bindStatusFlow(ctx);
@@ -29,4 +32,6 @@ export function bindMech(ctx) {
   }
 
   s.$$('[data-mech-back]').forEach((button) => button.onclick = () => ctx.host.toMenu());
+  const attach = s.$('[data-mech-attach]');
+  if (attach) attach.onclick = () => openAttach(ctx, attach);
 }

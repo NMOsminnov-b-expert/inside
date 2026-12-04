@@ -50,7 +50,19 @@ async function call(base, path, body) {
 }
 
 // Запрос к карте портала через первый ответивший обход.
+// Кадастр не ответил ни одним путём — минуту запросы не шлются (сразу ошибка): иначе каждое открытие страницы
+// осмотрщика (pages/osmotr/data.js fillGeo — по всем его объектам) слало сотни запросов к лежащему порталу,
+// и каждый ждал таймаута по обоим путям (пользователь 04.12.2026: «Поправь ddos кадастра»).
+const PAUSE = 60000;
+let downUntil = 0;
+// Ответы портала — в кэше браузера на CACHE_DAYS (kernel/netCache.js): контуры и рамки участков меняются редко,
+// а «Кадастр не знает ЕНИ» тоже ответ — повторять его при каждой перезагрузке незачем.
+const CACHE_DAYS = 7;
+const cachedPortal = async (path, body) => (await cachedFetch(`cadastre:${path}`, { body: body ? body.toString() : null, ttlDays: CACHE_DAYS,
+  fetcher: async () => new Response(await portal(path, body), { headers: { 'Content-Type': 'application/json' } }) })).text();
+
 async function portal(path, body) {
+  if (Date.now() < downUntil) throw new Error('Кадастр не ответил — повтор через минуту');
   // Сначала путь того же адреса — его проксирует сервер макета (tools/serve.py; указание пользователя
   // 06.11.2026 «Через serve.py подключай прокси»); свой прокси 8787 — запасной. Иначе каждый запрос
   // сначала падал на незапущенный 8787 и сыпал ошибки в консоль.
@@ -61,6 +73,7 @@ async function portal(path, body) {
     if (r.text !== undefined) { via = base === OWN ? 'own' : 'live'; return r.text; }
     why.push(`${base === OWN ? 'свой прокси' : 'прокси Live Server'} — ${r.fail}`);
   }
+  downUntil = Date.now() + PAUSE;
   throw new Error(`Кадастр не ответил (${why.join('; ')}). Откройте макет через сервер: python tools/serve.py`);
 }
 
@@ -82,7 +95,7 @@ export async function geoByEni(eni) {
   if (memo.has(code)) return memo.get(code);
   let res;
   try {
-    const ext = JSON.parse(await portal(`getFeatureExtent.do?propCode=${code}`)).extent;
+    const ext = JSON.parse(await cachedPortal(`getFeatureExtent.do?propCode=${code}`)).extent;
     if (!ext) {
       res = { eni: code, error: 'Кадастр не знает участка с таким ЕНИ' };
     } else {
@@ -106,7 +119,7 @@ export async function geoByEni(eni) {
       let use = '';
       let ownForm = '';
       try {
-        const fc = JSON.parse(await portal('proxy.do?http://localhost/o2map/services/wfs', body));
+        const fc = JSON.parse(await cachedPortal('proxy.do?http://localhost/o2map/services/wfs', body));
         const f = (fc.features || [])[0];
         if (f && f.geometry) {
           contour = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
@@ -224,8 +237,9 @@ export async function eniByAddress(addr) {
 // Объекты слоя в рамке карты: typename — ENI_WGS84 (участки: код, дом,
 // адрес, назначение) или ENI_BUILDINGS (строения); box — [запад, юг, восток,
 // север] в долготе и широте. Ответ — GeoJSON-объекты в долготе и широте.
-// cacheDays — держать ответ в кэше браузера столько дней (kernel/netCache.js); 0 — без кэша.
-export async function featuresInBox(typename, box, propertyname, max = 500, { cacheDays = 0 } = {}) {
+// cacheDays — держать ответ в кэше браузера столько дней (kernel/netCache.js); 0 — без кэша. По умолчанию — кэш
+// (04.12.2026, «ddos кадастра»: рамки участков страницы осмотрщика запрашивались при каждом открытии).
+export async function featuresInBox(typename, box, propertyname, max = 500, { cacheDays = CACHE_DAYS } = {}) {
   const [x1, y1] = merc(box[0], box[1]);
   const [x2, y2] = merc(box[2], box[3]);
   const body = new URLSearchParams({

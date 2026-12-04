@@ -39,6 +39,9 @@ def run(t):
     # вкладок ниже — по сиду, поэтому сид включается явно.
     t.open('', wait='.reg-tr')
     t.set_bulk(0)
+    # Демо-записи движимого — генераторами (ТС; механизмы — из демо-описей, 04.12.2026), их число не зашито:
+    # ждём столько, сколько было до проверки, плюс заведённая.
+    before = pg.evaluate("async () => { const Q = await import('./app/pages/ocMenu/query.js'); return ['estate', 'vehicle', 'mech'].map((k) => Q.totalObjects(k)); }")
 
     # --- заводим по одной записи ТС и механизмов ----------------------------------
     for kind in ('vehicle', 'mechanisms'):
@@ -58,8 +61,7 @@ def run(t):
     t.set_bulk(0)
     total = lambda: int(pg.locator('.reg-total b').inner_text().replace(' ', '').replace(' ', ''))
     want = pg.evaluate("async () => { const Q = await import('./app/pages/ocMenu/query.js'); return ['estate', 'vehicle', 'mech'].map((k) => Q.totalObjects(k)); }")
-    # Транспорт: 4 демо-записи ОЦ «ТС» (27.10.2026) + заведённая здесь; оборудование: 2 демо (02.11.2026) + заведённая.
-    t.ck(want[1:] == [5, 3], 'в реестрах транспорта и оборудования не 5 и 3 записи: %s' % want)
+    t.ck(want[1:] == [before[1] + 1, before[2] + 1], 'в реестрах транспорта и оборудования не на одну запись больше: было %s, стало %s' % (before, want))
     t.ck(pg.locator('.reg-h1').inner_text().strip() == 'Недвижимое' and total() == want[0], 'заголовок или число не «Недвижимое %d»: %s %s' % (want[0], pg.locator('.reg-h1').inner_text(), total()))
     t.ck(pg.locator('.nav-item.active').get_attribute('data-nav') == 'oc-estate', 'в меню подсвечено не «Недвижимое»')
     t.ck('Недвижимое' in pg.inner_text('#crumbs'), 'в крошках нет «Недвижимое»')
@@ -110,7 +112,7 @@ def run(t):
     # Оборудование — свой реестр, столбцы движимого.
     pg.click('[data-nav="oc-mech"]')
     t.wait_until("() => location.hash.includes('tab=mech')")
-    t.ck(t.wait_until("() => document.querySelectorAll('.reg-tr').length === 3"), 'в «Оборудовании» не три записи (2 демо + заведённая)')
+    t.ck(t.wait_until("() => document.querySelectorAll('.reg-tr').length === %d" % want[2]), 'в «Оборудовании» не %d записей (демо + заведённая)' % want[2])
     t.ck(pg.locator('.reg-h1').inner_text().strip() == 'Оборудование', 'заголовок не «Оборудование»')
     pg.click('[data-nav="oc-estate"]')
     t.wait_until("() => !location.hash.includes('tab=') && document.querySelector('.reg-h1').textContent.trim() === 'Недвижимое'")

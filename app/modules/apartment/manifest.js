@@ -1,6 +1,8 @@
 export const manifest = {
   id: 'apartment',
   label: 'Жилое здание (квартира)',
+  // Короткая подпись — пилюли типов на экране регионала (04.12.2026).
+  shortLabel: 'Квартира',
   plural: 'Квартиры',
   icon: '▤',
   accent: 'blue',

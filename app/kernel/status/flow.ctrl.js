@@ -1,4 +1,4 @@
-import { stepOf, isBranch, OC_FLOW } from './flow.js';
+import { stepOf, isBranch, flowOf } from './flow.js';
 import { localIso } from '../fmt.js';
 import { bindEarly } from './early.js';
 import { setRecStatus } from '../statusStamp.js';
@@ -56,7 +56,7 @@ export function bindStatusFlow(ctx, { more = null } = {}) {
   bindFlow(ctx, {
     more,
     key: 'status',
-    flow: OC_FLOW,
+    flow: flowOf(ctx.manifest),
     collapsed: 'statusCollapsed',
     back: 'в форме ОЦ',
     get: () => rec.status,

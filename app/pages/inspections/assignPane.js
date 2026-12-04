@@ -12,7 +12,7 @@
 import { esc } from '../../kernel/dom.js';
 import { fmtEni } from '../../kernel/fmt.js';
 import { build } from '../../kernel/router.js';
-import { assign, unassign, isLive, eventsOf, deadlineOf, workdayOf, inventoryHolders } from '../../kernel/inspections.js';
+import { assign, unassign, isLive, eventsOf, deadlineOf, workdayOf, inventoryHolders, coversOi } from '../../kernel/inspections.js';
 import { objectContents, todayIso, stateLabel, EVENT_LABELS, freeOiIds, earlyScopeOf, earlyDrift } from './model.js';
 import { PART_KINDS, partValues, partLabel } from '../../kernel/inventories.js';
 import { earlyOf } from '../../kernel/earlyInspection.js';
@@ -46,11 +46,24 @@ function dateWarnings(person, date, targets) {
   return out;
 }
 
-function whoWhen(people, person, date, plan, targets = []) {
+// «Вместе с» — совместный осмотр (запись графа sovmestnyy-osmotr-odin-oc-ili-literu-naznachayut-neskolkim-osmotrschik;
+// ответ пользователя 04.12.2026 «Несколько в одном окне»; «добавить на обьект осмотрщика уже после назначения»): ещё
+// осмотрщики на тот же состав ОИ, каждому — своё назначение. У действующего назначения — добавить осмотрщика к нему.
+function coHTML(people, person, co) {
+  const rest = people.filter((p) => p.name !== person && !co.includes(p.name));
+  return `<div class="field ip-f-co"><label for="ip-f-co">Вместе с</label>
+    ${co.length ? `<div class="ip-co">${co.map((p) => `<span class="ip-co-chip" data-ip-co="${esc(p)}">${esc(p)}<button type="button" class="ip-x" data-ip-co-x="${esc(p)}" aria-label="Убрать: ${esc(p)}" title="Убрать">×</button></span>`).join('')}</div>` : ''}
+    <select class="select" id="ip-f-co" data-ip-co-add><option value="">+ осмотрщик</option>
+      ${rest.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}${p.live ? ` · в работе ${p.live}` : ''}</option>`).join('')}</select>
+    ${co.length ? '<p class="ip-hint">Каждому — своё назначение с тем же составом ОИ.</p>' : ''}</div>`;
+}
+
+function whoWhen(people, person, date, plan, targets = [], co = null) {
   const warns = dateWarnings(person, date, targets);
   return `<section class="ip-sec ip-sec-who"><h3>Кто поедет</h3>
     ${plan ? plan.top : ''}
     <div class="field ip-f-other"><label for="ip-f-person">${plan ? 'Или другой осмотрщик' : 'Осмотрщик'}<span class="req">*</span></label>${personSelect(people, person)}</div>
+    ${co ? coHTML(people, person, co) : ''}
   </section>
   <section class="ip-sec"><h3>Когда</h3>
     <div class="ip-f-row">
@@ -92,7 +105,7 @@ function docLine(d, checked, attr) {
 const fmtD = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 function oiState(c, id, prev) {
   const x = c.cov && c.cov.by.get(id);
-  if (!x || (prev && x.a.id === prev.id)) return '';
+  if (!x || (prev && (x.a.id === prev.id || coversOi(prev, id)))) return '';
   return x.kind === 'done'
     ? `осмотрен · ${esc(x.a.person)}, ${fmtD(x.a.doneAt)}`
     : `назначен · ${esc(x.a.person)}${x.a.plannedAt ? `, план ${fmtD(x.a.plannedAt)}` : ''}`;
@@ -142,6 +155,10 @@ function contentsHTML(c, pick, prev) {
       ${holders.length ? `<p class="ip-hint">Уже у: ${holders.map((h) => `${esc(h.person)} (${esc(partLabel(h.part))})`).join('; ')}</p>` : ''}
     </div>`;
   };
+  // Назначение описи без объекта: опись — весь состав, раскрыта; документов нет.
+  if (c.inv) {
+    return `<section class="ip-sec"><h3>Опись</h3>${c.inventories.map((d) => docLine(d, pick.inv.has(d.id), 'data-ip-f-inv') + invPart(d)).join('')}</section>`;
+  }
   const inv = `<details class="ip-sec ip-fold" ${Object.keys(parts).length ? 'open' : ''}><summary><h3>Описи</h3><span class="ip-fold-n">${c.inventories.length ? `отмечено ${pick.inv.size} из ${c.inventories.length}` : 'нет'}</span></summary>
       ${c.inventories.length ? c.inventories.map((d) => docLine(d, pick.inv.has(d.id), 'data-ip-f-inv') + invPart(d)).join('')
         : '<p class="ip-hint">У учреждения записи описей в базе нет.</p>'}
@@ -153,7 +170,7 @@ function contentsHTML(c, pick, prev) {
 // prev — действующее назначение.
 // plan — вставки планирования (inspections.js planHTML): «Кого назначить»,
 // полоса доступности, срок, контакты на месте; date — выбранная плановая дата.
-export function paneHTML({ mode, people, person, date = '', target, targets = [], prev = null, plan = null, transfer = null, layout = null }) {
+export function paneHTML({ mode, people, person, date = '', target, targets = [], prev = null, plan = null, transfer = null, layout = null, co = [] }) {
   if (mode === 'none') {
     return `<aside class="ip-pane ip-pane-none" aria-label="Назначение"><div class="ip-pane-body"><p class="ip-hint">Выберите объект в списке.</p></div></aside>`;
   }
@@ -189,7 +206,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
   const freeOi = freeOiIds(target.typeId, target.ocId);
   const pick = prev
     ? { oi: new Set(prev.oiIds || []), docs: new Set(prev.docs || []), inv: new Set(prev.inventories || []) }
-    : { oi: new Set(freeOi), docs: new Set(c.groups.flatMap((g) => g.docs).filter((d) => d.def).map((d) => d.id)), inv: new Set() };
+    : { oi: new Set(freeOi), docs: new Set(c.groups.flatMap((g) => g.docs).filter((d) => d.def).map((d) => d.id)), inv: new Set(c.inv ? [target.ocId] : []) };
   const others = c.taken.filter((a) => !prev || a.id !== prev.id);
 
   // Законченное или снятое назначение — сводкой и событиями, без формы:
@@ -200,7 +217,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
     return `<aside class="ip-pane" aria-label="Назначение">
       <header class="ip-pane-head">
         <h2>${esc(target.title)}</h2>
-        <p class="ip-pane-sub">${esc(target.sub || '')} · <a href="${esc(build({ typeId: target.typeId, ocId: target.ocId }))}">карточка</a></p>
+        <p class="ip-pane-sub">${esc(target.sub || '')}${c.inv ? '' : ` · <a href="${esc(build({ typeId: target.typeId, ocId: target.ocId }))}">карточка</a>`}</p>
         <p class="ip-pane-meta"><span class="ip-state st-${esc(prev.state)}">${esc(stateLabel(prev))}</span>
           ${esc(prev.person)} · план ${esc(fmtDate(prev.plannedAt) || '—')}${prev.doneAt ? ` · закончен ${esc(fmtDate(prev.doneAt))}` : ''}</p>
       </header>
@@ -218,7 +235,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
     <header class="ip-pane-head">
       <h2>${esc(target.title)}</h2>
       <p class="ip-pane-sub">${esc(target.sub || '')}${target.eni ? ` · <span class="mono">${esc(target.eni)}</span>` : ''}
-        · <a href="${esc(build({ typeId: target.typeId, ocId: target.ocId }))}">карточка</a></p>
+        ${c.inv ? '' : `· <a href="${esc(build({ typeId: target.typeId, ocId: target.ocId }))}">карточка</a>`}</p>
       ${prev ? `<p class="ip-pane-meta"><span class="ip-state st-${esc(prev.state)}">${esc(stateLabel(prev))}</span>
         назначил ${esc(prev.by || '—')} ${esc(fmtDate(prev.at))}</p>` : ''}
       ${others.length ? `<p class="ip-pane-meta">Ещё назначено: ${othersText(others)}</p>` : ''}
@@ -226,7 +243,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
       ${docReqHTML(target)}
     </header>
     <div class="ip-pane-body">
-      ${whoWhen(people, (prev && prev.person) || person, date || (prev && prev.plannedAt), plan, [target])}
+      ${whoWhen(people, (prev && prev.person) || person, date || (prev && prev.plannedAt), plan, [target], c.inv ? null : co)}
       ${contentsHTML(c, pick, prev)}
       ${prev ? tsPassHTML(c, prev, people, transfer) : ''}
       ${plan ? plan.bottom : ''}
@@ -283,12 +300,16 @@ export function submitPane(root, { targets, prev }) {
   const whole = $('[data-ip-f-whole]');
   const oiIds = whole && !whole.checked ? [...root.querySelectorAll('[data-ip-f-oi]:checked')].map((x) => x.dataset.ipFOi) : [];
   if (whole && !whole.checked && !oiIds.length) return { error: 'Отметьте ОИ или «Объект целиком»' };
+  // Назначение описи без объекта — без отмеченной описи назначать нечего.
+  if (targets.length === 1 && targets[0].typeId === 'inv' && !root.querySelector('[data-ip-f-inv]:checked')) return { error: 'Отметьте опись' };
   const single = targets.length === 1;
   const common = {
     person,
     plannedAt: $('[data-ip-f-date]') ? $('[data-ip-f-date]').value : '',
     note: $('[data-ip-f-note]') ? $('[data-ip-f-note]').value.trim() : '',
   };
+  // Совместный осмотр: ещё осмотрщики — свои назначения с тем же составом (только один объект).
+  const co = single ? [...root.querySelectorAll('[data-ip-co]')].map((x) => x.dataset.ipCo).filter((p) => p && p !== person) : [];
   const made = targets.map((t) => assign({
     ...common,
     // День из раскладки по дням (пачка): своя дата строки, пустая — общая плановая дата.
@@ -297,12 +318,18 @@ export function submitPane(root, { targets, prev }) {
     ocId: t.ocId,
     // Пачка: у досрочно направленных выбранных ОИ — только они (у одиночного объекта отметки уже в форме).
     oiIds: single || !earlyScopeOf(t.typeId, t.ocId) ? oiIds : freeOiIds(t.typeId, t.ocId),
-    docs: single ? [...root.querySelectorAll('[data-ip-f-doc]:checked')].map((x) => x.dataset.ipFDoc) : undefined,
-    inventories: single ? [...root.querySelectorAll('[data-ip-f-inv]:checked')].map((x) => x.dataset.ipFInv) : [],
+    docs: single ? [...root.querySelectorAll('[data-ip-f-doc]:checked')].map((x) => x.dataset.ipFDoc) : t.typeId === 'inv' ? [] : undefined,
+    // Опись без объекта в пачке — вся опись.
+    inventories: single ? [...root.querySelectorAll('[data-ip-f-inv]:checked')].map((x) => x.dataset.ipFInv) : t.typeId === 'inv' ? [t.ocId] : [],
     invParts: single ? invPartsOf(root) : {},
     prevId: prev ? prev.id : '',
   })).filter(Boolean);
-  return { made, person };
+  if (co.length && made[0]) {
+    const a = made[0];
+    co.forEach((p) => { const b = assign({ typeId: a.typeId, ocId: a.ocId, person: p, oiIds: [...(a.oiIds || [])], docs: [...(a.docs || [])], inventories: [...(a.inventories || [])],
+      invParts: { ...(a.invParts || {}) }, plannedAt: a.plannedAt || '', note: a.note || '' }); if (b) made.push(b); });
+  }
+  return { made, person, co };
 }
 
 // Части описей из формы: только у отмеченных описей и только не «вся опись».

@@ -1,6 +1,8 @@
 export const manifest = {
   id: 'land-plot',
   label: 'Земельный участок',
+  // Короткая подпись — пилюли типов на экране регионала (04.12.2026).
+  shortLabel: 'Участок',
   plural: 'Земельные участки',
   icon: '◇',
   accent: 'teal',

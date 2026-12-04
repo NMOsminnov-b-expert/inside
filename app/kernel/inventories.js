@@ -17,6 +17,7 @@
 // бывает плохой — приложение копит отметки и отправляет, когда связь есть.
 import { registerPersisted, scheduleSave } from './persist.js';
 import { keepFileLocally } from './localFiles.js';
+import { testDataOn } from './testData.js';
 
 // --- демо-база ---------------------------------------------------------------
 // Детерминированно: одни и те же описи при каждом запуске.
@@ -51,10 +52,10 @@ const KINDS = [
 const MOL_OF = { 'Администрация': 'Асанова Г. К.', 'Архив': 'Токтогулов Н. А.', 'Хозяйственная служба': 'Мамытов Б. С.' };
 
 const DEPT_OF = { 'Каб.': 'Администрация', 'Конф.-зал': 'Администрация', 'Архив': 'Архив', 'Котельная': 'Хозяйственная служба', 'Гараж': 'Хозяйственная служба', 'Мастерская': 'Хозяйственная служба' };
-function makeItems(seed, n, prefix) {
+function makeItems(seed, n, prefix, pool = KINDS) {
   const r = rng(seed);
   return Array.from({ length: n }, (_, i) => {
-    const [name, place, ci, cb, model, kind, acc] = KINDS[Math.floor(r() * KINDS.length)];
+    const [name, place, ci, cb, model, kind, acc] = pool[Math.floor(r() * pool.length)];
     const qty = r() < 0.15 ? 2 + Math.floor(r() * 6) : 1;
     const k = 0.6 + r() * 0.4;
     const pr = ci >= 500000 ? 1 : ci >= 40000 ? (r() < 0.6 ? 1 : 2) : r() < 0.3 ? 2 : 3;
@@ -70,13 +71,34 @@ function makeItems(seed, n, prefix) {
   });
 }
 
-// Владелец описи — учреждение и подвед, как в записях ОЦ (названия).
-const DEMO = [
-  { id: 'inv-mt-adm', title: 'Опись ОС — Административный департамент', institution: 'Министерство для ТЕСТА', podved: 'Административный департамент', items: makeItems(11, 64, 'ad') },
-  { id: 'inv-mt-kot', title: 'Опись оборудования котельной', institution: 'Министерство для ТЕСТА', podved: 'Административный департамент', items: makeItems(23, 18, 'kt') },
-  { id: 'inv-mt', title: 'Опись ОС — центральный аппарат', institution: 'Министерство для ТЕСТА', podved: '', items: makeItems(37, 40, 'ca') },
-  { id: 'inv-mo-osh', title: 'Опись ОС — Ошское городское управление', institution: 'Министерство образования (ТЕСТ)', podved: 'Ошское городское управление', items: makeItems(53, 48, 'os') },
+// Генератор демо-описей (пользователь 04.12.2026: «добавь тестовые описи и от них в том числе и оборудование.
+// Генераторами»): владелец × вид описи. Владелец — учреждение и подвед, как в записях ОЦ засева (названия): опись
+// подходит записи по учреждению и подведу (inventoriesForRecord). Номер описи и позиций постоянный — от владельца и
+// вида, состав — от номера: при каждом запуске те же описи.
+// Отметки демо-осмотра по этим описям ставит kernel/inspectionsDemo.js (слой демо-отметок ниже); при выключенном
+// тумблере «Тестовые данные» отметок нет — все описи чистые, путь от назначения до карточек можно пройти с нуля.
+const OWNERS = [
+  { slug: 'mt', institution: 'Министерство для ТЕСТА', podved: '', who: 'центральный аппарат', sets: ['os', 'it'] },
+  { slug: 'mt-adm', institution: 'Министерство для ТЕСТА', podved: 'Административный департамент', who: 'Административный департамент', sets: ['os', 'kot'] },
+  { slug: 'mer', institution: 'Мэрия г. Бишкек', podved: '', who: 'Мэрия г. Бишкек', sets: ['os'] },
+  { slug: 'msh', institution: 'Министерство сельского хозяйства (ТЕСТ)', podved: '', who: 'центральный аппарат', sets: ['os'] },
+  { slug: 'mo-osh', institution: 'Министерство образования (ТЕСТ)', podved: 'Ошское городское управление', who: 'Ошское городское управление', sets: ['os'] },
+  { slug: 'mp', institution: 'Министерство промышленности (ТЕСТ)', podved: '', who: 'центральный аппарат', sets: ['os', 'kot'] },
 ];
+const HEAVY = new Set(['Котельная', 'Гараж', 'Мастерская']);
+const SETS = {
+  os: { title: (w) => `Опись ОС — ${w}`, n: [36, 64], pool: KINDS },
+  kot: { title: (w) => `Опись оборудования котельной и мастерских — ${w}`, n: [12, 20], pool: KINDS.filter((k) => HEAVY.has(k[1])) },
+  it: { title: (w) => `Опись оргтехники — ${w}`, n: [20, 30], pool: KINDS.filter((k) => /^31123/.test(k[6])) },
+};
+const seedOf = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
+const DEMO = OWNERS.flatMap((o) => o.sets.map((set) => {
+  const id = set === 'os' ? `inv-${o.slug}` : `inv-${o.slug}-${set}`;
+  const k = SETS[set];
+  const r = rng(seedOf(id));
+  const n = k.n[0] + Math.floor(r() * (k.n[1] - k.n[0] + 1));
+  return { id, title: k.title(o.who), institution: o.institution, podved: o.podved, items: makeItems(seedOf(id + '#'), n, id.slice(4), k.pool) };
+}));
 
 export function allInventories() {
   return DEMO.map((d) => ({ ...d, total: d.items.length }));
@@ -121,7 +143,25 @@ registerPersisted('inventories.marks', {
 });
 
 const mk = (invId, itemId) => `${invId}|${itemId}`;
-export const markOf = (invId, itemId) => marks.get(mk(invId, itemId)) || null;
+
+// Демо-отметки (kernel/inspectionsDemo.js) — отдельный слой под настоящими: в сохранение не идут (собираются заново
+// при каждом запуске), видны только при включённом тумблере «Тестовые данные». Правка позиции с демо-отметкой
+// переносит отметку в настоящие — дальше она живёт как поставленная осмотрщиком.
+const demoMarks = new Map();
+export function putDemoMark(invId, itemId, mark) {
+  demoMarks.set(mk(invId, itemId), mark);
+}
+const demoOf = (k) => (testDataOn() && demoMarks.has(k) ? JSON.parse(JSON.stringify(demoMarks.get(k))) : null);
+// Отметка для правки: настоящая, иначе копия демо-отметки, перенесённая в настоящие.
+const ownMark = (k) => {
+  let cur = marks.get(k);
+  if (!cur && (cur = demoOf(k))) marks.set(k, cur);
+  return cur || null;
+};
+export const markOf = (invId, itemId) => {
+  const k = mk(invId, itemId);
+  return marks.get(k) || (testDataOn() && demoMarks.get(k)) || null;
+};
 
 // Отметить позицию: patch — { state, cond, comment }; кто и по какому
 // назначению — всегда последние.
@@ -130,7 +170,7 @@ export const markOf = (invId, itemId) => marks.get(mk(invId, itemId)) || null;
 // человек поставил другое «найдено / не найдено» или другое состояние, чем прежний.
 export function markItem(invId, itemId, patch, { by = '', assignId = '' } = {}) {
   const k = mk(invId, itemId);
-  const cur = marks.get(k) || { photos: [] };
+  const cur = ownMark(k) || { photos: [] };
   const at = new Date().toISOString();
   const next = { ...cur, ...patch, by, assignId, at };
   const differs = cur.by && by && cur.by !== by
@@ -188,7 +228,7 @@ export function partValues(invId, by) {
   return inv ? [...new Set(inv.items.map((it) => it[by]).filter((v) => v !== undefined && v !== ''))].sort() : [];
 }
 export function unmarkItem(invId, itemId) {
-  const cur = marks.get(mk(invId, itemId));
+  const cur = ownMark(mk(invId, itemId));
   if (!cur) return;
   // Снимки остаются: снятие отметки — не удаление снятого.
   marks.set(mk(invId, itemId), { photos: cur.photos || [] });
@@ -198,7 +238,7 @@ export function unmarkItem(invId, itemId) {
 let seq = 0;
 export function addItemPhoto(invId, itemId, file, { by = '', assignId = '' } = {}) {
   const k = mk(invId, itemId);
-  const cur = marks.get(k) || { photos: [] };
+  const cur = ownMark(k) || { photos: [] };
   const photo = { id: 'ip-' + Date.now().toString(36) + '-' + (++seq), name: file.name || 'снимок', size: file.size, at: new Date().toISOString(), by, assignId };
   photo.dataUrl = URL.createObjectURL(file);
   keepFileLocally(file, photo);
@@ -210,7 +250,7 @@ export function addItemPhoto(invId, itemId, file, { by = '', assignId = '' } = {
 // Убрать снимок позиции: остаётся с пометкой deleted (кто и когда), на экранах не показывается.
 export function removeItemPhoto(invId, itemId, photoId, { by = '' } = {}) {
   const k = mk(invId, itemId);
-  const cur = marks.get(k);
+  const cur = ownMark(k);
   const ph = cur && (cur.photos || []).find((x) => x.id === photoId);
   if (!ph) return null;
   Object.assign(ph, { deleted: true, deletedBy: by, deletedAt: new Date().toISOString() });

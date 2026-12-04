@@ -112,10 +112,11 @@ export function flowHTML(status, o) {
 }
 
 // typeId — тип ОЦ: под шагом «Направлен на осмотр» — отметка досрочного осмотра (kernel/status/early.js).
-export function statusFlowHTML(rec, ui, note = '', typeId = '') {
-  const early = typeId ? earlyStepHTML(rec, typeId) : '';
+// flow — шкала типа (flow.js flowOf); у шкалы без этого шага отметки нет.
+export function statusFlowHTML(rec, ui, note = '', typeId = '', flow = OC_FLOW) {
+  const early = typeId && flow.main.includes(EARLY_STEP) ? earlyStepHTML(rec, typeId) : '';
   return flowHTML(rec.status || '', {
-    flow: OC_FLOW, key: 'status', title: 'Статус объекта оценки', collapsed: ui && ui.statusCollapsed, note,
+    flow, key: 'status', title: 'Статус объекта оценки', collapsed: ui && ui.statusCollapsed, note,
     aside: early ? { step: EARLY_STEP, html: early } : null, miniAside: typeId ? earlyMiniHTML(rec, typeId) : '',
   });
 }

@@ -82,9 +82,8 @@ export function attachCadastreLayers(L, map) {
   const queue = [];
   let running = 0;
   const status = () => {
-    if (map.getZoom() < MIN_ZOOM) return say('Участки и строения Кадастра — при приближении карты');
-    if (failed) return say('Кадастр ответил не на всё — подвиньте карту, чтобы повторить', 'err');
-    say(`Кадастр: участков ${np} · строений ${nb}${running || queue.length ? ' · загружаю…' : ''}`);
+    // Строки состояния нет (04.12.2026, «избавиться от всех упоминаний») — см. cadastreLayersGL.js.
+    note.getContainer().hidden = true;
   };
   const drawParcels = (ps) => ps.forEach((f) => {
     const pr = f.properties || {};

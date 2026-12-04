@@ -24,13 +24,13 @@
 import { esc } from '../../kernel/dom.js';
 import { ensureStyle } from '../../kernel/css.js';
 import { allAssignments, ASSIGN_STATES, coversOi, logEvent, changed, returnOis, DONE_STATUS, SENT_STATUS } from '../../kernel/inspections.js';
-import { peekResults, reviewOf, setReview } from '../../kernel/inspectionResults.js';
+import { peekResults, reviewOf, setReview, setPersonReview, mergeOf, peekPersonValues, layerPeople, setPick, syncSummary } from '../../kernel/inspectionResults.js';
 import { getValue } from '../../kernel/fieldSchema.js';
 import { setInspectionTab, focusInspectionOi, takeInspectionFocus } from '../../kernel/inspectionTab.js';
 // «Запросить документы» в карточке ОЦ регистрируется при загрузке (kernel/partyDocs.js, setDocRequestCard).
 import '../../kernel/docRequests.js';
-import { scanKey, scanStateLabel } from '../../kernel/scanQueue.js';
-import { getType } from '../../kernel/registry.js';
+import { scanKey, scanStateLabel, scanQueue, retakesOf } from '../../kernel/scanQueue.js';
+import { getType, newBuildingOi, createVehicleOi } from '../../kernel/registry.js';
 import { scheduleSave } from '../../kernel/persist.js';
 import { localIso } from '../../kernel/fmt.js';
 import { session } from '../../kernel/session.js';
@@ -75,7 +75,7 @@ const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/
 // Состояние вкладки по объекту — в памяти страницы.
 const views = new Map();
 const viewOf = (key) => {
-  if (!views.has(key)) views.set(key, { sel: '', only: false, returning: false, reason: '', msg: '', tone: '', colW: {} });
+  if (!views.has(key)) views.set(key, { sel: '', only: false, returning: false, reason: '', msg: '', tone: '', colW: {}, who: '', retWho: '' });
   return views.get(key);
 };
 
@@ -111,9 +111,9 @@ function compareSections(typeId, oi, values) {
   const rest = old.map((sec) => ({ title: sec.title, fields: sec.fields.filter((f) => !named.has(f.key)) })).filter((sec) => sec.fields.length);
   return [...out, ...rest];
 }
-function compareOf(typeId, rec, oi, r) {
+function compareOf(typeId, rec, oi, r, own = null) {
   setNetsRec(rec);
-  const values = (r && r.assets && r.assets[oi.id]) || {};
+  const values = own || (r && r.assets && r.assets[oi.id]) || {};
   return compareSections(typeId, oi, values).flatMap((s) => s.fields.map((f) => {
     const insp = shown(getValue(values, f.key));
     const card = typeof f.doc === 'function' ? shown(f.doc(oi)) : '';
@@ -144,6 +144,43 @@ function stageOf(x) {
 }
 const stagePill = (st) => `<span class="pill ir-st ir-st-${st.tone}">${esc(st.label)}</span>`;
 
+// Совместный осмотр ОИ (запись графа sovmestnyy-osmotr-odin-oc-ili-literu-naznachayut-neskolkim-osmotrschik): у ОИ
+// несколько действующих осмотрщиков. ЦОД видит сводку (kernel/inspectionResults.js, mergeOf), данные каждого и
+// принимает или возвращает по осмотрщику. ОИ принят, когда приняты данные всех, кто по нему что-то внёс, и выбраны
+// разные значения; осмотрщик, ничего не внёсший по ОИ, приёмку не держит (ответ пользователя 04.12.2026 «Когда оба
+// осмотрщика отметили осмотр оконченным, а ЦОД принял у всех осмотрщиков осмотры по литерам. Если осмотрщик не смотрел
+// литеру, его не ждем»).
+function teamOf(typeId, rec, oi, r, by, photos, voices) {
+  const people = [...new Set(by.map((a) => a.person))];
+  if (people.length < 2) return null;
+  const layered = new Set(layerPeople(typeId, rec.id, oi.id));
+  const rv = reviewOf(typeId, rec.id, oi.id);
+  return people.map((p) => {
+    const mine = by.filter((a) => a.person === p);
+    const vals = peekPersonValues(typeId, rec.id, oi.id, p) || {};
+    const t = { person: p, assigns: mine, vals, values: compareOf(typeId, rec, oi, r, vals).length,
+      photos: photos.filter((x) => x.by === p).length, voices: voices.filter((x) => x.by === p).length,
+      done: mine.every((a) => a.state === 'done'), doneAt: Math.max(0, ...mine.map((a) => Date.parse(a.doneAt) || 0)),
+      rv: (rv && rv.people && rv.people[p]) || null };
+    t.has = layered.has(p) || !!t.photos || !!t.voices;
+    // Возвращён и снова сдал — ждёт приёмки, решение «возвращён» уже не действует.
+    t.back = !!(t.rv && t.rv.state === 'returned' && !(t.done && t.doneAt > (Date.parse(t.rv.at) || 0)));
+    t.ok = !!(t.rv && t.rv.state === 'accepted');
+    return t;
+  });
+}
+function coStage(x) {
+  if (x.review && x.review.state === 'accepted') return { key: 'accepted', label: 'принят', tone: 'ok' };
+  const c = x.team.filter((t) => t.has);
+  const back = c.filter((t) => t.back);
+  if (back.length) return { key: 'returned', label: `на доосмотре: ${back.map((t) => t.person).join(', ')}`, tone: 'warn' };
+  if (c.length && c.every((t) => t.done)) {
+    const ok = c.filter((t) => t.ok).length;
+    return { key: 'wait', label: ok ? `принят у ${ok} из ${c.length}` : 'ждёт приёмки', tone: 'wait' };
+  }
+  return { key: 'progress', label: 'осмотр идёт', tone: 'gray' };
+}
+
 // Строки: объект в целом, ОИ записи, выявленное.
 function itemsOf(typeId, rec, r, list) {
   const items = [];
@@ -156,21 +193,46 @@ function itemsOf(typeId, rec, r, list) {
     items.push({ id: OBJ, kind: 'obj', label: 'Объект в целом', sub: sub || 'снимки', photos: free, voices: freeVoices, values: 0, diffs: 0 });
   }
   ownOis(rec).forEach((oi) => {
+    // Сводка — по текущим осмотрщикам ОИ: ОИ передали или назначение сняли — разные значения пересчитываются.
+    if (r && r.people) syncSummary(typeId, rec.id, oi.id);
     const cmp = compareOf(typeId, rec, oi, r);
-    const by = list.filter((a) => coversOi(a, oi.id));
+    // ОИ из подтверждённого выявленного (origin 'found') ни в одно назначение не входил — его осмотр это законченные
+    // назначения объекта: иначе он «не назначен», принять его нельзя и «Принять осмотр» не пройдёт никогда.
+    const by = oi.origin === 'found' ? list.filter((a) => a.state === 'done') : list.filter((a) => coversOi(a, oi.id));
     // Механизмы — по описи (решение 04.11.2026 «Истина - опись»): осмотрены, когда отмечены все единицы.
     const mech = oi.card === 'mech' ? mechProgress(oi, r && r.assets && r.assets[oi.id]) : null;
     const x = { id: oi.id, kind: 'oi', oi, label: oiLabel(oi), by, cmp, photos: photosOf(oi.id), voices: voicesOf(oi.id), values: cmp.length,
       diffs: cmp.filter((c) => c.diff).length, done: by.some((a) => a.state === 'done') || !!(mech && mech.done), mech, review: reviewOf(typeId, rec.id, oi.id) };
-    x.stage = stageOf(x);
+    x.team = teamOf(typeId, rec, oi, r, by, x.photos, x.voices);
+    if (x.team) {
+      x.conflicts = mergeOf(typeId, rec.id, oi.id).conflicts;
+      const c = x.team.filter((t) => t.has);
+      x.done = c.length > 0 && c.every((t) => t.done);
+    }
+    x.stage = x.team ? coStage(x) : stageOf(x);
     items.push(x);
   });
   // Автомобиль, выявленный на месте, но не сохранённый осмотрщиком (tasks.js, addFoundCar), — не показывается.
   ((r && r.found) || []).filter((f) => !f.unsaved).forEach((f) => items.push({ id: f.id, kind: 'found', found: f, label: oiLabel(f), photos: photosOf(f.id), voices: voicesOf(f.id), values: 0, diffs: 0 }));
+  // Разобранное (foundDecided): отклонённое и подтверждённый автомобиль — строкой с решением; снимки остаются
+  // («Любые фото с осмотров - важная информация»). Подтверждённые здание и ТС — строками ОИ выше.
+  ((r && r.foundDecided) || []).filter((f) => !f.decision.oiId).forEach((f) => items.push({ id: f.id, kind: 'found', found: f, decision: f.decision, label: oiLabel(f), photos: photosOf(f.id), voices: voicesOf(f.id), values: 0, diffs: 0 }));
   return items;
 }
-// ОИ, которые принимаются: на них было назначение.
-const toAccept = (items) => items.filter((x) => x.kind === 'oi' && x.by.length);
+// ОИ, которые принимаются: все ОИ объекта (решение пользователя 04.12.2026 «На приемке нужны все ОИ» — запись графа
+// tz-mehanizmy-kartochki-iz-opisi-osmotrschik-gruppiruet-cod-validiruet). Досрочно направлены выбранные ОИ
+// (kernel/earlyInspection.js) — только они: остальные на осмотр не направляли.
+function toAccept(items, rec) {
+  const e = rec ? earlyOf(rec) : null;
+  const scope = e && e.state === 'sent' && (e.oiIds || []).length ? new Set(e.oiIds) : null;
+  return items.filter((x) => x.kind === 'oi' && (!scope || scope.has(x.id)));
+}
+// Что держит приёмку, кроме ОИ (решение 04.12.2026 «И да, ждем»): сканы объекта без разбора и пересъёмки, которые
+// ещё не пришли (kernel/scanQueue.js).
+function scansHolding(typeId, rec) {
+  const wait = scanQueue({ state: 'wait' }).filter((x) => x.typeId === typeId && x.ocId === rec.id).length;
+  return { wait, retake: retakesOf(typeId, rec.id).length };
+}
 
 // Пустой ОИ — ни снимка, ни голосовой, ни значения, ни отметки по описи: принять нельзя
 // (решение пользователя 06.11.2026 «Запрещать»), только вернуть на доосмотр.
@@ -188,13 +250,13 @@ function stepOi(oi, to) {
 }
 
 function summaryHTML(rec, list, items, r) {
-  const ois = toAccept(items);
+  const ois = toAccept(items, rec);
   const accepted = ois.filter((x) => x.stage.key === 'accepted').length;
   const diffs = items.reduce((s, x) => s + (x.diffs || 0), 0);
   const photos = r ? r.photos.length : 0;
   const scans = (r && r.scans) || [];
   const waitScans = scans.filter((s) => !(s.review && s.review.state)).length;
-  const found = ((r && r.found) || []).filter((f) => !f.unsaved).length;
+  const found = ((r && r.found) || []).filter((f) => !f.unsaved).length; // неразобранное: разобранное — в foundDecided
   // Удалено осмотрщиком на телефоне после отправки — в системе остаётся с пометкой (решение 03.11.2026: «Система копит всё»).
   const deleted = r ? [...(r.photos || []), ...(r.voices || []), ...(r.scans || [])].filter((x) => x.deletedByInspector).length : 0;
   const outcome = r && r.outcome;
@@ -253,7 +315,7 @@ function navHTML(all, sel, v) {
       ${quiet ? `<button type="button" class="btn btn-ghost btn-sm ir-all" data-ir-all aria-pressed="${!!v.allOi}">${v.allOi ? 'Только осмотренные' : `Все ОИ · ещё ${quiet} без осмотра`}</button>` : ''}</div>
     <div class="card-pad"><div class="ir-frame" data-ir-tbl="nav"><table class="tbl ir-tbl ir-nav-tbl">${colGroupHTML(NAV_COLS, v.colW.nav)}${headHTML(NAV_COLS)}
       <tbody>${items.map((x) => {
-    const st = x.kind === 'oi' ? stagePill(x.stage) + (x.mech && x.mech.total ? `<span class="ir-muted ir-mech">по описи: осмотрено ${x.mech.seen + x.mech.missing} из ${x.mech.total}${x.mech.missing ? ` · не найдено ${x.mech.missing}` : ''}${x.mech.broken ? ` · нерабочих ${x.mech.broken}` : ''}${x.mech.repair ? ` · в ремонте ${x.mech.repair}` : ''}</span>` : '') : x.kind === 'found' ? '<span class="pill ir-st ir-st-warn">выявлено</span>' : `<span class="ir-muted">${esc(x.sub)}</span>`;
+    const st = x.kind === 'oi' ? stagePill(x.stage) + (x.mech && x.mech.total ? `<span class="ir-muted ir-mech">по описи: осмотрено ${x.mech.seen + x.mech.missing} из ${x.mech.total}${x.mech.missing ? ` · не найдено ${x.mech.missing}` : ''}${x.mech.broken ? ` · нерабочих ${x.mech.broken}` : ''}${x.mech.repair ? ` · в ремонте ${x.mech.repair}` : ''}</span>` : '') : x.kind === 'found' ? (x.decision ? `<span class="pill ir-st ir-st-${x.decision.state === 'rejected' ? 'gray' : 'ok'}">${x.decision.state === 'rejected' ? 'отклонено' : 'подтверждено'}</span>` : '<span class="pill ir-st ir-st-warn">выявлено</span>') : `<span class="ir-muted">${esc(x.sub)}</span>`;
     const n = (k) => (k ? num(k) : '<span class="ir-muted">—</span>');
     return `<tr class="${x.id === sel ? 'on' : ''}" data-ir-row="${esc(x.id)}">
         <td class="ir-f"><button type="button" class="ir-rowbtn" data-ir-sel="${esc(x.id)}" aria-current="${x.id === sel}">${esc(x.label)}</button></td>
@@ -275,7 +337,7 @@ function holder(typeId, rec) {
   const item = items.find((x) => x.id === v.sel) || items.find((x) => x.kind === 'oi' && x.stage.key === 'wait') || items[0];
   const h = { id: `insp:${typeId}|${rec.id}|${item ? item.id : ''}`, name: item ? `Снимки осмотра · ${item.label}` : 'Снимки осмотра',
     letter: '', inspectionPhotos: true, photos: {}, photoFiles: {}, docs: [] };
-  (item ? item.photos : []).forEach((p) => {
+  (item ? item.photos : []).filter((p) => !(item.team && v.who) || p.by === v.who).forEach((p) => {
     const c = p.cat || 'Прочее';
     h.photos[c] = (h.photos[c] || 0) + 1;
     (h.photoFiles[c] = h.photoFiles[c] || []).push({ id: p.id, name: p.name || c, dataUrl: p.dataUrl || '', at: p.at, by: p.by, turn: p.turn || 0 });
@@ -335,8 +397,8 @@ function detailHTML(typeId, rec, r, item, v, anyDone) {
   }
   if (item.kind === 'found') {
     const f = item.found;
-    return `<div class="card t-amber ir-det"><div class="card-head"><h3>${esc(item.label)}</h3><span class="hint">выявлено на осмотре</span></div>
-      <div class="card-pad">${anyDone ? `<dl class="ir-kv">
+    return `<div class="card t-amber ir-det" data-found="${esc(item.id)}"><div class="card-head"><h3>${esc(item.label)}</h3><span class="hint">выявлено на осмотре</span></div>
+      <div class="card-pad">${anyDone ? foundDecisionHTML(item, v) : ''}${anyDone ? `<dl class="ir-kv">
         ${[['Где', f.where], ['Кто выявил', f.foundBy], ['Когда', f.foundAt], ['Источник', f.source && f.source.label], ['Описание', f.note]]
           .filter(([, x]) => x).map(([l, x]) => `<div><dt>${esc(l)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>${voicesHTML(item.voices)}`
         : '<p class="ir-muted">Выявленное показывается после завершения осмотра.</p>'}</div></div>`;
@@ -346,8 +408,54 @@ function detailHTML(typeId, rec, r, item, v, anyDone) {
   const rv = item.review;
   const note = rv && rv.state === 'returned' ? `<p class="ir-ret">Возвращён на доосмотр ${esc(dt(rv.at))}${rv.by ? ` · ${esc(rv.by)}` : ''}: ${esc(rv.reason || '')}</p>`
     : rv && rv.state === 'accepted' ? `<p class="ir-acc">Принят ${esc(dt(rv.at))}${rv.by ? ` · ${esc(rv.by)}` : ''}</p>` : '';
+  if (item.team) {
+    const who = item.team.find((t) => t.person === v.who);
+    const cmp = who ? compareOf(typeId, rec, item.oi, r, who.vals) : item.cmp;
+    const voices = who ? item.voices.filter((x) => x.by === who.person) : item.voices;
+    return `<div class="card t-teal ir-det" data-oi="${esc(item.id)}"><div class="card-head"><h3>${esc(item.label)}</h3>${stagePill(item.stage)}</div>
+      <div class="card-pad">${note}${teamHTML(item, v)}${conflictsHTML(typeId, rec, item, r)}
+        <div class="ir-who" role="group" aria-label="Чьи данные">${[['', 'Сводка'], ...item.team.filter((t) => t.has).map((t) => [t.person, t.person])]
+          .map(([k, l]) => `<button type="button" class="btn btn-sm ${v.who === k ? 'btn-primary' : 'btn-ghost'}" data-ir-who="${esc(k)}" aria-pressed="${v.who === k}">${esc(l)}</button>`).join('')}</div>
+        ${voicesHTML(voices)}${compareHTML(cmp, v)}</div></div>`;
+  }
   return `<div class="card t-teal ir-det" data-oi="${esc(item.id)}"><div class="card-head"><h3>${esc(item.label)}</h3>${stagePill(item.stage)}<span class="ir-det-by">${by}</span></div>
     <div class="card-pad">${note}${voicesHTML(item.voices)}${compareHTML(item.cmp, v)}</div></div>`;
+}
+
+// Осмотрщики ОИ: ход осмотра, что внёс, решение ЦОД по его данным — принять или вернуть ему.
+function teamHTML(item, v) {
+  const n = (k) => (k ? num(k) : '<span class="ir-muted">—</span>');
+  const decision = (t) => {
+    if (!t.has) return '<span class="ir-muted" title="По ОИ ничего не внесено — приёмку не держит">не вносил</span>';
+    const pill = t.back ? `<span class="pill ir-st ir-st-warn" title="${esc(t.rv.reason || '')}">на доосмотре</span>`
+      : t.ok ? '<span class="pill ir-st ir-st-ok">принят</span>' : '';
+    const acts = item.review && item.review.state === 'accepted' ? ''
+      : `${t.ok ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-ir-p-accept="${esc(t.person)}">Принять</button>`}
+        ${t.back ? '' : `<button type="button" class="btn btn-ghost btn-sm ir-btn-warn" data-ir-p-return="${esc(t.person)}">Вернуть…</button>`}`;
+    return `<div class="ir-chk">${pill}${acts}</div>`;
+  };
+  return `<p class="ir-sub">Осмотрщики <b>${item.team.length}</b></p>
+    <div class="ir-frame"><table class="tbl ir-tbl ir-team">
+      <thead><tr><th>Осмотрщик</th><th>Осмотр</th><th class="num" title="Значений осмотра">Знач.</th><th class="num" title="Снимков">Снимк.</th><th>Решение</th></tr></thead>
+      <tbody>${item.team.map((t) => `<tr data-ir-person="${esc(t.person)}"><td class="ir-f">${esc(t.person)}</td>
+        <td>${t.assigns.map(statePill).join(' ')}</td><td class="num">${n(t.values)}</td><td class="num">${n(t.photos)}</td><td>${decision(t)}</td></tr>`).join('')}</tbody>
+    </table></div>`;
+}
+
+// Разные значения у осмотрщиков: поле, значение каждого; ЦОД выбирает, чьё идёт в сводку.
+function conflictsHTML(typeId, rec, item, r) {
+  const list = item.conflicts || [];
+  if (!list.length) return '';
+  const labels = new Map(compareSections(typeId, item.oi, (r && r.assets && r.assets[item.oi.id]) || {}).flatMap((s) => s.fields).map((f) => [f.key, f.label]));
+  const people = item.team.filter((t) => t.has).map((t) => t.person);
+  const left = list.filter((x) => !x.pick).length;
+  return `<p class="ir-sub">Разные значения <b>${list.length}</b>${left ? ` · <span class="ir-diff-n">не выбрано ${left}</span>` : ''}</p>
+    <div class="ir-frame"><table class="tbl ir-tbl ir-conf">
+      <thead><tr><th>Поле</th>${people.map((p) => `<th>${esc(p)}</th>`).join('')}</tr></thead>
+      <tbody>${list.map((x, i) => `<tr class="${x.pick ? '' : 'diff'}"><td class="ir-f">${esc(labels.get(x.path) || x.path)}</td>
+        ${people.map((p) => (p in x.by ? `<td><button type="button" class="btn btn-sm ${x.pick === p ? 'btn-primary' : 'btn-ghost'}" data-ir-pick="${i}|${esc(p)}" aria-pressed="${x.pick === p}"
+          title="${x.pick === p ? 'Выбрано в сводку' : 'Взять в сводку'}">${esc(shown(x.by[p]) || '—')}</button></td>` : '<td><span class="ir-muted">—</span></td>')).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
 }
 
 // Подвал решений: по выбранному ОИ и по осмотру целиком. Кнопки — явные:
@@ -356,7 +464,7 @@ function footHTML(rec, items, item, v) {
   const oi = item && item.kind === 'oi' ? item : null;
   const msg = v.msg ? `<p class="ir-msg ${v.tone === 'ok' ? 'ok' : 'warn'}" role="status">${esc(v.msg)}</p>` : '';
   const ret = oi && v.returning ? `<div class="ir-ret-form">
-      <label class="ir-ret-l" for="ir-reason">Причина возврата «${esc(oi.label)}»</label>
+      <label class="ir-ret-l" for="ir-reason">Причина возврата «${esc(oi.label)}»${v.retWho ? ` — ${esc(v.retWho)}` : oi.team ? ` — ${esc(oi.team.filter((t) => t.has).map((t) => t.person).join(', '))}` : ''}</label>
       <textarea id="ir-reason" class="input" rows="2" maxlength="500" data-ir-reason placeholder="Что доснять или проверить на месте">${esc(v.reason)}</textarea>
       <div class="ir-foot-row"><button type="button" class="btn btn-primary" data-ir-return-go>Вернуть осмотрщику</button>
         <button type="button" class="btn btn-ghost" data-ir-return-cancel>Отмена</button></div></div>` : '';
@@ -364,7 +472,7 @@ function footHTML(rec, items, item, v) {
   const left = oi && !v.returning ? `<div class="ir-foot-row">
       <button type="button" class="btn ${accepted ? 'btn-ghost' : 'btn-primary'}" data-ir-accept>${accepted ? '✓ Принят' : 'Принять ОИ'}</button>
       <button type="button" class="btn btn-ghost ir-btn-warn" data-ir-return>Вернуть на доосмотр…</button></div>` : '';
-  const ois = toAccept(items);
+  const ois = toAccept(items, rec);
   const done = ois.filter((x) => x.stage.key === 'accepted').length;
   return `<div class="ir-foot" role="region" aria-label="Решения по осмотру">
     ${msg}${ret}
@@ -420,7 +528,7 @@ function rerender(el) {
     if (back) back.focus();
   }, 0));
 }
-const FOCUS_ATTRS = ['data-ir-sel', 'data-ir-only', 'data-ir-reason', 'data-ir-accept', 'data-ir-return', 'data-ir-apply'];
+const FOCUS_ATTRS = ['data-ir-sel', 'data-ir-only', 'data-ir-reason', 'data-ir-accept', 'data-ir-return', 'data-ir-apply', 'data-ir-who', 'data-ir-pick', 'data-ir-p-accept', 'data-ir-p-return'];
 const focusKey = (n) => FOCUS_ATTRS.filter((a) => n.hasAttribute(a))
   .map((a) => `[${a}${n.getAttribute(a) ? `="${CSS.escape(n.getAttribute(a))}"` : ''}]`)[0] || '';
 
@@ -443,10 +551,103 @@ function applyToCard(c, row) {
   changed();
 }
 
+// --- Разбор выявленного (запись графа vyyavlennye-na-osmotre-zdaniya-neutverzhdennaya-litera-razbor-v-kartoc;
+// пользователь 04.12.2026 на вопрос «Должна ли приёмка ждать, пока разберут выявленное и проверят сканы?» — «И да,
+// ждем»). ЦОД подтверждает: здание — ОИ «Здание» состава объекта без буквы литеры («Выявленное называем по факту»),
+// ТС — ОИ «Транспортное средство»; id — тот же, что у черновика: снимки, голосовые и значения осмотра остаются при
+// нём, ЦОД дополняет сведения («В карточку») и принимает ОИ как обычный. Автомобиль, выявленный на месте, получает
+// только отметку: станет ли он карточкой ТС — решение серверной версии (osmotr.js, «Автомобили, выявленные на
+// месте»). Отклоняет — с причиной; снимки остаются. Разобранное уходит из черновиков (r.found) в r.foundDecided —
+// у осмотрщика оно больше не черновик.
+// ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: подтверждение — одна транзакция (ОИ в записи и решение в результатах осмотра), с журналом;
+// объединение повторов (одно здание выявили дважды) — вручную, как решено 15.10.2026.
+function foundDecisionHTML(item, v) {
+  const d = item.decision;
+  if (d) {
+    return d.state === 'rejected'
+      ? `<p class="ir-ret">Отклонено ${esc(dt(d.at))}${d.by ? ` · ${esc(d.by)}` : ''}: ${esc(d.reason || '')}</p>`
+      : `<p class="ir-acc">Подтверждено ${esc(dt(d.at))}${d.by ? ` · ${esc(d.by)}` : ''}</p>`;
+  }
+  if (v.rejecting) {
+    return `<div class="ir-ret-form ir-found-form">
+      <label class="ir-ret-l" for="ir-reason">Причина отклонения «${esc(item.label)}»</label>
+      <textarea id="ir-reason" class="input" rows="2" maxlength="500" data-ir-reason placeholder="Например: повтор литеры Б, временный навес">${esc(v.reason)}</textarea>
+      <div class="ir-foot-row"><button type="button" class="btn btn-primary" data-ir-found-no-go>Отклонить</button>
+        <button type="button" class="btn btn-ghost" data-ir-found-no-cancel>Отмена</button></div></div>`;
+  }
+  const what = item.found.car ? 'Подтвердить' : 'Подтвердить — в состав';
+  return `<div class="ir-foot-row ir-found-acts">
+      <button type="button" class="btn btn-primary" data-ir-found-ok>${what}</button>
+      <button type="button" class="btn btn-ghost ir-btn-warn" data-ir-found-no>Отклонить…</button></div>`;
+}
+
+function decideFound(c, f, patch) {
+  const r = peekResults(c.typeId, c.rec.id);
+  const i = r.found.indexOf(f);
+  if (i >= 0) r.found.splice(i, 1);
+  if (!Array.isArray(r.foundDecided)) r.foundDecided = [];
+  r.foundDecided.push({ ...f, decision: { ...patch, by: session.state.person || '', at: new Date().toISOString() } });
+  scheduleSave();
+  logEvent('found-' + patch.state, null, { typeId: c.typeId, ocId: c.rec.id, oiId: f.id, text: oiLabel(f) + (patch.reason ? ': ' + patch.reason : '') });
+  changed();
+}
+
+function confirmFound(c, f) {
+  let oi = null;
+  if (f.card === 'building') {
+    oi = newBuildingOi(c.rec, { label: f.name || 'Здание', card: 'building', residential: !!f.residential, litKind: f.litKind || '' }, { nextId: () => f.id, letter: '' });
+    if (f.name) oi.name = f.name;
+    if (f.landId) oi.landId = f.landId;
+  } else if (f.card === 'vehicle' && !f.car) {
+    oi = createVehicleOi({ id: f.id, flags: { entered: false, matched: false } });
+    oi.vehicle = { ...oi.vehicle, ...JSON.parse(JSON.stringify(f.vehicle || {})) };
+    if (f.name) oi.name = f.name;
+  }
+  if (oi) {
+    Object.assign(oi, { origin: 'found', foundBy: f.foundBy || '', foundAt: f.foundAt || '' });
+    c.rec.oi = [...(c.rec.oi || []), oi];
+    c.rec.updatedAt = localIso();
+  }
+  decideFound(c, f, { state: 'confirmed', oiId: oi ? oi.id : '' });
+  return oi;
+}
+
+// Совместный осмотр: приняты данные всех, кто по ОИ что-то внёс, и выбраны разные значения — ОИ принят.
+function refresh(c) {
+  const items = itemsOf(c.typeId, c.rec, peekResults(c.typeId, c.rec.id), assignsOf(c.typeId, c.rec.id));
+  return { ...c, items, item: items.find((x) => x.id === c.v.sel) };
+}
+function coDone(c) {
+  const x = refresh(c).item;
+  if (!x || !x.team) return false;
+  if (x.review && x.review.state === 'accepted') return true;
+  const team = x.team.filter((t) => t.has);
+  if (!team.length || !team.every((t) => t.ok) || (x.conflicts || []).some((y) => !y.pick)) return false;
+  setReview(c.typeId, c.rec.id, x.id, { state: 'accepted', by: session.state.person });
+  stepOi(x.oi, OI_DONE);
+  c.rec.updatedAt = localIso();
+  scheduleSave();
+  logEvent('accepted', null, { typeId: c.typeId, ocId: c.rec.id, oiId: x.id, text: x.label });
+  changed();
+  return true;
+}
+function coLeft(x) {
+  const wait = x.team.filter((t) => t.has && !t.ok).map((t) => t.person);
+  const left = (x.conflicts || []).filter((y) => !y.pick).length;
+  return [wait.length ? `Ждут приёмки: ${wait.join(', ')}.` : '', left ? `Выберите разные значения: ${left}.` : ''].filter(Boolean).join(' ');
+}
+
 function acceptAll(c) {
-  const pending = toAccept(c.items).filter((x) => x.stage.key !== 'accepted');
-  if (!toAccept(c.items).length) return say(c.v, 'Принимать нечего: на ОИ этого объекта осмотр не назначали.');
+  const need = toAccept(c.items, c.rec);
+  const pending = need.filter((x) => x.stage.key !== 'accepted');
+  if (!need.length) return say(c.v, 'Принимать нечего: у объекта нет ОИ.');
   if (pending.length) return say(c.v, `Осмотр принимается, когда приняты все ОИ. Не приняты: ${pending.map((x) => `${x.label} (${x.stage.label})`).join('; ')}.`);
+  const wait = c.items.filter((x) => x.kind === 'found' && !x.decision);
+  if (wait.length) return say(c.v, `Осмотр принимается после разбора выявленного. Не разобрано: ${wait.map((x) => x.label).join('; ')}.`);
+  const sc = scansHolding(c.typeId, c.rec);
+  if (sc.wait || sc.retake) {
+    return say(c.v, `Осмотр принимается после разбора сканов. ${[sc.wait ? `Ждут разбора: ${sc.wait}` : '', sc.retake ? `ждут пересъёмки: ${sc.retake}` : ''].filter(Boolean).join(', ')}.`);
+  }
   // Досрочно направленный объект: статус не ставится — флаг «Осмотр проведён досрочно» (kernel/earlyInspection.js).
   if (markEarlyDone(c.rec)) {
     scheduleSave();
@@ -484,7 +685,7 @@ document.addEventListener('click', (e) => {
   const hit = (s) => e.target.closest(s);
   let n;
   if ((n = hit('[data-ir-sel]') || (!hit('button, a, input, select, textarea') && hit('[data-ir-row]')))) {
-    Object.assign(v, { sel: n.dataset.irSel || n.dataset.irRow, returning: false, reason: '', msg: '' });
+    Object.assign(v, { sel: n.dataset.irSel || n.dataset.irRow, returning: false, rejecting: false, reason: '', msg: '', who: '', retWho: '' });
   } else if (hit('[data-ir-all]')) {
     v.allOi = !v.allOi;
   } else if ((n = hit('[data-ir-apply]'))) {
@@ -492,6 +693,46 @@ document.addEventListener('click', (e) => {
     if (!row) return;
     applyToCard(c, row);
     say(v, `«${row.label}» в карточке: ${row.insp}.`, 'ok');
+  } else if ((n = hit('[data-ir-who]'))) {
+    v.who = n.dataset.irWho;
+  } else if ((n = hit('[data-ir-pick]'))) {
+    const [i, p] = [Number(n.dataset.irPick.split('|')[0]), n.dataset.irPick.split('|').slice(1).join('|')];
+    const x = c.item && (c.item.conflicts || [])[i];
+    if (!x) return;
+    setPick(c.typeId, c.rec.id, c.item.id, x.path, p);
+    logEvent('picked', null, { typeId: c.typeId, ocId: c.rec.id, oiId: c.item.id, text: `${x.path}: ${p} — ${shown(x.by[p])}` });
+    changed();
+    const fin = coDone(c);
+    say(v, `В сводку — значение ${p}: ${shown(x.by[p])}. ${fin ? `«${c.item.label}» принят.` : coLeft(refresh(c).item)}`.trim(), 'ok');
+  } else if ((n = hit('[data-ir-p-accept]'))) {
+    const t = c.item && c.item.team && c.item.team.find((y) => y.person === n.dataset.irPAccept);
+    if (!t) return;
+    if (!t.done) say(v, `${t.person}: осмотр ещё идёт — принять можно, когда закончит.`);
+    else if (!t.has) say(v, `${t.person}: по «${c.item.label}» ничего не внесено — принимать нечего.`);
+    else {
+      setPersonReview(c.typeId, c.rec.id, c.item.id, t.person, { state: 'accepted', by: session.state.person });
+      logEvent('accepted', null, { typeId: c.typeId, ocId: c.rec.id, oiId: c.item.id, text: `${c.item.label} — ${t.person}` });
+      changed();
+      say(v, coDone(c) ? `Приняты данные: ${t.person}. «${c.item.label}» принят.` : `Приняты данные: ${t.person}. ${coLeft(refresh(c).item)}`, 'ok');
+    }
+  } else if ((n = hit('[data-ir-p-return]'))) {
+    const t = c.item && c.item.team && c.item.team.find((y) => y.person === n.dataset.irPReturn);
+    if (!t) return;
+    if (!t.done) say(v, `${t.person}: осмотр ещё идёт — вернуть можно законченный осмотр.`);
+    else Object.assign(v, { returning: true, retWho: t.person, msg: '' });
+  } else if (hit('[data-ir-accept]') && c.item && c.item.team) {
+    const x = c.item;
+    const team = x.team.filter((t) => t.has);
+    if (x.stage.key === 'accepted') say(v, `«${x.label}» уже принят.`, 'ok');
+    else if (!team.length) say(v, `«${x.label}»: нет ни снимков, ни значений — принять нельзя. Верните на доосмотр с причиной.`);
+    else if (!x.done) say(v, `«${x.label}»: осмотр ещё идёт у ${team.filter((t) => !t.done).map((t) => t.person).join(', ')} — принять можно, когда закончат.`);
+    else {
+      team.filter((t) => !t.ok).forEach((t) => setPersonReview(c.typeId, c.rec.id, x.id, t.person, { state: 'accepted', by: session.state.person }));
+      logEvent('accepted', null, { typeId: c.typeId, ocId: c.rec.id, oiId: x.id, text: `${x.label} — ${team.map((t) => t.person).join(', ')}` });
+      changed();
+      const fin = coDone(c);
+      say(v, fin ? `«${x.label}» принят.` : `Данные осмотрщиков приняты. ${coLeft(refresh(c).item)}`, fin ? 'ok' : 'warn');
+    }
   } else if (hit('[data-ir-accept]')) {
     const x = c.item;
     if (x.stage.key === 'accepted') say(v, `«${x.label}» уже принят.`, 'ok');
@@ -510,7 +751,7 @@ document.addEventListener('click', (e) => {
     const x = c.item;
     if (!x.done) say(v, `«${x.label}»: ${x.by.length ? 'осмотр ещё идёт — вернуть можно законченный осмотр' : 'осмотр не назначен — возвращать некому'}.`);
     else Object.assign(v, { returning: true, msg: '' });
-  } else if (hit('[data-ir-return-cancel]')) Object.assign(v, { returning: false, msg: '' });
+  } else if (hit('[data-ir-return-cancel]')) Object.assign(v, { returning: false, retWho: '', msg: '' });
   else if (hit('[data-ir-return-go]')) {
     const reason = v.reason.trim();
     if (!reason) {
@@ -521,8 +762,12 @@ document.addEventListener('click', (e) => {
       return;
     }
     const x = c.item;
-    const hitA = returnOis(c.typeId, c.rec.id, [x.id], reason);
+    // Совместный осмотр: одному осмотрщику (кнопка в его строке) или всем, кто по ОИ что-то внёс.
+    const to = x.team ? (v.retWho ? [v.retWho] : x.team.filter((t) => t.has && t.done).map((t) => t.person)) : [''];
+    const hitA = to.flatMap((p) => returnOis(c.typeId, c.rec.id, [x.id], reason, { person: p }));
+    if (x.team) to.forEach((p) => setPersonReview(c.typeId, c.rec.id, x.id, p, { state: 'returned', reason, by: session.state.person }));
     setReview(c.typeId, c.rec.id, x.id, { state: 'returned', reason, by: session.state.person });
+    v.retWho = '';
     stepOi(x.oi, OI_FILLED);
     c.rec.updatedAt = localIso();
     scheduleSave();
@@ -531,7 +776,25 @@ document.addEventListener('click', (e) => {
     window.dispatchEvent(new CustomEvent('inside:redraw'));
     say(v, `«${x.label}» возвращён на доосмотр: ${[...new Set(hitA.map((a) => a.person))].join(', ') || 'осмотрщику'}.`, 'ok');
   } else if (hit('[data-ir-accept-all]')) acceptAll(c);
-  else return;
+  else if (hit('[data-ir-found-ok]') && c.item && c.item.kind === 'found' && !c.item.decision) {
+    const oi = confirmFound(c, c.item.found);
+    if (oi) v.sel = oi.id;
+    say(v, oi ? `«${c.item.label}» подтверждено — в составе объекта. Дополните сведения и примите ОИ.` : `«${c.item.label}» подтверждено.`, 'ok');
+  } else if (hit('[data-ir-found-no]')) Object.assign(v, { rejecting: true, msg: '' });
+  else if (hit('[data-ir-found-no-cancel]')) Object.assign(v, { rejecting: false, msg: '' });
+  else if (hit('[data-ir-found-no-go]') && c.item && c.item.kind === 'found' && !c.item.decision) {
+    const reason = v.reason.trim();
+    if (!reason) {
+      say(v, 'Укажите причину — почему выявленное отклонено.');
+      rerender(el);
+      const f = document.querySelector('.ir [data-ir-reason]');
+      if (f) f.focus();
+      return;
+    }
+    decideFound(c, c.item.found, { state: 'rejected', reason });
+    Object.assign(v, { rejecting: false, reason: '' });
+    say(v, `«${c.item.label}» отклонено. Снимки остаются в результатах осмотра.`, 'ok');
+  } else return;
   rerender(el);
 });
 document.addEventListener('input', (e) => {

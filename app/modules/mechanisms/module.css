@@ -214,3 +214,24 @@ body .mu-stack .mu-mod .mu-mod-row{background:var(--mod-bg)}
 body .mu-stack .mu-mod.open{border-color:var(--mod-line)}
 body .mu-stack .mu-mod .mu-mod-n{background:var(--mod-ink)}
 body .mu-stack .mu-mod .mu-mod-toggle:hover{background:rgba(255,255,255,.45)}
+
+/* Блок «Опись» карточки ОЦ механизмов (invPanel.view.js): поиск, вкладки места позиции, действия над отмеченными. */
+body .mu-stack .mu-inv-pick{max-width:520px;margin-bottom:10px}
+body .mu-stack .mu-inv-tabs{margin-bottom:10px}
+body .mu-stack .mu-inv-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;
+  padding:6px 10px;border-radius:9px;background:var(--blue-50);font-size:12.5px;color:var(--ink)}
+body .mu-stack .mu-inv-acts .isearch-clear{position:static;margin-left:auto}
+body .mu-stack .mu-inv-tbl td{vertical-align:top}
+body .mu-stack .mu-inv-tbl td a{display:block;color:var(--blue-700)}
+body .mu-stack .mu-inv-dim{color:var(--muted)}
+
+/* «Прикрепить к ОЦ» (attach.js) — окно у кнопки, висит в body, вне .mu-stack */
+.mu-att-pop .mu-hint{margin:0;color:var(--muted);font-size:12px}
+.mu-att-pop .mu-att-list{display:flex;flex-direction:column;gap:4px;max-height:320px;overflow:auto}
+.mu-att-pop .mu-att-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.mu-att-pop .mu-att-row:hover{background:var(--blue-50)}
+.mu-att-pop .mu-att-row:active{transform:scale(.99)}
+.mu-att-pop .mu-att-row.on{background:var(--blue-50);border-color:var(--blue-200)}
+.mu-att-pop .mu-att-row small{color:var(--muted)}
+.mu-att-pop .mu-clip{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mu-att-pop .mu-att-err{margin:0;color:var(--danger)}

@@ -30,8 +30,8 @@ import { esc } from '../../kernel/dom.js';
 import { foldSearch, fmtEni } from '../../kernel/fmt.js';
 import { session, roleLabel } from '../../kernel/session.js';
 import { loadMapLibre, createMap, ownParcelsGL } from '../../kernel/mapgl.js';
-import { resultsOf, valuesOf, saveResults, addResultPhoto } from '../../kernel/inspectionResults.js';
-import { ODO_UNITS, dayLegs, legsTotals, carryOver, nextWorkday, handReasons, takeForDay, planOf, absenceOn, absenceLabel, startWork, myAssignsOn, finishWork, requestMove, logEvent, eventsOf, changed, isLive, assignmentsOfPerson, reportOf, saveReport, lateWorkdays, LATE_REPORT_WORKDAYS, workdayOf, offBySchedule, allCadRequests, cadBranch, cadKindLabel, cadResultLabel, answerCadRow, detachCadFile, cadFileAccepted } from '../../kernel/inspections.js';
+import { resultsOf, personValuesOf, peekPersonValues, coPeopleOf, saveResults, addResultPhoto } from '../../kernel/inspectionResults.js';
+import { ODO_UNITS, dayLegs, legsTotals, carryOver, nextWorkday, handReasons, takeForDay, planOf, absenceOn, absenceLabel, startWork, myAssignsOn, finishWork, requestMove, logEvent, eventsOf, changed, isLive, assignmentsOfPerson, reportOf, saveReport, lateWorkdays, LATE_REPORT_WORKDAYS, workdayOf, offBySchedule, allCadRequests, cadOfPerson, cadBranch, cadKindLabel, cadResultLabel, answerCadRow, detachCadFile, cadFileAccepted } from '../../kernel/inspections.js';
 import { osrmKm, dayPoints } from '../inspections/route.js';
 import { periodOf, statsFor, fmtMetric, accountsFor, ACCOUNTS } from '../inspections/statsData.js';
 import { markItem, markOf, addItemPhoto, removeItemPhoto, extrasOf, addExtra } from '../../kernel/inventories.js';
@@ -39,7 +39,7 @@ import { getValue, setValue, isFilled } from '../../kernel/fieldSchema.js';
 import { addScan, removeScan, replaceScan } from '../inspection/tasks.js';
 import { isDocHolderOi } from '../../kernel/scanQueue.js';
 import { loadTask, ownOis, photoCatsOf, addPhoto, removePhoto, movePhoto, foundOi, addFoundOi, removeFoundOi, foundCat, addFoundCar, setFoundCar, saveFoundCar, foundCarEmpty } from '../inspection/tasks.js';
-import { myObjects, docsOf, findObject, fillGeo, onGeoDone, isoDay, inventoryOf, titleOf, tsLine } from './data.js';
+import { myObjects, docsOf, findObject, fillGeo, onGeoDone, isoDay, inventoryOf, titleOf, tsLine, INV_TYPE } from './data.js';
 import { notesOf, markRead } from './feed.js';
 import { pwaSections, pwaDefaults, OBJ_KIND } from './params.js';
 import { instrIndex, instrDoc, instrUrl, sectionsOf, searchInstr, allDocs, instrForItem, instrForPlace } from './instructions.js';
@@ -590,7 +590,8 @@ function taskBlock(o, rec, ui = {}) {
       ${(rec.geo && rec.geo.extent) || o.lat != null || o.eni
     // Есть ЕНИ — место под карту сразу: участок подтягивается по ЕНИ позже, экран не сдвигается.
     ? `<div class="om-map" data-map>${(rec.geo && rec.geo.extent) || o.lat != null ? '' : '<span class="om-map-wait">Участок подтягивается по ЕНИ…</span>'}</div>`
-    : '<p class="om-muted">Места на карте нет: у объекта нет ЕНИ участка и координат.</p>'}
+    // Поездка по описи без объекта (data.js taskRec) — места нет по смыслу, строка о нём не нужна.
+    : o.typeId === INV_TYPE ? '' : '<p class="om-muted">Места на карте нет: у объекта нет ЕНИ участка и координат.</p>'}
       ${parcelBlock(o)}
       <div class="om-place-act">${routeBtn(o, true)}</div>
       ${contactsBlock(o, ui)}
@@ -762,7 +763,7 @@ function oiRow(o, x, photo) {
 // --- осмотр ОИ: разделы и поля -------------------------------------------------------------------------
 // Поля — приложения «Осмотр» (params.js, перенос Params.kt; пользователь 16.11.2026: «Сверь поля с файлом Поля
 // осмотров PWA»), не схема прежнего экрана осмотрщика. Значения — в «Результаты осмотра»
-// (kernel/inspectionResults.js, valuesOf) — туда же, куда их кладёт приложение «Осмотр» через мост.
+// (kernel/inspectionResults.js, personValuesOf — личный слой осмотрщика, сводка — assets) — туда же, куда их кладёт приложение «Осмотр» через мост.
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: каждое поле сохраняется сразу, без кнопки; на сервере — запись осмотра ОИ с автором и
 // временем правки поля (и разбор, если правят двое: осмотрщик на месте и ЦОД).
 // Выявленное на месте строение — строкой состава (решение 15.10.2026: здание, которого нет в составе, —
@@ -777,6 +778,14 @@ const compOi = (o) => (o.entity === 'real' ? foundOi(o.typeId, o.ocId).filter((f
 // Буквы литер состава — записи и добавленных; сравниваются без регистра.
 const letterOf = (x) => (/^Литера\s+(\S+)/.exec(String(x.label || '')) || [])[1] || '';
 const lettersOf = (o) => [...(o.ois || []).map(letterOf), ...compOi(o).map((f) => f.letter)].filter(Boolean).map((l) => l.toUpperCase());
+// Совместный осмотр (запись графа sovmestnyy-osmotr-odin-oc-ili-literu-naznachayut-neskolkim-osmotrschik): значения —
+// личным слоем осмотрщика (kernel/inspectionResults.js, personValuesOf). У ОИ есть другие действующие осмотрщики —
+// осмотрщик видит только своё: свои значения и свои снимки (ответ пользователя 04.12.2026 «Только своё»); один — сводку
+// ОИ, как прежде (в ней и введённое до него).
+const coWith = (o, oiId) => coPeopleOf(o.typeId, o.ocId, oiId).some((p) => p !== session.state.person);
+const ownVals = (o, oiId) => (coWith(o, oiId) ? peekPersonValues(o.typeId, o.ocId, oiId, session.state.person) || {}
+  : (resultsOf(o.typeId, o.ocId).assets || {})[oiId] || {});
+const minePhoto = (o, oiId) => { const co = coWith(o, oiId); return (p) => !co || p.by === session.state.person; };
 function oiCtx(o, oiId) {
   const rec = loadTask(o.typeId, o.ocId);
   const f = rec && foundOi(o.typeId, o.ocId).find((x) => x.id === oiId);
@@ -786,11 +795,11 @@ function oiCtx(o, oiId) {
   // Значения ОИ читаются без создания (assets[oiId]) — пустой набор создаёт первая правка (saveField).
   // На экране — со значениями по умолчанию (тип ОИ, госномер), в счёт заполненного — только введённое.
   const r = resultsOf(o.typeId, o.ocId);
-  const own = (r.assets || {})[oiId] || {};
+  const own = ownVals(o, oiId);
   const def = pwaDefaults(oi);
   // Тип ОИ — всегда из состава (раздел fixed), даже если в результатах осталось прежнее значение.
   const values = { ...def, ...own, ...(def[OBJ_KIND] ? { [OBJ_KIND]: def[OBJ_KIND] } : {}), ...(def.f || own.f ? { f: { ...(def.f || {}), ...(own.f || {}) } } : {}) };
-  const photos = (r.photos || []).filter((p) => p.oiId === oiId && !p.deleted).length;
+  const photos = (r.photos || []).filter((p) => p.oiId === oiId && !p.deleted).filter(minePhoto(o, oiId)).length;
   // Закончен — только просмотр; ОИ, возвращённый на доосмотр, снова правится.
   const ro = !!o.removed || (o.state === 'done' && row.review !== 'returned');
   // Выявленное на месте строение — только комментарий и снимки (пользователь 18.11.2026: «внутри карточки созданной
@@ -929,7 +938,8 @@ const carTitle = (f) => tsLine((f.vehicle || {}).f) || 'Автомобиль';
 const fullDate = (iso) => (iso && iso.length >= 10 ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
 function carsBlock(o) {
   const list = carsOf(o);
-  const can = o.state !== 'done' && !o.removed;
+  // Поездка по описи без объекта — не недвижимость и не ТС: блока нет.
+  const can = o.state !== 'done' && !o.removed && o.typeId !== INV_TYPE;
   if (!list.length && !can) return '';
   return `<section class="om-card om-comp om-cars om-t-violet"><h2 class="om-card-h">Автомобили, выявленные на месте</h2>
     ${list.map((f) => `<a class="om-oi om-oi-link" href="${href({ v: 'car', id: o.id, car: f.id })}"><span class="om-sq om-t-violet">${ico('vehicle', 18)}</span>
@@ -991,7 +1001,7 @@ const BROKEN = 'Нерабочее';
 const OUT_OF_SCOPE = /^вне\s*тз$/i;
 function rawMark(o, inv, it) {
   if (inv.kind === 'mech') {
-    const u = ((((resultsOf(o.typeId, o.ocId).assets || {})[inv.oiId] || {}).u) || {})[it.id] || {};
+    const u = ((ownVals(o, inv.oiId).u) || {})[it.id] || {};
     return { state: u.found === 'Найдено' ? 'seen' : '', cond: u.state === BROKEN ? BROKEN : '', group: u.group || '', earlier: !!u.earlier, off: !!u.off, comment: u.comment || '' };
   }
   const m = markOf(inv.id, it.id) || {};
@@ -1006,7 +1016,8 @@ function photosOfCard(o, inv, members) {
   if (inv.kind === 'mech') {
     const ids = new Set(members.map((x) => x.id));
     const names = new Set(members.map((x) => x.name));
-    return (resultsOf(o.typeId, o.ocId).photos || []).filter((p) => p.oiId === inv.oiId && !p.deleted && p.dataUrl
+    const mine = minePhoto(o, inv.oiId);
+    return (resultsOf(o.typeId, o.ocId).photos || []).filter((p) => p.oiId === inv.oiId && !p.deleted && p.dataUrl && mine(p)
       && ((p.units || []).some((id) => ids.has(id)) || (!p.units && names.has(p.cat))));
   }
   return members.flatMap((x) => ((markOf(inv.id, x.id) || {}).photos || []).map((p) => ({ ...p, itemId: x.id }))).filter((p) => p.dataUrl && !p.deleted);
@@ -1025,7 +1036,7 @@ function markSet(o, inv, it, patch) {
   const person = session.state.person;
   startWork(person, o.typeId, o.ocId);
   if (inv.kind === 'mech') {
-    const v = valuesOf(o.typeId, o.ocId, inv.oiId);
+    const v = personValuesOf(o.typeId, o.ocId, inv.oiId, person);
     if ('state' in patch) setValue(v, `u.${it.id}.found`, patch.state === 'seen' ? 'Найдено' : '');
     if ('cond' in patch) setValue(v, `u.${it.id}.state`, patch.cond);
     ['group', 'earlier', 'off', 'comment'].forEach((k) => { if (k in patch) setValue(v, `u.${it.id}.${k}`, patch[k]); });
@@ -1450,7 +1461,8 @@ function viewReport(q, rerender, from) {
 // после разбора ЦОД — принят, возвращён или отклонён с причиной; ответ можно поправить.
 function cadRows(person) {
   const state = (x) => (x.review ? x.review.state : x.file && x.file.docId ? 'accepted' : x.result ? 'wait' : '');
-  return allCadRequests().filter((r) => r.person === person).map((r) => ({
+  // Запрос «Документы на месте» на объект, разделённый по ОИ, — у всех его осмотрщиков (kernel cadOfPerson, 04.12.2026).
+  return allCadRequests().filter((r) => cadOfPerson(r, person)).map((r) => ({
     id: r.id, no: r.no, kind: cadKindLabel(r.kind), due: r.due || '', note: r.note || '', closed: !!r.closedAt,
     // Филиал — выбранный регионалом.
     branch: r.kind === 'cadastre' ? cadBranch(r.branch) : null,
@@ -1620,7 +1632,7 @@ function photosBlock(o, ctx, q) {
   const at = (x) => (ctx.row.car ? href({ v: 'car', id: o.id, car: ctx.row.id, ...x }) : href({ v: 'oi', id: o.id, oi: ctx.row.id, ...x }));
   const cats = photoCatsOf(ctx.oi);
   const cat = cats.includes(q.cat) ? q.cat : cats[0];
-  const list = (resultsOf(o.typeId, o.ocId).photos || []).filter((p) => p.oiId === ctx.row.id && !p.deleted && p.dataUrl);
+  const list = (resultsOf(o.typeId, o.ocId).photos || []).filter((p) => p.oiId === ctx.row.id && !p.deleted && p.dataUrl).filter(minePhoto(o, ctx.row.id));
   const groups = [...new Set([...cats, ...list.map((p) => p.cat)])].map((c) => [c, list.filter((p) => p.cat === c)]).filter(([, l]) => l.length);
   const shoot = ctx.ro ? '' : `<section class="om-card om-shoot"><span class="om-cap">Куда снимаем</span>
       <div class="om-segs">${cats.map((c) => `<a class="om-seg${c === cat ? ' on' : ''}" href="${at({ tab: 'photo', cat: c })}" aria-current="${c === cat}">${esc(c)}<b>${list.filter((p) => p.cat === c).length || ''}</b></a>`).join('')}</div>
@@ -1829,14 +1841,14 @@ export function mountOsmotr(host) {
   // Поле осмотра: значение — в «Результаты осмотра» сразу; первая правка переводит назначение «в работу».
   function saveField(key, value) {
     if (!cur || !oiOf()) return;
-    const vals = valuesOf(cur.typeId, cur.ocId, oiOf());
+    const vals = personValuesOf(cur.typeId, cur.ocId, oiOf(), session.state.person);
     const prev = getValue(vals, key);
     setValue(vals, key, value);
     if (NET_KEYS.includes(key)) {
       const ctx = oiCtx(cur, q.oi);
       const liter = ctx && ctx.oi.card === 'land' ? soleLiter(cur, ctx.rec) : '';
       if (liter) {
-        const lv = valuesOf(cur.typeId, cur.ocId, liter);
+        const lv = personValuesOf(cur.typeId, cur.ocId, liter, session.state.person);
         const was = getValue(lv, key);
         if (!isFilled(was) || was === prev) setValue(lv, key, value);
       }

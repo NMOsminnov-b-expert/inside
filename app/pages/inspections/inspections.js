@@ -35,11 +35,12 @@ import { downloadXlsx, readXlsx } from '../../kernel/xlsx.js';
 import { mountGrid, cellText, parseCell } from '../../kernel/grid.js';
 import { pickFile } from '../../kernel/fileUpload.js';
 import { codeByName } from '../../kernel/institutions.js';
+import { sortedTypes } from '../../kernel/registry.js';
 import { build } from '../../kernel/router.js';
 import { ENI_REGIONS, plural, fmtEni } from '../../kernel/fmt.js';
 import { eniCodesOf } from '../../kernel/eniField.js';
 import {
-  summaries, assignedRows, inspectorRows, isOverdue, stateLabel, EVENT_LABELS,
+  summaries, INV_TYPE, isInvRow, assignedRows, inspectorRows, isOverdue, stateLabel, EVENT_LABELS,
   queueBase, freeOiIds, earlyScopeOf, earlyDrift, objectContents, regionOf, districtOf, tripGroups, addrGroups, addrRest, addrKey, dueOf, availability, onSiteContacts, assignedPickOf,
   QUEUE_FACETS, QUEUE_RANGES, ASSIGNED_FACETS, ASSIGNED_RANGES, applyFilter, facetValues, filterChips, emptyFilter, filterActive,
   reportDayRows, reportTotals, reportDays, accountingSheets, employeeSummary,
@@ -47,6 +48,10 @@ import {
 import { paneHTML, submitPane } from './assignPane.js';
 import { calendarHTML, bindCalendarPopover, statsHTML, mountStats, destroyStats, historyHTML, periodBar } from './stats.js';
 import { periodOf, allSheets, personSheets, exportName } from './statsData.js';
+import { tabelSheet, tabelFile, monthPeriod } from './tabel.js';
+
+// Дата ГГГГ-ММ-ДД → ДД.ММ.ГГГГ — строки периода в выгрузках.
+const ddmmY = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('.') : '');
 import { detailHTML } from './detail.js';
 import { dayRoute, dayLoad, factNorms, homeOf, NORM_KINDS, normOf, setNorm, measuredNorms, effectiveNorm, FACT_MIN, loadOcRecord, gpsOfObject, recommendAssign, layoutBatch, osrmKm, dayPoints } from './route.js';
 import { loadMapLibre, createMap, hoverTip, emptyFC, ownParcelsGL } from '../../kernel/mapgl.js';
@@ -257,6 +262,12 @@ export function mountInspections(host) {
   // Покрытие ОИ: полоса «осмотрено · назначено · свободно» и подпись.
   function covCell(c) {
     const pc = (n) => `${Math.round((n / c.total) * 100)}%`;
+    // Опись без объекта (model.invCoverage): покрытие — по позициям описи.
+    if (c.held) {
+      return `<span class="ip-cov" title="${esc(`Позиции: осмотрено ${c.done} из ${c.total}`)}"><span class="ip-cov-bar">
+        ${c.done ? `<i class="k-done" style="width:${pc(c.done)}"></i>` : ''}</span>
+      <span class="ip-cov-t">${c.done ? `осм. ${c.done} из ${c.total}` : `${c.total} поз.`}</span></span>`;
+    }
     const tip = `ОИ: осмотрено ${c.done}, назначено ${c.live}, свободно ${c.free} из ${c.total}`;
     return `<span class="ip-cov" title="${esc(tip)}"><span class="ip-cov-bar">
         ${c.done ? `<i class="k-done" style="width:${pc(c.done)}"></i>` : ''}${c.live ? `<i class="k-plan" style="width:${pc(c.live)}"></i>` : ''}</span>
@@ -357,6 +368,26 @@ export function mountInspections(host) {
     </aside>`;
   }
 
+  // Пилюли типов над списком (пользователь 04.12.2026: «надо настроить фильтрацию на экране регионалов. В том числе по
+  // типам», ответ «По каждому типу ОЦ»): тот же отбор «Тип ОЦ», одним щелчком — один тип; «Все» снимает отбор. Число —
+  // строк типа при остальных отборах. Порядок — порядок типов в системе, описи последними.
+  function typePillsHTML(rows, text) {
+    const [facets, ranges] = fdefs(view.tab);
+    const fv = facetValues(rows, facets, ranges, curFilter(), text).find((x) => x.key === 'type');
+    if (!fv) return '';
+    const n = new Map(fv.items.map(([k, , c]) => [k, c]));
+    const order = [...sortedTypes().map((t) => [t.manifest.id, t.manifest.shortLabel || t.manifest.label]), [INV_TYPE, 'Описи']]
+      .filter(([k]) => n.has(k));
+    if (order.length < 2) return '';
+    const cur = curFilter().facets.type || [];
+    const all = applyFilter(rows, facets, ranges, curFilter(), text, 'type').length;
+    const pill = (k, label, c) => {
+      const on = k ? cur.length === 1 && cur[0] === k : !cur.length;
+      return `<button type="button" class="itab${on ? ' on' : ''}" role="tab" aria-selected="${on}" data-ip-type="${esc(k)}">${esc(label)} <b>${c}</b></button>`;
+    };
+    return `<div class="itabs ip-types" data-glide="ip-types" role="tablist" aria-label="Тип">${pill('', 'Все', all)}${order.map(([k, l]) => pill(k, l, n.get(k) || 0)).join('')}</div>`;
+  }
+
   // Строка применённых отборов над списком: у каждого — «×», в конце —
   // «Сбросить все»; переносится, ничего не обрезается краем.
   function chipsHTML(rows) {
@@ -441,14 +472,14 @@ export function mountInspections(host) {
             <td colspan="4"><button class="ip-grp-t" data-ip-gtoggle="${esc(g.place)}" aria-expanded="${open}">
               <span class="ip-grp-chev">${open ? '▾' : '▸'}</span><b>${esc(g.title || g.place)}</b>
               ${g.where ? `<span class="ip-grp-where">${esc(g.where.slice(0, 3).join(', '))}${g.where.length > 3 ? ` и ещё ${g.where.length - 3}` : ''}</span>` : ''}
-              <span>${g.rows.length} ${plural(g.rows.length, 'объект', 'объекта', 'объектов')} · свободных ОИ ${g.free}</span>
+              <span>${[g.rows.length - g.invs ? `${g.rows.length - g.invs} ${plural(g.rows.length - g.invs, 'объект', 'объекта', 'объектов')} · свободных ОИ ${g.free}` : '', g.invs ? `${g.invs} ${plural(g.invs, 'опись', 'описи', 'описей')}` : ''].filter(Boolean).join(' · ')}</span>
               ${g.nearest !== '9999' ? `<span class="ip-due due-${dueOf(g.nearest)}">срок с ${esc(fmtDate(g.nearest))}</span>` : ''}</button></td></tr>`}
           ${open || g.flat ? g.rows.map((s) => {
             const k = s.typeId + '|' + s.id;
             return `<tr data-ip-row="${esc(k)}" draggable="true" data-cov="${s.cov.state}" class="${current === k ? 'cur' : ''} ${checked.has(k) ? 'sel' : ''}" aria-selected="${current === k}">
               <td class="c-check"><input type="checkbox" data-ip-check="${esc(k)}" ${checked.has(k) ? 'checked' : ''} aria-label="Отметить"></td>
               <td class="num">${dueCell(s)}</td>
-              <td>${objCell(s, [s.typeLabel, s.institution, s.eniAll || s.eni, s.sentAt ? `${s.early ? 'направлен досрочно' : 'на осмотр с'} ${fmtDate(s.sentAt)}` : ''].filter(Boolean).join(' · '), s.partial ? 'осмотр начат ранее' : '', s.early)}</td>
+              <td>${isInvRow(s) ? objCell(s, [s.typeLabel, s.podved || s.institution, s.cov.held.length ? `выдана: ${[...new Set(s.cov.held.map((h) => h.person))].join(', ')}` : 'не выдана'].join(' · ')) : objCell(s, [s.typeLabel, s.institution, s.eniAll || s.eni, s.sentAt ? `${s.early ? 'направлен досрочно' : 'на осмотр с'} ${fmtDate(s.sentAt)}` : ''].filter(Boolean).join(' · '), s.partial ? 'осмотр начат ранее' : '', s.early)}</td>
               <td class="num ip-td-docs">${(s.metrics && s.metrics.docs) || '—'}</td>
               <td>${covCell(s.cov)}</td>
             </tr>`;
@@ -671,6 +702,7 @@ export function mountInspections(host) {
     .map(([k, l]) => `<option value="${k}" ${(view.qSort || 'due') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
           ${bulkHTML()}
         </div>
+        ${bare ? '' : typePillsHTML(rowsAll, view.tab === 'queue' || view.aPerson ? view.q : '')}
         ${bare ? '' : chipsHTML(rowsAll)}
         ${view.tab === 'queue' ? queueHTML(queue, base.length) : assignedHTML(assigned)}
       </section>
@@ -955,7 +987,7 @@ export function mountInspections(host) {
       // Один выбор периода на «Отчёты» и «Статистику» (решение 05.11.2026 «Один общий») — над ними.
       ['reports', 'Отчёты', () => `${periodBar(statPeriod(), `<button class="btn btn-ghost btn-sm" data-ip-rexp-person="${esc(me.name)}">Выгрузить для бухгалтерии</button>
         <button class="btn btn-ghost btn-sm" data-ip-sxlsx>Статистика xlsx</button>`)}${personReportsHTML(me.name, false)}`],
-      ['stats', 'Статистика', () => statsHTML({ all, people: visiblePeople(), person: me.name, period: statPeriod(), bar: false })],
+      ['stats', 'Статистика', () => `${periodBar(statPeriod(), '<button class="btn btn-ghost btn-sm" data-ip-sxlsx>Статистика xlsx</button>')}${statsHTML({ all, people: visiblePeople(), person: me.name, period: statPeriod(), bar: false })}`],
     ];
     // Разделами, а не одной прокруткой (пользователь 24.11.2026: «сделай карточку не прокручивающимся списком а
     // разделами. Иначе сложно будет прокручивать»): виден один выбранный раздел, строка разделов — вкладки.
@@ -1041,7 +1073,7 @@ export function mountInspections(host) {
     const rows = employeeSummary(all, list.filter((p) => !p.fired).map((p) => p.name), sumPeriod.from, sumPeriod.to);
     const tot = (k) => rows.reduce((n, r) => n + (typeof k === 'function' ? k(r) : r[k]), 0);
     const cell = (v, warn) => `<td class="num ${warn && v ? 'ip-late' : ''}">${v ? numFmt(v, 1) : '—'}</td>`;
-    return `${bar ? periodBar(statPeriod(), '<button class="btn btn-ghost btn-sm" data-ip-sum-xlsx>Выгрузить xlsx</button>') : ''}
+    return `${bar ? periodBar(statPeriod(), '<button class="btn btn-ghost btn-sm" data-ip-sum-xlsx>Выгрузить xlsx</button><button class="btn btn-ghost btn-sm" data-ip-tabel="">Табель xlsx</button>') : ''}
       <div class="icols ip-cols"><div class="ip-scroll"><table class="itbl ip-tbl ip-sumtbl">
         <colgroup><col class="c-name">${'<col class="c-k">'.repeat(10)}<col class="c-cad"></colgroup>
         <thead><tr><th rowspan="2">Осмотрщик</th><th colspan="4" class="grp">Выезды</th><th colspan="2" class="grp">Пробег</th><th colspan="2" class="grp">Отчёты</th><th colspan="2" class="grp">Пропущено</th><th rowspan="2" class="num" title="Строк запросов документов: получено / нет в кадастре / отказ">Кадастр</th></tr>
@@ -1203,16 +1235,18 @@ export function mountInspections(host) {
   // Сверка загруженного файла: строки — по ФИО, столбцы — по подписи шапки.
   function diffImport(sheetRows) {
     const cols = gridCols();
-    const head = (sheetRows[0] || []).map((x) => String(x).trim());
+    // Шапка — первая строка со столбцом «ФИО»: над ней у выгрузки заголовок и даты (kernel/xlsx.js).
+    const hi = sheetRows.slice(0, 12).findIndex((r) => (r || []).some((x) => String(x).trim() === 'ФИО'));
+    const head = (sheetRows[Math.max(0, hi)] || []).map((x) => String(x).trim());
     const at = new Map(head.map((h, i) => [h, i]));
     const fio = at.get('ФИО');
-    if (fio === undefined) return { error: 'В первой строке листа нет столбца «ФИО»' };
+    if (fio === undefined) return { error: 'В листе нет строки шапки со столбцом «ФИО»' };
     const known = new Set(gridNames());
     const items = [];
     const unknown = [];
     const errors = [];
     let same = 0;
-    sheetRows.slice(1).forEach((r) => {
+    sheetRows.slice(hi + 1).forEach((r) => {
       const name = String(r[fio] || '').trim();
       if (!name) return;
       if (!known.has(name)) { unknown.push(name); return; }
@@ -1922,7 +1956,8 @@ export function mountInspections(host) {
     const many = g[2].length > 1;
     // Аналитика — один выбор периода над блоками (решение 05.11.2026 «Один общий»), выгрузки — рядом с ним.
     const top = g[0] === 'analytics' ? periodBar(statPeriod(), `<button class="btn btn-ghost btn-sm" data-ip-sxlsx>Статистика xlsx</button>
-      <button class="btn btn-ghost btn-sm" data-ip-sum-xlsx>Итоги xlsx</button>`) : '';
+      <button class="btn btn-ghost btn-sm" data-ip-sum-xlsx>Итоги xlsx</button>
+      <button class="btn btn-ghost btn-sm" data-ip-tabel="">Табель xlsx</button>`) : '';
     const body = g[2].map((k) => (many ? `<section class="ip-pblock" data-ip-block="${k}" aria-label="${esc(BLOCK[k][0])}"><h2 class="ip-pblock-h">${esc(BLOCK[k][0])}</h2>${BLOCK[k][1]()}</section>`
       : BLOCK[k][1]())).join('');
     return `<section class="ip-work ip-card" aria-label="Все осмотрщики">
@@ -2023,14 +2058,14 @@ export function mountInspections(host) {
       const t = a && target(a.typeId + '|' + a.ocId);
       if (!t) return paneHTML({ mode: 'none' });
       ensureDraft('a:' + a.id, a.person, a.plannedAt);
-      return paneHTML({ mode: 'one', people: pickable(a.person), person: draft.person, date: draft.date, target: { ...t, eni: eniOfAssign(a, all.get(a.typeId + '|' + a.ocId)) }, prev: a,
+      return paneHTML({ mode: 'one', people: pickable(a.person), person: draft.person, date: draft.date, target: { ...t, eni: eniOfAssign(a, all.get(a.typeId + '|' + a.ocId)) }, prev: a, co: draft.co || [],
         transfer: tsPass && tsPass.assignId === a.id ? tsPass : null,
         plan: view.section === 'assign' ? planHTML([t], true) : null });
     }
     const t = current && target(current);
     if (!t) return paneHTML({ mode: 'none' });
     ensureDraft('q:' + current, view.assignPerson, view.assignDay);
-    return paneHTML({ mode: 'one', people: pickable(draft.person), person: draft.person, date: draft.date, target: t, plan: planHTML([t], true) });
+    return paneHTML({ mode: 'one', people: pickable(draft.person), person: draft.person, date: draft.date, target: t, plan: planHTML([t], true), co: draft.co || [] });
   }
 
 
@@ -2206,8 +2241,9 @@ export function mountInspections(host) {
     // (поле GPS или рамка участка из Кадастра).
     const note = scope.$('[data-ip-scene-note]');
     if (note) {
-      note.hidden = !every.length || pts.length === every.length;
-      note.textContent = `На карте ${pts.length} из ${every.length} — у остальных нет координат (GPS или участка из Кадастра)`;
+      // Подписи «На карте N из M» нет (пользователь 04.12.2026: «Мешанина тут... Стоит избавиться от всех упоминаний»).
+      note.hidden = true;
+      note.dataset.n = String(every.length); // объектов среза — для проверок (check_inspections_slice.py)
     }
     sc.byKey = new Map(pts.map((x) => [x.k, x]));
     map.getSource('objs').setData({ type: 'FeatureCollection', features: pts
@@ -3494,7 +3530,8 @@ export function mountInspections(host) {
       cadResultLabel(x.result), x.file ? x.file.name || cadFileName(x, codeByName(x.inst)) : '', x.scanDate ? fmtDate(x.scanDate) : '', x.answer || '', x.answeredBy || '', x.answeredAt ? fmtDate(x.answeredAt) : '']);
     await downloadXlsx(`zapros-${r.no}_${r.kind}.xlsx`, [{ name: `Запрос № ${r.no}`, rows,
       head: ['№ учр.', 'Учреждение', 'ЕНИ', 'Объект', 'Документ', 'Комментарий менеджера', 'Итог', 'Файл', 'Дата сканирования', 'Ответ', 'Ответил', 'Когда'],
-      widths: [9, 34, 22, 40, 26, 24, 14, 40, 12, 30, 28, 11] }]);
+      widths: [9, 34, 22, 40, 26, 24, 14, 40, 12, 30, 28, 11] }],
+    { title: `Запрос № ${r.no}`, sub: [[cadKindLabel(r.kind), r.person, r.at ? `от ${fmtDate(r.at)}` : ''].filter(Boolean).join(' · ')] });
     host.toast('Отчёт по запросу выгружен', 'ok');
   });
   // План месяца: сохранение при уходе из ячейки; Enter — ячейка ниже.
@@ -3705,7 +3742,22 @@ export function mountInspections(host) {
     const period = statPeriod();
     const people = visiblePeople();
     const sheets = view.person ? personSheets(all, people, view.person, period) : allSheets(all, people, period);
-    await downloadXlsx(exportName(view.person, period), sheets);
+    await downloadXlsx(exportName(view.person, period), sheets, { title: view.person ? `Статистика осмотров: ${view.person}` : 'Статистика осмотров',
+      sub: [`Период: ${ddmmY(period.from)} — ${ddmmY(period.upto)}`] });
+  });
+  // Табель (tabel.js): все осмотрщики списка — в штате в периоде, период «Статистики» и «Итогов»; из вкладки
+  // «Выезды» (data-ip-tabel с именем и месяцем календаря) — один осмотрщик за месяц.
+  scope.on('click', '[data-ip-tabel]', async (e, b) => {
+    const p = statPeriod();
+    const period = b.dataset.ipTabelYm ? monthPeriod(b.dataset.ipTabelYm) : { from: p.from, to: p.to || p.upto };
+    const one = b.dataset.ipTabel;
+    const names = one ? [one] : visiblePeople().filter((x) => {
+      const pr = profileOf(x.name);
+      return (!x.fired || !pr.firedDate || pr.firedDate > period.from) && !(pr.startDate && pr.startDate > period.to);
+    }).map((x) => x.name);
+    if (!names.length) { host.toast('Нет осмотрщиков в периоде', 'warn'); return; }
+    await downloadXlsx(tabelFile(names, period), [tabelSheet(all, names, period)]);
+    host.toast(one ? `Табель выгружен: ${one}` : `Табель выгружен · осмотрщиков ${names.length}`, 'ok');
   });
 
   // Итоги за период: период, переход к отчётам осмотрщика, выгрузка.
@@ -3735,7 +3787,7 @@ export function mountInspections(host) {
         d.morning ? reportTime(d.morning.at) : d.missingMorning ? 'не сдан' : '', d.late ? 'да' : '', d.evening ? reportTime(d.evening.at) : d.missingEvening ? 'не сдан' : '', d.km ?? '', d.litres ?? ''])),
         head: ['Осмотрщик', 'Дата', 'День', 'Выездов в плане', 'Осмотрено по отчёту', 'Утренний', 'Поздний выезд', 'Вечерний', 'Пробег, км', 'Литры'],
         widths: [34, 11, 18, 10, 10, 10, 8, 10, 10, 9] },
-    ]);
+    ], { title: 'Итоги по осмотрщикам', sub: [`Период: ${ddmm(sumPeriod.from)} — ${ddmm(sumPeriod.to)}`] });
     host.toast('Итоги выгружены', 'ok');
   });
   // Табличный вид: на весь экран, выгрузка, загрузка со сверкой.
@@ -3751,7 +3803,8 @@ export function mountInspections(host) {
   scope.on('click', '[data-ip-grid-xlsx]', async () => {
     const cols = gridCols();
     const rows = gridRows(cols).map((r) => cols.map((c) => (c.type === 'bool' ? (r.cells[c.key] ? 'да' : 'нет') : cellText(c, r.cells[c.key]))));
-    await downloadXlsx(`osmotrschiki_${todayD}.xlsx`, [{ name: 'Осмотрщики', head: cols.map((c) => c.label), rows, widths: cols.map((c) => Math.round((c.width || 140) / 7)) }]);
+    await downloadXlsx(`osmotrschiki_${todayD}.xlsx`, [{ name: 'Осмотрщики', head: cols.map((c) => c.label), rows, widths: cols.map((c) => Math.round((c.width || 140) / 7)) }],
+      { sub: ['Правки можно загрузить обратно кнопкой «Загрузить xlsx»: сверка — по столбцу «ФИО»'] });
     host.toast('Таблица выгружена', 'ok');
   });
   scope.on('click', '[data-ip-grid-import]', async () => {
@@ -3805,7 +3858,8 @@ export function mountInspections(host) {
   scope.on('change', '[data-ip-rexp]', (e, el) => { rep[el.dataset.ipRexp] = el.value; });
   const exportAccounting = async (names, from, to) => {
     if (!from || !to || to < from) { host.toast('Укажите период: начало не позже окончания', 'warn'); return; }
-    await downloadXlsx(`probeg-i-benzin_${from}_${to}.xlsx`, accountingSheets(names, from, to));
+    await downloadXlsx(`probeg-i-benzin_${from}_${to}.xlsx`, accountingSheets(names, from, to),
+      { title: names.length === 1 ? `Пробег и бензин: ${names[0]}` : 'Пробег и бензин', sub: [`Период: ${ddmmY(from)} — ${ddmmY(to)}`] });
     host.toast('Отчёт для бухгалтерии выгружен', 'ok');
   };
   scope.on('click', '[data-ip-rexp-go]', () => exportAccounting(visiblePeople().filter((p) => !p.fired).map((p) => p.name), rep.from, rep.to));
@@ -3830,7 +3884,8 @@ export function mountInspections(host) {
     const id = b.dataset.ipInvReport;
     const inv = inventoryById(id);
     if (!inv) return;
-    await downloadXlsx(`opis_${id}_${new Date().toISOString().slice(0, 10)}.xlsx`, inventoryReportSheets(id));
+    await downloadXlsx(`opis_${id}_${new Date().toISOString().slice(0, 10)}.xlsx`, inventoryReportSheets(id),
+      { title: 'Отчёт по описи', sub: [[inv.title || inv.name || id, inv.institution || ''].filter(Boolean).join(' · ')] });
     host.toast('Отчёт по описи выгружен', 'ok');
   });
   // Режимы раздела «Осмотрщики и назначения».
@@ -4052,6 +4107,7 @@ export function mountInspections(host) {
     f.facets[k] = list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
     refilter(f);
   });
+  scope.on('click', '[data-ip-type]', (e, b) => { const f = fclone(); const k = b.dataset.ipType; if (k) f.facets.type = [k]; else delete f.facets.type; refilter(f); });
   scope.on('click', '[data-ip-fclear]', (e, b) => { const f = fclone(); delete f.facets[b.dataset.ipFclear]; refilter(f); });
   scope.on('click', '[data-ip-frclear]', (e, b) => { const f = fclone(); delete f.ranges[b.dataset.ipFrclear]; refilter(f); });
   scope.on('click', '[data-ip-fmore]', (e, b) => { const k = b.dataset.ipFmore; if (facetMore.has(k)) facetMore.delete(k); else facetMore.add(k); redraw(); });
@@ -4290,7 +4346,10 @@ export function mountInspections(host) {
     redraw();
   });
   scope.on('click', '[data-ip-avail-day]', (e, b) => { draft.date = b.dataset.ipAvailDay; redraw(); });
-  scope.on('change', '[data-ip-f-person]', (e, el) => { draft.person = el.value; redraw('.ip-pane [data-ip-f-person]'); });
+  scope.on('change', '[data-ip-f-person]', (e, el) => { draft.person = el.value; draft.co = (draft.co || []).filter((p) => p !== el.value); redraw('.ip-pane [data-ip-f-person]'); });
+  // «Вместе с» — совместный осмотр (assignPane.js, coHTML).
+  scope.on('change', '[data-ip-co-add]', (e, el) => { if (el.value) draft.co = [...new Set([...(draft.co || []), el.value])]; redraw('.ip-pane [data-ip-co-add]'); });
+  scope.on('click', '[data-ip-co-x]', (e, b) => { draft.co = (draft.co || []).filter((p) => p !== b.dataset.ipCoX); redraw('.ip-pane [data-ip-co-add]'); });
   scope.on('change', '[data-ip-f-date]', (e, el) => { draft.date = el.value; redraw('.ip-pane [data-ip-f-date]'); });
   scope.on('change', '[data-ip-lay]', (e, el) => { if (draft.lay) draft.lay[el.dataset.ipLay] = el.value; });
   scope.on('click', '[data-ip-relayout]', () => { draft.lay = null; redraw(); });
@@ -4349,8 +4408,11 @@ export function mountInspections(host) {
     }
     if (dl !== undefined) { setDeadline(dlKeys, dl); delete draft.deadline; }
     checked.clear();
+    draft.co = [];
     redraw();
-    host.toast(prev ? 'Назначение сохранено' : `Назначено: ${res.person} · объектов ${res.made.length}`, 'ok');
+    const co = res.co && res.co.length ? res.co : [];
+    host.toast(prev ? `Назначение сохранено${co.length ? ` · вместе с: ${co.join(', ')}` : ''}`
+      : co.length ? `Назначено: ${[res.person, ...co].join(', ')}` : `Назначено: ${res.person} · объектов ${res.made.length}`, 'ok');
   });
   scope.on('click', '[data-ip-remove]', () => {
     const id = current;

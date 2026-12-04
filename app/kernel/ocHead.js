@@ -2,6 +2,7 @@ import { INSPECTION_TAB, inspectionStepNote } from './inspectionTab.js';
 import { esc } from './dom.js';
 import { flagBadgesHTML } from './flagBadges.js';
 import { statusFlowHTML } from './status/flow.view.js';
+import { flowOf } from './status/flow.js';
 
 // Шапка карточки объекта оценки — одна на все типы ОЦ.
 //
@@ -66,7 +67,7 @@ export function ocHeadHTML(ctx, { meta = [], flags = [], menu = '', actions = nu
     <div class="oc-head-tabs" role="tablist" aria-label="Разделы объекта оценки">
       ${tabs.map(tab).join('')}
     </div>
-    <div class="oc-head-status">${statusFlowHTML(rec, ctx.ui, inspectionStepNote(ctx.manifest.id, rec), ctx.manifest.id)}</div>
+    <div class="oc-head-status">${statusFlowHTML(rec, ctx.ui, inspectionStepNote(ctx.manifest.id, rec), ctx.manifest.id, flowOf(ctx.manifest))}</div>
   </div>`;
 }
 

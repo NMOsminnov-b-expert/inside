@@ -21,6 +21,7 @@ import { catSearchHTML } from './catSearch.js';
 import { devNote } from '../../../kernel/devNote.js';
 import { blockNumbers } from '../../../kernel/blockIndex.js';
 import { photoFileAt } from '../photos.js';
+import { inventoryById, itemDocsOf } from '../../../kernel/inventories.js';
 import {
   mechUnits, classNames, classOf, subgroupOf, hasSubgroups, paramsOf, asksCountry,
   unitParam, unitParamUnit, unitTitle, unitClassPath, totalQty, totalCost, hasCost,
@@ -95,7 +96,7 @@ export function unitsTable(ctx, oi, current) {
       <td class="mu-c-num">${String(u.cost || '').trim() ? fmtNum(u.cost) : '—'}</td>
       <td class="mu-c-num">${photos || '—'}</td>
       <td class="mu-c-act"><button class="ax-x mu-del" data-mu-del="${u.id}"
-        title="Убрать единицу из перечня" aria-label="Убрать ${esc(unitTitle(u))}">×</button></td>
+        title="${fromInv(u) ? 'Убрать из карточки — в описи позиция остаётся' : 'Убрать единицу из перечня'}" aria-label="Убрать ${esc(unitTitle(u))}">×</button></td>
     </tr>`;
   }).join('');
 
@@ -299,20 +300,37 @@ function whyNoFields(unit) {
 // Наименование, инвентарный номер и основные параметры — одним разделом:
 // параметры подняты к наименованию (требование пользователя 17.09.2026), потому
 // что по ним механизм и узнают, а год и стоимость — учётные сведения.
+// Единица из описи (src — строка описи; карточки из групп осмотрщика, fromInventory.js): наименование, инв.
+// номер, количество и балансовая стоимость — как в описи, в карточке только для чтения (ответ пользователя
+// 04.12.2026); остальное ЦОД заполняет сам.
+const fromInv = (unit) => !!(unit && unit.src && unit.src.invId);
+const lockAttr = (unit) => (fromInv(unit) ? ' readonly aria-readonly="true" title="Из описи — не правится в карточке"' : '');
+function srcHTML(unit) {
+  if (!fromInv(unit)) return '';
+  const inv = inventoryById(unit.src.invId);
+  const it = inv && inv.items.find((x) => x.id === unit.src.itemId);
+  // Документы позиции — сканы, принятые ЦОД к позиции описи (kernel/scanQueue.js, В13): «доки берутся там же на
+  // осмотре» (пользователь 04.12.2026).
+  const docs = itemDocsOf(unit.src.invId, unit.src.itemId);
+  return `<p class="mu-hint mu-src" data-mu-src>Из описи: ${esc(inv ? inv.title : unit.src.invId)}${it ? ` · № ${esc(String(it.no))}` : ''}</p>
+    ${docs.length ? `<p class="mu-hint mu-src-docs" data-mu-src-docs>Документы позиции: ${docs.map((d) => esc(d.name + (d.type ? ` (${d.type})` : ''))).join('; ')}</p>` : ''}`;
+}
+
 function nameHTML(unit) {
   const { main } = paramsOf(unit);
   const example = unit.type ? `Например: ${unit.type.toLowerCase()}` : 'Например: трансформатор ТМ-400';
 
   return `<div class="mu-sec">
     <div class="sec-h">Наименование и основные параметры</div>
+    ${srcHTML(unit)}
     <div class="grid mu-grid-name">
       <div class="field mu-f-name">
         <label for="mu-name">Наименование</label>
-        <input class="input" id="mu-name" data-mu-name value="${esc(unit.name || '')}" placeholder="${esc(example)}">
+        <input class="input" id="mu-name" data-mu-name value="${esc(unit.name || '')}" placeholder="${esc(example)}"${lockAttr(unit)}>
       </div>
       <div class="field">
         <label for="mu-inv">Инвентарный номер</label>
-        <input class="input" id="mu-inv" data-mu-inv value="${esc(unit.inv || '')}">
+        <input class="input" id="mu-inv" data-mu-inv value="${esc(unit.inv || '')}"${lockAttr(unit)}>
       </div>
     </div>
     ${main.length ? `<div class="grid g-2 mu-params">${main.map((f) => fieldHTML(unit, f)).join('')}</div>`
@@ -368,12 +386,12 @@ function accountingHTML(unit) {
       <div class="field">
         <label for="mu-qty">Количество, шт.</label>
         <input class="input mu-num" id="mu-qty" data-mu-qty value="${esc(numText(unit.qty, 'int'))}"
-          inputmode="numeric">
+          inputmode="numeric"${lockAttr(unit)}>
       </div>
       <div class="field">
         <label for="mu-cost">Балансовая стоимость, сом${devNote(COST_NOTE)}</label>
         <input class="input mu-num" id="mu-cost" data-mu-cost value="${esc(unit.cost || '')}"
-          inputmode="decimal" placeholder="не указана">
+          inputmode="decimal" placeholder="не указана"${lockAttr(unit)}>
       </div>
     </div>
   </div>`;
@@ -619,11 +637,12 @@ function unitCard(ctx, oi, unit, idx) {
 // Форма целиком. holder — держатель перечня (объект имущества или rec.mech);
 // idx — счётчик номеров блоков: у ОЦ перед формой стоит блок сторон, и нумерация
 // продолжается с него; без счётчика форма нумерует свои блоки с 01.
-export function mechFormHTML(ctx, holder, { idx = blockNumbers(), before = '' } = {}) {
+export function mechFormHTML(ctx, holder, { idx = blockNumbers(), before = '', after = null } = {}) {
   const unit = selectedUnit(ctx, holder);
   return `<div class="oi-stack mu-stack">
     ${before}
     ${listCard(ctx, holder, unit, idx())}
     ${unitCard(ctx, holder, unit, idx())}
+    ${after ? after(idx()) : ''}
   </div>`;
 }

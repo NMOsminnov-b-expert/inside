@@ -1,5 +1,5 @@
 import { matchSummary, facetsFrom, sortRows, locateIn } from '../../kernel/registryRows.js';
-import { shownBy } from '../../kernel/testData.js';
+import { shownBy, testDataOn } from '../../kernel/testData.js';
 import { manifest } from './manifest.js';
 import { registerPersisted, copyTag } from '../../kernel/persist.js';
 import { fmtNum, localIso } from '../../kernel/fmt.js';
@@ -8,6 +8,7 @@ import {
 } from './form/model.js';
 import { createSeed } from './data/seed.js';
 import { setRecStatus } from '../../kernel/statusStamp.js';
+import { STATUS_MAIN } from '../../kernel/status/flow.js';
 
 // Записи ОЦ «Механизмы и оборудование». Устроены как у ОЦ «Транспортные
 // средства» (ответ пользователя 28.09.2026): стороны у самой записи, перечень
@@ -19,8 +20,11 @@ import { setRecStatus } from '../../kernel/statusStamp.js';
 const records = createSeed();
 records.forEach((r) => { migrateMechHolder(r.mech); syncMechName(r.mech); });
 const SEED_IDS = records.map((r) => r.id);
-// Тумблер «Тестовые данные» выключен — демо-записи не показываются (kernel/testData.js).
-const shown = shownBy(new Set(SEED_IDS));
+// Тумблер «Тестовые данные» выключен — демо-записи не показываются (kernel/testData.js): записи засева и карточки,
+// собранные из демо-осмотра описи (src.demo, fromInventory.js).
+const bySeed = shownBy(new Set(SEED_IDS));
+// Прикреплённая к другому ОЦ (attach.js, r.attached) — ушла из реестра: она теперь ОИ того ОЦ.
+const shown = (r) => bySeed(r) && (testDataOn() || !(r.src && r.src.demo)) && !r.attached;
 const live = () => records.filter(shown);
 let seq = 0;
 
@@ -41,10 +45,19 @@ registerPersisted('records.mechanisms', {
     const have = new Set(saved.map((r) => r.id));
     const missing = records.filter((r) => SEED_IDS.includes(r.id) && !have.has(r.id));
     records.splice(0, records.length, ...saved, ...missing);
-    records.forEach((rec) => migrateMechHolder(rec.mech));
+    records.forEach((rec) => { migrateMechHolder(rec.mech); liftStatus(rec); });
     seq = saved.reduce((max, r) => Math.max(max, Number(String(r.id).split('-').pop()) || 0), seq);
   },
 });
+
+// Шкала ОЦ механизмов начинается с «Осмотрен» (manifest.js statusFrom, решение пользователя 04.12.2026):
+// записи, заведённые раньше со статусом до осмотра, встают на начало шкалы — иначе шкала их не узнаёт.
+// Порог считается внутри: восстановление сохранённого (registerPersisted выше) зовёт функцию до того, как
+// исполнились объявления ниже по файлу.
+function liftStatus(rec) {
+  const i = STATUS_MAIN.indexOf(rec.status);
+  if (!rec.status || (i >= 0 && i < STATUS_MAIN.indexOf(manifest.statusFrom))) rec.status = manifest.statusFrom;
+}
 
 function nextId() {
   seq += 1;
@@ -150,7 +163,8 @@ export function setBulkCount() {}
 export function createRecord() {
   const id = nextId();
   const rec = {
-    id, typeId: manifest.id, type: manifest.label, category: 'Движимое', status: 'В заполнении',
+    // Заведённая вручную (запасной путь, ответ 04.12.2026) — тоже с начала шкалы.
+    id, typeId: manifest.id, type: manifest.label, category: 'Движимое', status: manifest.statusFrom,
     city: '', institution: '', podved: '', eni: '', updatedAt: localIso(),
     // Пользователей, как у ОЦ ТС, не ведут — блок сторон только с
     // собственниками; пустой список оставлен ради общих столбцов реестра.
@@ -181,3 +195,9 @@ export function ownerNames() {
 
 export const oiCards = {};
 export const oiTypes = [];
+
+// Карточки из групп описи — после осмотра (fromInventory.js). Подгружается позже, а не статически: модуль
+// осмотров сам опирается на реестр типов, а реестр — на эти записи.
+const fromInventory = () => import('./fromInventory.js').then((m) => m.syncFromInventories({ allRecords, createRecord })).catch((e) => console.error('[mechanisms] карточки из описи:', e));
+window.addEventListener('inside:inspections', fromInventory);
+fromInventory();

@@ -70,6 +70,7 @@ export function calendarHTML(all, person, ym) {
         <button class="btn btn-ghost btn-sm" data-ipc-month="1" aria-label="Следующий месяц">›</button>
         <button class="btn btn-ghost btn-sm" data-ipc-month="0">Сегодня</button>
       </span>
+      ${person ? `<button class="btn btn-ghost btn-sm" data-ip-tabel="${esc(person)}" data-ip-tabel-ym="${ym.y}-${String(ym.m + 1).padStart(2, '0')}" title="Табель за ${MONTHS[ym.m]} ${ym.y}: отметки дней, выезды, отчёты — один лист">Табель xlsx</button>` : ''}
       <span class="ipc-legend"><i class="k-done"></i>осмотрено <i class="k-plan"></i>назначено <i class="k-late"></i>просрочено${person ? ' <i class="k-act"></i>вне выездов' : ''}</span>
     </header>
     <table class="ipc-cal-tbl">
@@ -143,7 +144,7 @@ export function periodBar(period, action = '<button class="btn btn-ghost btn-sm"
       </div>`}
       <span class="ip-hint">${esc(periodText(period))}${period.current ? ' · по сегодня' : ''}</span>
     </div>
-    ${action}
+    ${action ? `<div class="ipc-sact">${action}</div>` : ''}
   </div>`;
 }
 

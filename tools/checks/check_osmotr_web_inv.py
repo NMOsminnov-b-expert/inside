@@ -47,7 +47,7 @@ TOUCHES = ('app/pages/osmotr/*', 'app/kernel/inventories.js', 'app/kernel/inspec
 OBJS = """async () => { const d = await import('./app/pages/osmotr/data.js'); const s = (await import('./app/kernel/session.js')).session.state;
   return d.myObjects(s.person).flatMap((o) => o.inventories.map((x) => ({ obj: o.id, inv: x.id, kind: x.kind, count: x.count }))); }"""
 INV = """async ([obj, inv]) => { const d = await import('./app/pages/osmotr/data.js'); const s = (await import('./app/kernel/session.js')).session.state;
-  const x = d.inventoryOf(s.person, obj, inv); return x && { kind: x.kind, oiId: x.oiId || '', items: x.items.map((it) => ({ id: it.id, inv: it.inv, name: it.name, cost: it.cost, balance: it.balance, mol: it.mol, acc: it.acc, list: it.list, no: it.no, qty: it.qty, priority: String(it.priority || ''), own: it.own !== false })) }; }"""
+  const x = d.inventoryOf(s.person, obj, inv); return x && { kind: x.kind, oiId: x.oiId || '', items: x.items.map((it) => ({ id: it.id, inv: it.inv, name: it.name, cost: it.cost, balance: it.balance, mol: it.mol, acc: it.acc, list: it.list, no: it.no, qty: it.qty, priority: String(it.priority || ''), own: it.own !== false, model: it.model || '' })) }; }"""
 
 
 def balance_shown(body, it):
@@ -108,12 +108,13 @@ def run(t):
 
     # --- объект → опись, поиск ---
     go(t, 'v=obj&id=' + quote(obj, safe=''), '.om-app[data-v="obj"] .om-title')
-    link = pg.locator('a.om-oi-link[href*="v=inv"][href*="inv=%s"]' % quote(inv, safe=''))
+    link = pg.locator('a.om-oi-link[href*="v=inv"][href$="inv=%s"]' % quote(inv, safe=''))
     t.ck(link.count() == 1, 'в объекте нет ссылки на опись')
     link.click()
     t.ck(t.wait_until("() => !!document.querySelector('.om-app[data-v=\"inv\"] .om-invrow')"), 'опись не открылась')
     t.ck(pg.locator('.om-invrow').count() == min(len(data['items']), 200), 'позиций на экране %d, в описи %d' % (pg.locator('.om-invrow').count(), len(data['items'])))
-    it0 = next(x for x in own if x['inv'])
+    # Позиция с моделью: у позиции без модели строки «Модель» в карточке нет (демо-описи — генератор, 04.12.2026).
+    it0 = next(x for x in own if x['inv'] and x['model'])
     pg.fill('[data-invq]', it0['inv'])
     t.ck(t.wait_until("(n) => document.querySelectorAll('.om-invrow').length >= 1 && [...document.querySelectorAll('.om-invrow')].every((r) => r.textContent.includes(n))", it0['inv']),
          'поиск по инв. номеру не отобрал позицию')

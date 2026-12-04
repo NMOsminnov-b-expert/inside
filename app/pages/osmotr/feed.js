@@ -5,7 +5,7 @@
 // Прочитанное — номерами в хранилище браузера, как в приложении («.уведомления-
 // прочитаны» на устройстве).
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: лента и отметки прочитанного — у сервера, по учётной записи.
-import { assignmentsOfPerson, eventsOf, allCadRequests, cadKindLabel } from '../../kernel/inspections.js';
+import { assignmentsOfPerson, eventsOf, allCadRequests, cadOfPerson, cadKindLabel } from '../../kernel/inspections.js';
 import { scanQueue } from '../../kernel/scanQueue.js';
 import { loadTask } from '../inspection/tasks.js';
 import { titleOf } from './data.js';
@@ -25,7 +25,7 @@ export function feedOf(person) {
   scanQueue({}).filter((x) => x.by === person && (x.state === 'returned' || x.state === 'rejected') && String(x.decidedAt) >= since)
     .forEach((x) => out.push({ id: 'scan|' + x.key + '|' + x.decidedAt, kind: 'scan-' + x.state, label: x.state === 'returned' ? 'Скан вернули на пересъёмку' : 'Скан отклонён',
       text: `${x.title}: ${x.reason}`, at: x.decidedAt, objectId: `${x.typeId}|${x.ocId}` }));
-  allCadRequests().filter((r) => r.person === person && !r.closedAt && String(r.at) >= since)
+  allCadRequests().filter((r) => cadOfPerson(r, person) && !r.closedAt && String(r.at) >= since)
     .forEach((r) => out.push({ id: 'cad|' + r.id, kind: 'cadastre', label: 'Новый запрос документов', text: `${cadKindLabel(r.kind)} № ${r.no}: строк ${r.rows.length}`, at: r.at, objectId: '' }));
   return out.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 100);
 }

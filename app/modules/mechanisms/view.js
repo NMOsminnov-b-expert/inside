@@ -3,9 +3,11 @@ import { splitWrap, viewerHTML } from '../../kernel/viewer/shell.js';
 import { ocHeadHTML } from '../../kernel/ocHead.js';
 import { hasInspection, inspectionTabHTML, INSPECTION_TAB, inspectionViewerCtx } from '../../kernel/inspectionTab.js';
 import { fmtNum } from '../../kernel/fmt.js';
+import { esc } from '../../kernel/dom.js';
 import { ownerNames, mechOf } from './records.js';
 import { partiesHTML } from './parties.view.js';
 import { mechFormHTML } from './form/view.js';
+import { invPanelHTML } from './invPanel.view.js';
 import { mechUnits, totalQty, totalCost, hasCost } from './form/model.js';
 
 // Карточка ОЦ «Механизмы и оборудование» — как у ОЦ «Транспортные средства»
@@ -17,11 +19,13 @@ import { mechUnits, totalQty, totalCost, hasCost } from './form/model.js';
 //                         МОЛ), таблица единиц с итогами
 //   03  <единица>       — карточка выбранной единицы: классификация,
 //                         параметры, учётные сведения, свои поля, фото
+//   04  Опись           — исходная опись: где каждая позиция, взять в эту или
+//                         новую карточку (invPanel.view.js)
 
 function formHTML(ctx) {
   const idx = blockNumbers();
   const parties = partiesHTML(ctx.rec, String(idx()).padStart(2, '0'), ownerNames());
-  return mechFormHTML(ctx, mechOf(ctx.rec), { idx, before: parties });
+  return mechFormHTML(ctx, mechOf(ctx.rec), { idx, before: parties, after: (n) => invPanelHTML(ctx, n) });
 }
 
 // Шапка — общая на все типы ОЦ (kernel/ocHead.js). Объектов имущества у ОЦ
@@ -36,8 +40,12 @@ function headMech(ctx) {
       { label: 'Количество', value: `${totalQty(m)} шт.` },
       { label: 'Бал. стоимость', value: hasCost(m) ? `${fmtNum(totalCost(m))} сом` : 'не указана' },
       { label: 'Название списка', value: m.groupName || m.name, wide: true },
+      ...(ctx.rec.attached ? [{ label: 'Прикреплена к ОЦ', value: ctx.rec.attached.title, wide: true }] : []),
     ],
+    // «Прикрепить к ОЦ» (attach.js): прикреплённая — ссылка на ОЦ, куда ушла.
     actions: `<button class="btn btn-ghost" data-mech-back>← К объектам оценки</button>
+      ${ctx.rec.attached ? `<a class="btn btn-ghost" href="#/oc/${esc(ctx.rec.attached.typeId)}/${esc(ctx.rec.attached.ocId)}">Открыть ОЦ</a>`
+        : '<button class="btn btn-ghost" data-mech-attach title="ОЦ учреждения карточки или его подведомственного">Прикрепить к ОЦ</button>'}
       <button class="btn btn-primary" data-mech-save>Сохранить</button>`,
     tabs: [{ key: 'general', label: 'Общие данные' }, ...(hasInspection(ctx.manifest.id, ctx.rec.id) ? [INSPECTION_TAB] : [])],
   });

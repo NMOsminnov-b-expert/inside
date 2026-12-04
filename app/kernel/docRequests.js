@@ -90,30 +90,43 @@ export function updateDocRequest(id, { rows, note }) {
 export function approveDocRequest(id) {
   const r = docRequest(id);
   if (!r || r.state !== 'review' || !r.rows.length) return null;
-  const live = assignmentsOf(r.typeId, r.ocId)[0];
+  const people = peopleOf(r);
   const cad = createCadRequest({
-    person: live ? live.person : '', kind: 'site', note: r.note, from: r.id,
+    person: people[0] || '', kind: 'site', note: r.note, from: r.id,
     rows: r.rows.map((x) => ({ typeId: r.typeId, ocId: r.ocId, inst: r.inst, eni: r.eni, doc: docReqRowLabel(x),
       note: [x.issuer, x.note].filter(Boolean).join(' · '), party: x.party, spec: { type: x.type, no: x.no, date: x.date, issuer: x.issuer } })),
   });
+  if (cad && people.length > 1) cad.people = people;
   Object.assign(r, { state: 'approved', decidedAt: now(), decidedBy: me(), cadId: cad ? cad.id : '' });
   r.log.push({ at: now(), by: me(), kind: 'approve' });
   changed();
   return r;
 }
 
+// Осмотрщики действующих назначений объекта — все: объект, разделённый по ОИ, осматривают несколько человек, и запрос
+// «Документы на месте» видят все они (пользователь 04.12.2026, «Да, правь»); строки общие — ответ одного закрывает
+// строку для всех.
+const peopleOf = (r) => [...new Set(assignmentsOf(r.typeId, r.ocId).map((a) => a.person).filter(Boolean))];
+
 // Подтверждённый запрос следует за назначением (пользователь 04.12.2026): объект переназначили — запрос «Документы на
 // месте» переезжает к новому осмотрщику; подтверждён до назначения — достаётся назначенному. Пока осмотрщик запроса
-// среди действующих назначений объекта — запрос у него. Сверка — после каждого изменения осмотров.
+// среди действующих назначений объекта — запрос у него; остальные осмотрщики объекта — в people. Сверка — после
+// каждого изменения осмотров.
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: адресат — по назначению при выдаче задач, а не полем запроса.
 function followAssign() {
   reqs.forEach((r) => {
     if (r.state !== 'approved' || !r.cadId) return;
     const cad = cadRequest(r.cadId);
     if (!cad || cad.closedAt) return;
-    const people = assignmentsOf(r.typeId, r.ocId).map((a) => a.person);
-    if (!people.length || people.includes(cad.person)) return;
-    cad.person = people[0];
+    const people = peopleOf(r);
+    if (!people.length) return;
+    const person = people.includes(cad.person) ? cad.person : people[0];
+    const others = people.filter((p) => p !== person);
+    const same = person === cad.person && others.join('|') === (cad.people || []).filter((p) => p !== person).join('|');
+    if (same) return;
+    cad.person = person;
+    if (others.length) cad.people = [person, ...others];
+    else delete cad.people;
     scheduleSave();
   });
 }

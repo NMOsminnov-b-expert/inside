@@ -12,6 +12,8 @@
   * объект с частью назначенных ОИ выпадает из «К назначению» после смены статуса;
   * ОИ без снимков и значений принимается;
   * приём ОИ не ставит «Осмотрено», возврат не откатывает ОИ и ОЦ;
+  * «Принять осмотр» проходит, пока не приняты все ОИ объекта (решение 04.12.2026 «На приемке нужны все ОИ»):
+    у объекта сценария ОИ бывает больше двух — остальные на осмотр не назначены;
   * под шагом «Направлен на осмотр» нет подписи, где осмотр (назначен, закончен, на доосмотре).
 """
 NAME = 'статус от осмотра'
@@ -84,6 +86,14 @@ def run(t):
     t.open('#/oc/civil/%s?tab=inspection' % oc, wait='.ir')
     accept(t, pg, b)
     t.ck(t.wait_until("() => /принят/.test(document.querySelector('.ir-nav-tbl tr.on').textContent)"), 'ОИ со снимком (b) не принят')
+    # Остальные ОИ объекта не приняты (осмотр на них не назначали) — приёмка отказывает и статус не меняется.
+    rest = pg.evaluate("async ([oc, a, b]) => { const T = await import('./app/pages/inspection/tasks.js'); const R = await import('./app/kernel/registry.js'); return T.ownOis(R.getType('civil').records.loadRecord(oc)).map((o) => o.id).filter((id) => id !== a && id !== b); }", keys)
+    if rest:
+        pg.click('[data-ir-accept-all]')
+        t.ck(t.wait_until("() => /Не приняты/.test((document.querySelector('.ir-msg') || {}).textContent || '')"), '«Принять осмотр» прошёл без приёмки всех ОИ')
+        t.ck(pg.evaluate(STATE, keys)['status'] != 'Осмотрен', 'ОЦ «Осмотрен» без приёмки всех ОИ')
+        pg.evaluate("async ([oc, ids]) => { const IR = await import('./app/kernel/inspectionResults.js'); ids.forEach((id) => IR.setReview('civil', oc, id, { state: 'accepted', by: 'проверка' })); }", [oc, rest])
+        t.open('#/oc/civil/%s?tab=inspection' % oc, wait='.ir')
     pg.click('[data-ir-accept-all]')
     t.wait_until("() => /Осмотр принят/.test((document.querySelector('.ir-msg') || {}).textContent || '')")
     t.ck(pg.evaluate(STATE, keys)['status'] == 'Осмотрен', '«Принять осмотр» не перевёл ОЦ в «Осмотрен»: %s, %r' % (pg.evaluate(STATE, keys), pg.inner_text('.ir-msg') if pg.locator('.ir-msg').count() else ''))

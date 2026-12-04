@@ -15,10 +15,11 @@
 // Ядро не знает видов ОИ: ОИ здесь — только id внутри записи, подписи и
 // документы берёт страница через kernel/registry.js.
 import { getType } from './registry.js';
+import { flowOf } from './status/flow.js';
 import { registerPersisted, scheduleSave } from './persist.js';
 import { session } from './session.js';
 import { demoInspections } from './inspectionsDemo.js';
-import { registerDemoResults } from './inspectionResults.js';
+import { registerDemoResults, setCoActive } from './inspectionResults.js';
 import { attachedFileFrom } from './fileUpload.js';
 import { eniRegion } from './fmt.js';
 import { optionsFor } from './dicts.js';
@@ -27,6 +28,7 @@ import {
 } from './inspectionsDicts.js';
 import { setEarlyAssigns, earlyOf } from './earlyInspection.js';
 import { testDataOn } from './testData.js';
+import { setInspectorsOf } from './inspectors.js';
 
 // Перечни «Осмотров» — из раздела «Справочники» (группа «Осмотры», решение
 // пользователя 15.10.2026), встроенные — запасные (kernel/inspectionsDicts.js).
@@ -39,7 +41,7 @@ export const cadDocs = () => fromDict('cad', 'docs', CAD_DOCS);
 export const carFuels = () => fromDict('car', 'fuel', CAR_FUELS);
 // Отсутствия и работа вне выездов хранятся ключом: встроенные подписи
 // сопоставляются со своим ключом, новое значение справочника — само себе ключ.
-const keyed = (labels, builtIn) => labels.map((label) => builtIn.find((k) => k.label === label) || { key: label, label, short: label });
+const keyed = (labels, builtIn) => labels.map((label) => builtIn.find((k) => k.label === label || (k.was || []).includes(label)) || { key: label, label, short: label });
 export const absenceKinds = () => keyed(fromDict('plan', 'absence', ABSENCE_KINDS.map((k) => k.label)), ABSENCE_KINDS);
 export const activityKinds = () => keyed(fromDict('plan', 'activity', ACTIVITY_KINDS.map((k) => k.label)), ACTIVITY_KINDS);
 
@@ -142,6 +144,32 @@ export function assignmentsOf(typeId, ocId, { live = true } = {}) {
 setEarlyAssigns((typeId, ocId) => assignmentsOf(typeId, ocId).map((a) => ({ person: a.person, state: a.state, plannedAt: a.plannedAt || '',
   label: (ASSIGN_STATES.find((x) => x.key === a.state) || {}).label || a.state })));
 
+// Все осмотрщики объекта: по назначениям (кроме снятых — законченный осмотр осмотрщика не убирает) и resp.insp.
+// Объект бывает разбит по ОИ между несколькими осмотрщиками, а resp.insp одно — последний назначенный; реестр
+// отбирает и показывает по всем (пользователь 04.12.2026: «По старому делаем фильтр… нескольким осмотрщикам»).
+// Индекс объект → люди строится один раз на изменение назначений (changed) — реестр спрашивает по каждой сводке.
+let inspIdx = null;
+let inspIdxKey = '';
+export function inspectorsOf(typeId, ocId, resp) {
+  const key = `${assignments.length}|${testDataOn() ? 1 : 0}`;
+  if (!inspIdx || inspIdxKey !== key) {
+    inspIdx = new Map();
+    inspIdxKey = key;
+    visA().forEach((a) => {
+      if (a.state === 'removed' || !a.person) return;
+      const k = `${a.typeId}|${a.ocId}`;
+      const list = inspIdx.get(k) || [];
+      if (!list.includes(a.person)) list.push(a.person);
+      inspIdx.set(k, list);
+    });
+  }
+  const list = inspIdx.get(`${typeId}|${ocId}`) || [];
+  const own = resp && resp.insp;
+  return own && !list.includes(own) ? [own, ...list] : list;
+}
+
+setInspectorsOf(inspectorsOf);
+
 export function assignmentsOfPerson(person, { live = true } = {}) {
   return visA().filter((a) => a.person === person && (!live || isLive(a)));
 }
@@ -149,6 +177,11 @@ export function assignmentsOfPerson(person, { live = true } = {}) {
 // Назначение покрывает ОИ, если оно на объект целиком (oiIds пуст) или ОИ в
 // его перечне.
 export const coversOi = (a, oiId) => !a.oiIds || !a.oiIds.length || a.oiIds.includes(oiId);
+
+// Действующие осмотрщики ОИ — для сводки совместного осмотра (kernel/inspectionResults.js, mergeOf): не снятые
+// назначения объекта, покрывающие ОИ. Значения снятого с ОИ в разных значениях не участвуют.
+setCoActive((typeId, ocId, oiId) => [...new Set(assignmentsOf(typeId, ocId, { live: false })
+  .filter((a) => a.state !== 'removed' && coversOi(a, oiId)).map((a) => a.person))]);
 
 // --- запись в объект оценки ----------------------------------------------------
 
@@ -172,8 +205,12 @@ export const DONE_STATUS = 'Осмотрен';
 // Досрочно направленный объект (kernel/earlyInspection.js): статус не двигается ни назначением, ни снятием —
 // пользователь 23.11.2026: «Статус при этом не переводится… Ставится флаг».
 const earlySent = (rec) => { const e = earlyOf(rec); return !!e && e.state === 'sent'; };
+// Статуса, которого нет в шкале типа, не ставим: у ОЦ механизмов шкала с «Осмотрен» (flow.js flowOf),
+// и возврат на доосмотр не уводит их в «Направлен на осмотр».
 function moveStatus(recs, rec, ocId, from, to) {
   if (!from.includes(rec.status) || earlySent(rec)) return;
+  const t = getType(rec.typeId);
+  if (t && !flowOf(t.manifest).main.includes(to)) return;
   recs.setStatus(ocId, to);
 }
 
@@ -202,6 +239,7 @@ function reopenStatus(typeId, ocId) {
 }
 
 export function changed() {
+  inspIdx = null;
   scheduleSave();
   window.dispatchEvent(new CustomEvent('inside:inspections'));
 }
@@ -285,11 +323,12 @@ export const unassign = (id) => setAssignState(id, 'removed');
 // событие «returned» с причиной (его видит регионал в «Назначено» и «Истории»).
 // Принятые ОИ того же назначения остаются принятыми — решение по ОИ хранится
 // в результатах осмотра (inspectionResults.js, reviewOf).
-export function returnOis(typeId, ocId, oiIds, reason) {
+// person — вернуть только этому осмотрщику (совместный осмотр: «конкретному вернуть на доработку»).
+export function returnOis(typeId, ocId, oiIds, reason, { person = '' } = {}) {
   const text = String(reason || '').trim();
   if (!text) throw new Error('Причина возврата обязательна');
   const hit = assignmentsOf(typeId, ocId, { live: false })
-    .filter((a) => a.state === 'done' && oiIds.some((id) => coversOi(a, id)));
+    .filter((a) => a.state === 'done' && (!person || a.person === person) && oiIds.some((id) => coversOi(a, id)));
   hit.forEach((a) => {
     const ids = oiIds.filter((id) => coversOi(a, id));
     a.returned = [...(a.returned || []), { oiIds: ids, reason: text, by: session.state.person, at: now() }];
@@ -1187,6 +1226,9 @@ registerPersisted('inspections.cadastre', {
 });
 
 export const allCadRequests = () => cadRequests;
+// Запрос у осмотрщика: адресат (person) или один из осмотрщиков объекта, разделённого по ОИ (people — запрос
+// «Документы на месте», kernel/docRequests.js; пользователь 04.12.2026 «Да, правь»).
+export const cadOfPerson = (r, person) => !!person && (r.person === person || (r.people || []).includes(person));
 export const cadRequest = (id) => cadRequests.find((r) => r.id === id) || null;
 
 // Запрос «Документы на месте» из запроса ЦОД (kernel/docRequests.js) бывает без осмотрщика: объект ещё не назначен —
