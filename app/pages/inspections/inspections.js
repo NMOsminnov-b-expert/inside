@@ -2656,30 +2656,41 @@ export function mountInspections(host) {
       sc.routePins.push(new sc.gl.Marker({ element: el, anchor: 'center' }).setLngLat(ll(x.gps)).addTo(sc.map));
     });
   }
+  // Дома осмотрщиков назначения на карте (пользователь 07.12.2026: «если выбрано несколько осмотрщиков,
+  // отображаем оба дома с понятными метками. (Что кому принадлежит)»): выбранный и «вместе с» — каждый своим
+  // цветом, у значка — фамилия с инициалом; пунктир от каждого дома к выбранному объекту — тем же цветом.
+  const shortName = (n) => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? `${w[0]} ${w[1][0]}.` : w[0] || ''; };
   function sceneHome(sc, on) {
-    const who = on && view.section === 'assign' ? draft.person || (byPerson() ? view.assignPerson : '') : '';
-    const h = who ? homeOf(who, draft.date || new Date().toISOString().slice(0, 10)) : null;
+    const main = on && view.section === 'assign' ? draft.person || (byPerson() ? view.assignPerson : '') : '';
+    const day = draft.date || new Date().toISOString().slice(0, 10);
+    const homes = (main ? [main, ...(draft.co || []).filter((p) => p !== main)] : [])
+      .map((who, i) => ({ who, i: i % 5, h: homeOf(who, day) }))
+      .filter((x) => x.h && x.h.gps);
     const obj = current && sc.byKey ? sc.byKey.get(current) : null;
     // Пунктир «дом → выбранный объект»: в панели — «от дома N км».
-    const line = h && h.gps && obj && obj.ll ? [[h.gps[1], h.gps[0]], [obj.ll[1], obj.ll[0]]] : null;
     if (!sc.map.getSource('home-line')) {
       sc.map.addSource('home-line', { type: 'geojson', data: emptyFC() });
       sc.map.addLayer({ id: 'home-line', type: 'line', source: 'home-line', layout: { 'line-cap': 'round' },
-        paint: { 'line-color': '#54718f', 'line-width': 2, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } });
+        paint: { 'line-color': ['coalesce', ['get', 'color'], '#54718f'], 'line-width': 2, 'line-opacity': 0.75, 'line-dasharray': [2, 2] } });
     }
-    sc.map.getSource('home-line').setData(line ? { type: 'Feature', geometry: { type: 'LineString', coordinates: line }, properties: {} } : emptyFC());
-    const key = h && h.gps ? `${who}|${h.gps.join(',')}` : '';
+    const HOME_COLORS = ['#54718f', '#0f766e', '#7c3aed', '#b45309', '#be185d'];
+    sc.map.getSource('home-line').setData(obj && obj.ll && homes.length ? { type: 'FeatureCollection', features: homes.map((x) => ({
+      type: 'Feature', geometry: { type: 'LineString', coordinates: [[x.h.gps[1], x.h.gps[0]], [obj.ll[1], obj.ll[0]]] }, properties: { color: HOME_COLORS[x.i] } })) } : emptyFC());
+    const key = homes.map((x) => `${x.who}|${x.h.gps.join(',')}`).join(';');
     if (sc.homeKey === key) return;
-    if (sc.home) { sc.home.remove(); sc.home = null; }
+    (sc.homes || []).forEach((m) => m.remove());
+    sc.homes = [];
     sc.homeKey = key;
-    if (!key) return;
-    const el = document.createElement('div');
-    el.className = 'ip-pin home ip-pin-home';
-    el.innerHTML = '<span>⌂</span>';
-    const addr = profileOf(who).homeAddress || '';
-    el.setAttribute('aria-label', `${h.label === 'дом' ? 'Дом' : 'Временное жильё'}: ${who}`);
-    el.title = `${h.label === 'дом' ? 'Дом' : 'Временное жильё'} · ${who}${addr ? ' · ' + addr : ''}`;
-    sc.home = new sc.gl.Marker({ element: el, anchor: 'center' }).setLngLat([h.gps[1], h.gps[0]]).addTo(sc.map);
+    homes.forEach((x) => {
+      const el = document.createElement('div');
+      el.className = `ip-pin home ip-pin-home h${x.i}`;
+      el.innerHTML = `<span>⌂</span><b>${esc(shortName(x.who))}</b>`;
+      const kind = x.h.label === 'дом' ? 'Дом' : 'Временное жильё';
+      const addr = (x.h.label === 'дом' ? profileOf(x.who).homeAddress : profileOf(x.who).tempAddress) || '';
+      el.setAttribute('aria-label', `${kind}: ${x.who}`);
+      el.title = `${kind} · ${x.who}${addr ? ' · ' + addr : ''}`;
+      sc.homes.push(new sc.gl.Marker({ element: el, anchor: 'left', offset: [-13, 0] }).setLngLat([x.h.gps[1], x.h.gps[0]]).addTo(sc.map));
+    });
   }
   // Видимая часть сцены — без панелей и островков: широкое окно — панели по
   // бокам, узкое — список под картой.

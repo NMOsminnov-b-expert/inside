@@ -2386,3 +2386,12 @@ body[data-page="inspections"] .ip-hmap-k i.temp,
 body[data-page="inspections"] .ip-hmap{height:260px;border-radius:10px;overflow:hidden;border:1px solid var(--line-soft);background:var(--fill-head)}
 body[data-page="inspections"] .ip-hmap .maplibregl-canvas-container{cursor:crosshair}
 .ip-hmap-pin{cursor:grab}
+
+/* Дома осмотрщиков назначения (07.12.2026): у значка — фамилия; цвет — свой у каждого (выбранный — первый). */
+.ip-pin-home{gap:4px}
+.ip-pin-home b{padding:3px 6px;border-radius:6px;background:#fff;color:#1f2a3a;font:600 11px/1.2 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  white-space:nowrap;box-shadow:0 1px 3px rgba(15,23,42,.3)}
+.ip-pin-home.h1 span{background:#0f766e}
+.ip-pin-home.h2 span{background:#7c3aed}
+.ip-pin-home.h3 span{background:#b45309}
+.ip-pin-home.h4 span{background:#be185d}
