@@ -54,7 +54,7 @@ import { tabelSheet, tabelFile, monthPeriod, tabelData, tripCell, MARKS, TRIP, T
 // Дата ГГГГ-ММ-ДД → ДД.ММ.ГГГГ — строки периода в выгрузках.
 const ddmmY = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('.') : '');
 import { detailHTML } from './detail.js';
-import { dayRoute, dayLoad, factNorms, homeOf, NORM_KINDS, normOf, setNorm, measuredNorms, effectiveNorm, FACT_MIN, loadOcRecord, gpsOfObject, recommendAssign, layoutBatch, osrmKm, dayPoints } from './route.js';
+import { parseGps, dayRoute, dayLoad, factNorms, homeOf, NORM_KINDS, normOf, setNorm, measuredNorms, effectiveNorm, FACT_MIN, loadOcRecord, gpsOfObject, recommendAssign, layoutBatch, osrmKm, dayPoints } from './route.js';
 import { loadMapLibre, createMap, hoverTip, emptyFC, ownParcelsGL } from '../../kernel/mapgl.js';
 import { attachCadastreGL } from '../../kernel/cadastreLayersGL.js';
 import { notifications, NOTE_KINDS, noteKind } from './notify.js';
@@ -1055,7 +1055,12 @@ export function mountInspections(host) {
         ${field('tempAddress', 'Адрес')}
         ${field('tempGps', 'Координаты', 'text', 'широта, долгота')}
         <div class="ip-prow">${field('tempFrom', 'С', 'date')}${field('tempTo', 'По', 'date')}</div></fieldset>
-        <p class="ip-hint">Точку жилья можно поставить щелчком по карте маршрута.</p>
+        <div class="ip-hmap-wrap">
+          <div class="ip-hmap-bar" role="group" aria-label="Точка на карте">${[['homeGps', 'Дом'], ['tempGps', 'Временное жильё']].map(([k, t]) =>
+            `<button type="button" class="ip-hmap-k ${homeKind === k ? 'on' : ''}" data-ip-hmap-k="${k}" aria-pressed="${homeKind === k}"><i class="${k === 'tempGps' ? 'temp' : ''}">${k === 'tempGps' ? 'В' : '⌂'}</i>${t}</button>`).join('')}</div>
+          <div class="ip-hmap" data-ip-home-map role="application" aria-label="Карта жилья: щелчок ставит выбранную точку, точку можно перетащить"></div>
+          <p class="ip-hint">Щелчок по карте ставит выбранную точку; точку можно перетащить.</p>
+        </div>
         ${field('note', 'Примечание')}
         ${cf.map(cfInput).join('')}
       </section>
@@ -1518,6 +1523,47 @@ export function mountInspections(host) {
       </div>`;
   }
   let routeMap = null;
+  // Карта жилья в личной карточке (пользователь 07.12.2026: «В личной карточке необходимо иметь возможность на
+  // карте указать дом! Не прячем в другие экраны!»): щелчок ставит выбранную точку — дом или временное жильё,
+  // точку можно перетащить; координаты пишутся в поле карточки и сохраняются вместе с ней (строка сохранения).
+  let homeMap = null;
+  let homeKind = 'homeGps';
+  async function mountHomeMap() {
+    const box = scope.$('[data-ip-home-map]');
+    if (!box) return;
+    const gl = await loadMapLibre(host.ensureStyle);
+    if (!box.isConnected) return;
+    if (homeMap) { homeMap.remove(); homeMap = null; }
+    const inp = (k) => scope.$(`[data-ip-c="${k}"]`);
+    const gps = (k) => parseGps(inp(k) ? inp(k).value : '');
+    const start = gps(homeKind) || gps('homeGps') || gps('tempGps');
+    const map = await createMap(gl, box, start ? { center: [start[1], start[0]], zoom: 15 } : {});
+    if (!box.isConnected) { map.remove(); return; }
+    homeMap = map;
+    const pins = {};
+    const setGps = (k, ll) => {
+      const el = inp(k);
+      if (!el) return;
+      el.value = `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const put = (k) => {
+      const p = gps(k);
+      if (!p) { if (pins[k]) { pins[k].remove(); delete pins[k]; } return; }
+      if (pins[k]) { pins[k].setLngLat([p[1], p[0]]); return; }
+      const el = document.createElement('div');
+      el.className = `ip-pin home ip-hmap-pin${k === 'tempGps' ? ' temp' : ''}`;
+      el.innerHTML = `<span>${k === 'tempGps' ? 'В' : '⌂'}</span>`;
+      el.title = k === 'tempGps' ? 'Временное жильё' : 'Дом';
+      el.setAttribute('aria-label', el.title);
+      pins[k] = new gl.Marker({ element: el, anchor: 'center', draggable: true }).setLngLat([p[1], p[0]]).addTo(map);
+      pins[k].on('dragend', () => setGps(k, pins[k].getLngLat()));
+    };
+    ['homeGps', 'tempGps'].forEach(put);
+    map.on('click', (e) => setGps(homeKind, e.lngLat));
+    box._put = put;
+    box._fly = (k) => { const p = gps(k); if (p) map.flyTo({ center: [p[1], p[0]], zoom: Math.max(map.getZoom(), 15) }); };
+  }
   const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`);
   // Дальняя область плана (route.js, far): сколько ехать и кто ближе — с
   // его свободными днями; никого — только предупреждение.
@@ -3699,6 +3745,8 @@ export function mountInspections(host) {
     if (back) SCROLLERS.forEach((x, i) => { if (scope.$(x) && back.scroll[i]) scope.$(x).scrollTop = back.scroll[i]; });
     shownKey = urlOf();
     if (routeMap) { routeMap.remove(); routeMap = null; }
+    if (homeMap) { homeMap.remove(); homeMap = null; }
+    if (scope.$('[data-ip-home-map]')) mountHomeMap().catch((e) => console.warn('Карта жилья не нарисована', e));
     drawScene(onScene && !!scope.$('[data-ip-scene-slot]')).catch((e) => console.warn('Сцена не нарисована', e));
     if (view.section === 'people' && !view.person && view.allTab === 'table' && !imp) mountTable();
     if (view.section === 'people' && view.person && view.personTab === 'route') {
@@ -4498,6 +4546,14 @@ export function mountInspections(host) {
     if (el.dataset.ipCRadio === 'fired') scope.$('[data-ip-cwrap="firedDate"]').hidden = el.value !== '1';
   };
   scope.on('input', '[data-ip-profile] input, [data-ip-profile] select', profileDirty);
+  // Карта жилья: координаты из поля — на точку; переключатель — какую точку ставит щелчок.
+  scope.on('input', '[data-ip-c="homeGps"], [data-ip-c="tempGps"]', (e, el) => { const m = scope.$('[data-ip-home-map]'); if (m && m._put) m._put(el.dataset.ipC); });
+  scope.on('click', '[data-ip-hmap-k]', (e, b) => {
+    homeKind = b.dataset.ipHmapK;
+    scope.$$('[data-ip-hmap-k]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+    const m = scope.$('[data-ip-home-map]');
+    if (m && m._fly) m._fly(homeKind);
+  });
   scope.on('change', '[data-ip-profile] input, [data-ip-profile] select', profileDirty);
   scope.on('click', '[data-ip-c-cancel]', (e, b) => { dropDraft(wrapOf(b)); redraw(); });
   // «Чат» без номера не молчит: говорит, чего не хватает, и ставит курсор.

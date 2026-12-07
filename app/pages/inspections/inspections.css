@@ -2367,3 +2367,22 @@ body[data-page="inspections"] .ip-profile4 .ip-reglist{grid-template-columns:min
 body[data-page="inspections"] .ip-profile4 .ip-reglist label{min-height:34px;padding:0 10px;border-radius:8px}
 body[data-page="inspections"] .ip-profile4 .ip-reglist label:has(input:checked){background:var(--blue-50)}
 body[data-page="inspections"] .ip-profile4 .ip-reglist span{white-space:normal}
+
+/* Карта жилья в личной карточке (07.12.2026): переключатель «Дом / Временное жильё» — какую точку ставит щелчок;
+   значок временного жилья — янтарный «В». */
+body[data-page="inspections"] .ip-hmap-wrap{display:flex;flex-direction:column;gap:8px}
+body[data-page="inspections"] .ip-hmap-bar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:34px;
+  border:1px solid var(--line-input);border-radius:8px;overflow:hidden;background:var(--panel)}
+body[data-page="inspections"] .ip-hmap-k{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;padding:0 8px;border:0;
+  background:none;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;transition:background .12s,color .12s}
+body[data-page="inspections"] .ip-hmap-k + .ip-hmap-k{border-left:1px solid var(--line-input)}
+body[data-page="inspections"] .ip-hmap-k:hover{color:var(--ink);background:var(--blue-50)}
+body[data-page="inspections"] .ip-hmap-k.on{background:var(--blue-50);color:var(--blue-700)}
+body[data-page="inspections"] .ip-hmap-k:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--blue-600)}
+body[data-page="inspections"] .ip-hmap-k i{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:999px;
+  background:#54718f;color:#fff;font-size:10px;font-weight:700;line-height:1;font-style:normal}
+body[data-page="inspections"] .ip-hmap-k i.temp,
+.ip-pin.home.temp span{background:#c07c1e}
+body[data-page="inspections"] .ip-hmap{height:260px;border-radius:10px;overflow:hidden;border:1px solid var(--line-soft);background:var(--fill-head)}
+body[data-page="inspections"] .ip-hmap .maplibregl-canvas-container{cursor:crosshair}
+.ip-hmap-pin{cursor:grab}
