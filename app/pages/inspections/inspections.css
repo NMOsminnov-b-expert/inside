@@ -2238,3 +2238,9 @@ body[data-page="inspections"] .ip-topline .ip-sections .itab{white-space:nowrap}
   body[data-page="inspections"] .ip-todaysec .ip-people-list{display:flex;flex-direction:column;max-height:none}
   body[data-page="inspections"] .ip-todaysec .ip-people-list > li{width:100%}
 }
+
+/* Маршрут дня в назначении (07.12.2026): итог строкой под осмотрщиком, номера остановок на карте. */
+body[data-page="inspections"] .ip-assign-who .ip-aroute{flex-basis:100%;order:5}
+body[data-page="inspections"] .ip-assign-who .ip-aroute .ip-late{margin-left:4px}
+.ip-rpin.picked{pointer-events:none}
+.ip-rpin.picked span{width:20px;height:20px;font-size:11px;background:var(--blue-700)}

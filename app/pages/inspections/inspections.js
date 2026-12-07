@@ -750,6 +750,29 @@ export function mountInspections(host) {
     const addr = h.label === 'дом' ? p.homeAddress : p.tempAddress;
     return `${h.label}: ${addr || (h.gps ? 'по координатам' : 'не указан')}`;
   }
+  // Маршрут дня в назначении (пользователь 07.12.2026: «Маршрут на карте осмотрщика как будто стоит с
+  // назначением интегрировать»; экран «Маршрут» остаётся и ведёт сюда; итог — «Км и время»): выбраны осмотрщик
+  // и день — круг «дом → назначенные на день → отмеченные в очереди → дом» на карте и итог над списком.
+  function assignRoute() {
+    if (!byPerson() || !view.assignPerson || !view.assignDay || !all) return null;
+    const extra = [...checked.keys()].map(target).filter(Boolean);
+    return dayRoute(all, view.assignPerson, view.assignDay, new Set(), { propose: false, extra });
+  }
+  const durText = (m) => { const v = Math.round(m); return v >= 60 ? `${Math.floor(v / 60)} ч${v % 60 ? ` ${v % 60} мин` : ''}` : `${v} мин`; };
+  function assignRouteHTML() {
+    const r = assignRoute();
+    if (!r) return '';
+    const nFix = r.stops.filter((x) => x.fixed).length + r.noGps.filter((x) => x.fixed).length;
+    const nPick = r.stops.filter((x) => x.picked).length + r.noGps.filter((x) => x.picked).length;
+    const day = esc(fmtDate(view.assignDay).slice(0, 5));
+    if (!nFix && !nPick) return `<span class="ip-aroute" data-ip-aroute>Маршрут на ${day}: назначений нет${r.work.ok ? '' : ` · <b class="ip-late">${esc(r.work.reason)}</b>`}</span>`;
+    return `<span class="ip-aroute" data-ip-aroute>Маршрут на ${day}: назначено <b>${nFix}</b>${nPick ? ` · отмечено <b>${nPick}</b>` : ''}
+      · <b>${r.km}</b> км · дорога ${durText(r.driveMin)} · осмотры ${durText(r.inspectMin)}
+      · ${r.home.gps ? `возвращение ${esc(r.back.arrive)}` : 'дом не указан'} (день ${esc(r.start)}–${esc(r.end)})
+      ${r.over ? `<b class="ip-late">позже конца дня на ${durText(r.over)}</b>` : ''}
+      ${r.noGps.length ? `<span class="ip-muted">· без координат ${r.noGps.length}</span>` : ''}
+      ${r.work.ok ? '' : `<b class="ip-late">${esc(r.work.reason)}</b>`}</span>`;
+  }
   function qPeopleHTML(base) {
     const q = String(view.q || '').trim().toLowerCase();
     const list = pickable().filter((p) => personInSlice(p.name) && (!q || p.name.toLowerCase().includes(q)))
@@ -818,6 +841,7 @@ export function mountInspections(host) {
           · ${esc((profileOf(view.assignPerson).regions || []).join(', ') || 'области не указаны')}
           · ${esc(homeText(view.assignPerson, view.assignDay))}
           · подходит <b>${queueAll.filter(fitP).length}</b> из ${queueAll.length}</span>
+          ${assignRouteHTML()}
           <button type="button" class="btn btn-ghost btn-sm" data-ip-assign-fit>${view.assignAll ? 'Только подходящие' : 'Показать все'}</button>
           ${view.assignDay ? '<button type="button" class="btn btn-ghost btn-sm" data-ip-assign-day-clear>Без дня</button>' : ''}
           <button type="button" class="isearch-clear" data-ip-qperson-clear title="Другой осмотрщик" aria-label="Выбрать другого осмотрщика">×</button></p>` : ''}
@@ -1629,7 +1653,8 @@ export function mountInspections(host) {
     const empty = route.add === 'prop' ? (r.work.ok ? 'Свободных объектов, которые укладываются в этот день, нет.' : 'В нерабочий день предложений нет.')
       : route.add === 'late' ? 'Просроченных нет.' : 'Назначений без даты нет.';
     const homeRow = (label, extra = '') => `<li class="ip-stop home"><span class="ip-stop-n">⌂</span><div class="ip-stop-b"><b class="ip-stop-h">${label}</b><span class="ip-sub">${esc(addr || r.home.label)}</span></div>${extra}</li>`;
-    return `<div class="ip-routebar">${modeSeg}<input class="input ip-week-date" type="date" data-ip-route-set value="${route.day}" aria-label="День"></div>
+    return `<div class="ip-routebar">${modeSeg}<input class="input ip-week-date" type="date" data-ip-route-set value="${route.day}" aria-label="День">
+        <button type="button" class="btn btn-ghost btn-sm" data-ip-load-assign="${esc(me.name)}|${esc(route.day)}" title="Очередь «К назначению» с этим осмотрщиком и днём, круг дня — на карте">Назначить по маршруту</button></div>
       ${weekHTML(me.name)}
       ${!r.work.ok ? `<p class="ip-warn">Не рабочий день: ${esc(r.work.reason)}.</p>` : ''}
       ${!r.home.gps ? '<p class="ip-warn">Точка дома не указана — маршрут считается от первого объекта. Укажите дом на карте.</p>' : ''}
@@ -2515,10 +2540,21 @@ export function mountInspections(host) {
       .map((x) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [x.ll[1], x.ll[0]] },
         properties: { k: x.k, color: x.color, tip: x.tip, cur: x.k === current, sel: checked.has(x.k), early: !!x.early } })) });
     sceneHome(sc, on);
+    sceneRoute(sc, on);
     const fitKey = view.section + '|' + view.tab + '|' + view.aPerson;
     const box = sc.el.getBoundingClientRect();
     const padding = scenePadding(box);
     const roomy = padding.left + padding.right < box.width - 40 && padding.top + padding.bottom < box.height - 40;
+    // Круг дня в назначении — вписать его один раз на осмотрщика и день (отметки строк карту не двигают).
+    const dr = on && view.section === 'assign' ? assignRoute() : null;
+    const drPts = dr ? [...(dr.home.gps ? [dr.home.gps] : []), ...dr.stops.map((x) => x.gps)] : [];
+    const drKey = dr ? `${dr.person}|${dr.date}` : '';
+    if (drPts.length > 1 && drKey !== scene.routeFit && roomy) {
+      scene.routeFit = drKey;
+      scene.fitKey = fitKey;
+      map.fitBounds([[Math.min(...drPts.map((g) => g[1])), Math.min(...drPts.map((g) => g[0]))], [Math.max(...drPts.map((g) => g[1])), Math.max(...drPts.map((g) => g[0]))]], { padding, maxZoom: 14, animate: false });
+    }
+    if (!drKey) scene.routeFit = '';
     const fitted = on && pts.length && fitKey !== scene.fitKey;
     if (fitted) {
       scene.fitKey = fitKey;
@@ -2546,6 +2582,34 @@ export function mountInspections(host) {
   // 29.10.2026: «В режиме к назначению при нажатии на осмотрщика, должен
   // отображаться и его дом»): видно, откуда он поедет к объекту. На дату из
   // панели — с учётом командировки и временного жилья (route.js homeOf).
+  // Круг дня на карте назначения: линия и номера остановок. Назначенные — синие с номером (их нет в очереди),
+  // отмеченные — номер поверх своей точки очереди; щелчок по отмеченной проходит к точке (выбор как обычно).
+  function sceneRoute(sc, on) {
+    const r = on && view.section === 'assign' ? assignRoute() : null;
+    const ll = (g) => [g[1], g[0]];
+    const home = r && r.home.gps ? [r.home.gps] : [];
+    const line = r && r.stops.length ? [...home, ...r.stops.map((x) => x.gps), ...home] : [];
+    if (!sc.map.getSource('day-route')) {
+      sc.map.addSource('day-route', { type: 'geojson', data: emptyFC() });
+      sc.map.addLayer({ id: 'day-route', type: 'line', source: 'day-route', layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#1668c9', 'line-width': 3, 'line-opacity': 0.75 } }, 'objs');
+    }
+    sc.map.getSource('day-route').setData(line.length > 1 ? { type: 'Feature', geometry: { type: 'LineString', coordinates: line.map(ll) }, properties: {} } : emptyFC());
+    const key = r ? r.stops.map((x) => x.key).join(',') : '';
+    if (sc.routeKey === key) return;
+    (sc.routePins || []).forEach((m) => m.remove());
+    sc.routePins = [];
+    sc.routeKey = key;
+    if (!r) return;
+    r.stops.forEach((x, i) => {
+      const el = document.createElement('div');
+      el.className = `ip-pin ip-rpin ${x.fixed ? 'fixed' : 'picked'}`;
+      el.innerHTML = `<span>${i + 1}</span>`;
+      el.title = `${i + 1}. ${x.s.title} · ${x.fixed ? (x.done ? 'осмотрено' : 'назначено') : 'отмечено'} · прибытие ${x.arrive}`;
+      el.setAttribute('aria-label', el.title);
+      sc.routePins.push(new sc.gl.Marker({ element: el, anchor: 'center' }).setLngLat(ll(x.gps)).addTo(sc.map));
+    });
+  }
   function sceneHome(sc, on) {
     const who = on && view.section === 'assign' ? draft.person || (byPerson() ? view.assignPerson : '') : '';
     const h = who ? homeOf(who, draft.date || new Date().toISOString().slice(0, 10)) : null;

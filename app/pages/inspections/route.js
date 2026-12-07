@@ -191,7 +191,10 @@ export function homeOf(person, date) {
 // propose — дополнять ли день предложениями из очереди (на «Маршруте» у
 // регионала по умолчанию скрыты, пользователь 29.10.2026 «По умолчанию
 // пускай будет скрыто»): без них пробег и время — только по назначенному.
-export function dayRoute(all, person, date, skip = new Set(), { propose = true } = {}) {
+// extra — объекты, отмеченные регионалом в очереди назначения ({ typeId, ocId }): встают в круг вслед за
+// назначенными, ближайший следующий (пользователь 07.12.2026: «Маршрут на карте осмотрщика как будто стоит с
+// назначением интегрировать»; итог — км и время).
+export function dayRoute(all, person, date, skip = new Set(), { propose = true, extra = [] } = {}) {
   const p = profileOf(person);
   const home = homeOf(person, date);
   const w = workdayOf(person, date);
@@ -210,11 +213,18 @@ export function dayRoute(all, person, date, skip = new Set(), { propose = true }
     if (!s || fixed.has(k)) return;
     fixed.set(k, { key: k, s, gps: gpsOfObject(a.typeId, a.ocId), fixed: true, assignId: a.id, done: a.state === 'done' });
   });
-  const noGps = [...fixed.values()].filter((x) => !x.gps);
+  const picked = [];
+  extra.forEach((t) => {
+    const k = t.typeId + '|' + t.ocId;
+    const s = all.get(k);
+    if (!s || fixed.has(k) || picked.some((x) => x.key === k)) return;
+    picked.push({ key: k, s, gps: gpsOfObject(t.typeId, t.ocId), fixed: false, picked: true });
+  });
+  const noGps = [...fixed.values(), ...picked].filter((x) => !x.gps);
 
   // Кандидаты — очередь «К назначению» с координатами, в области плана.
   const cand = (propose ? queueBase(all) : [])
-    .filter((s) => !fixed.has(s.typeId + '|' + s.id) && !skip.has(s.typeId + '|' + s.id))
+    .filter((s) => !fixed.has(s.typeId + '|' + s.id) && !skip.has(s.typeId + '|' + s.id) && !picked.some((x) => x.key === s.typeId + '|' + s.id))
     .filter((s) => regionFits([...regions], regionOf(s)))
     .map((s) => ({ key: s.typeId + '|' + s.id, s, gps: gpsOfObject(s.typeId, s.id), fixed: false, cov: s.cov }))
     .filter((x) => x.gps);
@@ -243,6 +253,7 @@ export function dayRoute(all, person, date, skip = new Set(), { propose = true }
     rest = rest.filter((y) => y !== x);
     take(x);
   });
+  rest = rest.concat(picked.filter((x) => x.gps));
   while (rest.length) {
     rest.sort((a, b) => roadKm(at || a.gps, a.gps) - roadKm(at || b.gps, b.gps));
     take(rest.shift());
