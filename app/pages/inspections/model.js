@@ -367,7 +367,8 @@ function earlyEvents(all) {
 export function historyRows(all, f) {
   const q = (f.q || '').trim().toLowerCase();
   return [...eventsOf({ person: f.person || '' }), ...(f.person ? [] : earlyEvents(all))]
-    .filter((e) => (!f.kind || e.kind === f.kind) && (!f.day || dayOf(e.at) === f.day))
+    // Период «с — по» (пользователь 07.12.2026: «В журнале нужна фильтрация по датам»); одна граница — открытый период.
+    .filter((e) => (!f.kind || e.kind === f.kind) && (!f.from || dayOf(e.at) >= f.from) && (!f.to || dayOf(e.at) <= f.to))
     .map((e) => ({ e, s: all.get(e.typeId + '|' + e.ocId) }))
     .filter(({ e, s }) => s && (!q || `${s.eniAll || s.eni} ${s.title} ${e.person} ${e.text || ''}`.toLowerCase().includes(q)))
     .sort((x, y) => String(y.e.at).localeCompare(String(x.e.at)));

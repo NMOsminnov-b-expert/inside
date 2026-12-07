@@ -346,7 +346,7 @@ export function historyHTML(all, f, current, limit) {
   const isNew = (e) => !!f.newSince && String(e.at) > f.newSince;
   const rows = historyRows(all, f).filter((r) => !f.onlyNew || isNew(r.e));
   if (!rows.length) {
-    return { html: `<p class="ip-hint ip-empty">${f.q || f.kind || f.day || f.onlyNew ? 'Под условия событий нет — смягчите поиск или фильтр.' : 'Событий пока нет.'}</p>`, total: 0, keys: [] };
+    return { html: `<p class="ip-hint ip-empty">${f.q || f.kind || f.from || f.to || f.onlyNew ? 'Под условия событий нет — смягчите поиск или фильтр.' : 'Событий пока нет.'}</p>`, total: 0, keys: [] };
   }
   const shown = rows.slice(0, limit);
   const groups = new Map();

@@ -132,7 +132,8 @@ const view = {
   sets: { queue: [], assigned: [] },
   setCur: { queue: '', assigned: '' },
   histKind: '',
-  histDay: '',
+  histFrom: '',          // «Журнал событий»: период с — по (день осмотрщика — с = по)
+  histTo: '',
   shown: STEP,
 };
 // «Мои осмотрщики» — те, за кем закреплён вошедший региональный менеджер
@@ -2290,7 +2291,7 @@ export function mountInspections(host) {
 
   // ===================== раздел «История» =========================================
   function historySection() {
-    const f = { person: view.histPerson, q: view.q, kind: view.histKind, day: view.histDay, newSince: journalSince, onlyNew: !!view.histNew };
+    const f = { person: view.histPerson, q: view.q, kind: view.histKind, from: view.histFrom, to: view.histTo, newSince: journalSince, onlyNew: !!view.histNew };
     const hist = historyHTML(all, f, current, Math.max(view.shown, STEP));
     if (!hist.keys.includes(current)) { current = hist.keys[0] || ''; }
     const again = current ? historyHTML(all, f, current, Math.max(view.shown, STEP)) : hist;
@@ -2301,8 +2302,11 @@ export function mountInspections(host) {
           <select class="select ip-filter" data-ip-kind aria-label="Вид события"><option value="">Все события</option>
             ${Object.entries(EVENT_LABELS).map(([k, l]) => `<option value="${k}" ${view.histKind === k ? 'selected' : ''}>${esc(l[0].toUpperCase() + l.slice(1))}</option>`).join('')}</select>
           <label class="ip-check"><input type="checkbox" data-ip-hist-new ${view.histNew ? 'checked' : ''}> Только новые</label>
-          ${view.histDay ? `<span class="ip-checked">День ${esc(view.histDay.slice(8, 10) + '.' + view.histDay.slice(5, 7))}
-            <button class="isearch-clear ip-checked-x" data-ip-day-clear title="Все дни" aria-label="Показать все дни">×</button></span>` : ''}
+          <div class="ip-repexp" role="group" aria-label="Период событий">
+            <input class="input" type="date" data-ip-hrange="from" value="${esc(view.histFrom)}" max="${esc(view.histTo || todayIso())}" aria-label="Период с" title="Период с">
+            <span>—</span>
+            <input class="input" type="date" data-ip-hrange="to" value="${esc(view.histTo)}" min="${esc(view.histFrom)}" max="${esc(todayIso())}" aria-label="Период по" title="Период по">
+            ${view.histFrom || view.histTo ? '<button type="button" class="btn btn-ghost btn-sm" data-ip-day-clear title="Снять отбор по датам">Все дни</button>' : ''}</div>
         </div>
         ${again.html}${more(again.shownN || 0, again.total)}
       </section>${journalPaneHTML()}` };
@@ -4698,7 +4702,7 @@ export function mountInspections(host) {
   scope.onDocument('keydown', (e) => { if (e.key === 'Escape' && detail.length && view.section === 'people') { detail = []; redraw(); } });
   scope.on('click', '[data-ip-dp-history]', (e, b) => {
     const [x, y] = b.dataset.ipDpHistory.split('|');
-    view.section = 'history'; view.histPerson = y ? x : view.person; view.histDay = y || x; detail = []; resetList(); render();
+    view.section = 'history'; view.histPerson = y ? x : view.person; view.histFrom = view.histTo = y || x; detail = []; resetList(); render();
   });
   scope.on('click', '[data-ip-dp-edit]', (e, b) => { detail = []; gotoAssign(b.dataset.ipDpEdit); });
 
@@ -4989,7 +4993,13 @@ export function mountInspections(host) {
   scope.on('change', '[data-ip-hperson]', (e, el) => { view.histPerson = el.value; view.shown = STEP; render(); });
   scope.on('change', '[data-ip-kind]', (e, el) => { view.histKind = el.value; view.shown = STEP; render(); });
   scope.on('change', '[data-ip-hist-new]', (e, el) => { view.histNew = el.checked; view.shown = STEP; render(); });
-  scope.on('click', '[data-ip-day-clear]', () => { view.histDay = ''; render(); });
+  scope.on('click', '[data-ip-day-clear]', () => { view.histFrom = ''; view.histTo = ''; view.shown = STEP; render(); });
+  scope.on('change', '[data-ip-hrange]', (e, el) => {
+    view[el.dataset.ipHrange === 'from' ? 'histFrom' : 'histTo'] = el.value;
+    // «С» позже «по» — границы меняются местами, а не дают пустой список.
+    if (view.histFrom && view.histTo && view.histFrom > view.histTo) [view.histFrom, view.histTo] = [view.histTo, view.histFrom];
+    view.shown = STEP; render();
+  });
   scope.on('click', '[data-ip-more]', () => { view.shown = Math.max(view.shown, STEP) + STEP; redraw(); });
 
   // --- строки: щелчок — в панель, флажок — в отметки ---
