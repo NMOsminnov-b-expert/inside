@@ -576,7 +576,7 @@ export const QUEUE_FACETS = [
   // списком — тот же отбор.
   { key: 'type', title: 'Тип ОЦ', val: (s) => s.typeId, label: (s) => s.typeLabel },
   { key: 'early', title: 'Направление', val: (s) => (s.early ? 'early' : 'usual'), order: EARLY_ORDER },
-  { key: 'due', title: 'Срок', val: (s) => s.due, order: DUE },
+  // Отбора «Срок» («Горящие», «На неделе»…) нет — см. QUEUE_RANGES (пользователь 07.12.2026: «Горящие убираем»).
   // Статус карточки — отбор по признакам вместо приоритета досрочных (ответ пользователя 24.11.2026: «фильтр
   // сделать по признакам. По статусам например»).
   { key: 'status', title: 'Статус ОЦ', val: (s) => s.status || '' },
@@ -598,14 +598,21 @@ function queueKitOf(s) {
   if (s.typeId === 'mechanisms' || cards.has('mech')) out.push('mech');
   return out;
 }
+// Отборов по датам в очереди нет — ни по сроку, ни по дате направления (пользователь 07.12.2026: «Фильтрация по
+// датам в к назначению у меня и ранее вызывала вопросы. Убираем.»); порядок «по сроку» и «направлены позже/раньше» — остался.
 export const QUEUE_RANGES = [
-  { key: 'deadline', title: 'Срок осмотра', kind: 'date', val: (s) => s.deadline },
-  { key: 'sent', title: 'Направлен на осмотр', kind: 'date', val: (s) => s.sentAt },
   { key: 'area', title: 'Площадь, м²', kind: 'number', val: (s) => (s.metrics && s.metrics.area) || 0 },
   { key: 'free', title: 'Свободных ОИ', kind: 'number', val: (s) => s.cov.free },
 ];
 const ASSIGN_STATE_ORDER = [{ key: 'assigned', label: 'Назначено' }, { key: 'progress', label: 'В работе' },
   { key: 'late', label: 'Просрочено' }, { key: 'returned', label: 'Возвращено на доосмотр' }];
+// Значения отбора «Срок» в «Назначено» — см. assignedDueOf ниже.
+const ASSIGNED_DUE = [
+  { key: 'past', label: 'Срок прошёл' },
+  { key: 'week', label: 'На неделе' },
+  { key: 'later', label: 'Позже' },
+  { key: 'none', label: 'Без срока' },
+];
 // «Назначено» — строки { a, s }.
 export const ASSIGNED_FACETS = [
   { key: 'early', title: 'Направление', val: ({ a }) => (a.early ? 'early' : 'usual'), order: EARLY_ORDER },
@@ -619,8 +626,16 @@ export const ASSIGNED_FACETS = [
   { key: 'state', title: 'Состояние', val: assignStateOf, order: ASSIGN_STATE_ORDER },
   { key: 'inst', title: 'Учреждение', val: ({ s }) => s.institution },
   { key: 'kit', title: 'Состав', val: assignKitOf, order: [{ key: 'vehicle', label: 'С ТС' }, { key: 'mech', label: 'С оборудованием' }] },
-  { key: 'due', title: 'Срок', val: ({ a }) => dueOf(deadlineOf(a.typeId, a.ocId)), order: DUE },
+  { key: 'due', title: 'Срок', val: ({ a }) => assignedDueOf(deadlineOf(a.typeId, a.ocId)), order: ASSIGNED_DUE },
 ];
+// Срок назначенного — крайний срок осмотра, поставленный при назначении. «Горящих» нет (пользователь 07.12.2026:
+// «Горящие убираем»): прошедший — «Срок прошёл», как раздел «Дел на сегодня»; ближайшие дни — «На неделе».
+function assignedDueOf(date) {
+  if (!date) return 'none';
+  const today = todayIso();
+  if (date < today) return 'past';
+  return date <= addDays(today, 7) ? 'week' : 'later';
+}
 // Состояние назначения для отбора: назначено или в работе; просрочено и возвращено — дополнительно.
 function assignStateOf({ a }) {
   const out = [a.state];
