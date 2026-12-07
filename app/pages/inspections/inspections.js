@@ -1036,12 +1036,12 @@ export function mountInspections(host) {
         <div class="field"><label for="ip-c-waGroup">Группа области</label>
           <div class="ip-inbtn"><input class="input" id="ip-c-waGroup" data-ip-c="waGroup" value="${esc(prof.waGroup || '')}" placeholder="https://chat.whatsapp.com/…">
             ${/^https?:\/\//.test(prof.waGroup || '') ? `<a class="btn btn-ghost btn-sm" href="${esc(prof.waGroup)}" target="_blank" rel="noopener" title="Открыть группу в WhatsApp">Группа</a>` : ''}</div></div></fieldset>
-        <div class="ip-prow">${field('email', 'Почта', 'email')}${field('device', 'Устройство')}</div>
+        ${field('email', 'Почта', 'email')}
       </section>
       <section class="ip-pcol" aria-labelledby="ip-h-work"><h3 id="ip-h-work">Работа и документы</h3>
         <div class="field" data-ip-cwrap="manager"><label for="ip-c-manager">Ответственное лицо</label>
-          <input class="input" id="ip-c-manager" data-ip-c="manager" list="ip-managers" value="${esc(prof.manager || '')}" placeholder="региональный менеджер">
-          <datalist id="ip-managers">${managerNames().map((m) => `<option value="${esc(m)}">`).join('')}</datalist></div>
+          <select class="select" id="ip-c-manager" data-ip-c="manager"><option value="">—</option>
+            ${managerNames().map((m) => `<option ${m === prof.manager ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
         ${(prof.managerLog || []).length ? `<div class="field"><span class="ip-flabel">Закрепление за регионалами</span>
           <ul class="ip-mlog">${[...prof.managerLog].reverse().map((x) => `<li>${esc(fmtDate(x.at))} · ${esc(x.from)} → <b>${esc(x.to)}</b>${x.by ? ` <span class="ip-sub">передал ${esc(x.by)}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
         <div class="ip-prow">${seg('fired', 'Статус', [['', 'Работает'], ['1', 'Уволен']], prof.fired ? '1' : '')}
@@ -1280,7 +1280,6 @@ export function mountInspections(host) {
       { key: 'email', label: 'Почта', width: 180 },
       { key: 'phoneType', label: 'Тип телефона', type: 'list', options: ['Android', 'iOS'], width: 110,
         get: (p) => (p.phoneType === 'ios' ? 'iOS' : p.phoneType === 'android' ? 'Android' : ''), set: (v) => ({ phoneType: v === 'iOS' ? 'ios' : v === 'Android' ? 'android' : '' }) },
-      { key: 'device', label: 'Устройство', width: 140 },
       { key: 'waGroup', label: 'Группа WhatsApp', width: 150 },
       { key: 'regions', label: 'Области', type: 'multi', options: zoneNames(regionNames()).map(zoneLabel), width: 170, title: 'Выбор нескольких: пробел отмечает, Enter сохраняет',
         get: (p) => zoneNames(regionNames()).filter((z) => p.regions.some((r) => sameZone(r, z))).map(zoneLabel).join(', '),
@@ -1313,6 +1312,9 @@ export function mountInspections(host) {
   //
   // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: справочник пользователей с ролью «региональный
   // менеджер»; ответственное лицо выбирается из него, а не вписывается.
+  // Регионалы для «Ответственного лица» — выпадающим списком (пользователь 07.12.2026: «Сюда список регионалов выпадающий»).
+  // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: реестра пользователей с ролями в макете нет — список собран из уже закреплённых и текущего
+  // пользователя; на сервере — пользователи с ролью «региональный менеджер» (по областям или все — решить там).
   const managerNames = () => [...new Set([session.state.person, ...profileNames().map((n) => profileOf(n).manager)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
   const regionOfPerson = (name) => { const p = people.find((x) => x.name === name); return (profileOf(name).regions[0]) || (p && p.regions[0]) || ''; };
   const gridNames = () => [...new Set([...profileNames(), ...people.map((p) => p.name)])].sort((a, b) => a.localeCompare(b, 'ru'));
