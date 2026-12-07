@@ -256,6 +256,7 @@ export function changed() {
 // PART_KINDS); нет — вся опись.
 export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [], plannedAt = '', note = '', prevId = '', invParts = {} }) {
   if (!typeId || !ocId || !person) return null;
+  if (firedOn(person, plannedAt || localIso(new Date()))) return null;
   if (!Array.isArray(docs)) docs = defaultDocIds(typeId, ocId);
   const prev = prevId ? assignmentById(prevId) : null;
   if (prev && isLive(prev) && prev.person !== person) setAssignState(prev.id, 'removed');
@@ -402,6 +403,7 @@ export function workDone(person, typeId, ocId) {
 export function reassign(id, person) {
   const a = assignmentById(id);
   if (!a || !person || a.person === person) return a;
+  if (firedOn(person, a.plannedAt || localIso(new Date()))) return null;
   const was = a.person;
   setAssignState(id, 'removed');
   const off = events.filter((e) => e.assignId === id && e.kind === 'removed').pop();
@@ -560,7 +562,6 @@ export function profileOf(name) {
 export function saveProfile(name, patch) {
   let p = profiles.find((x) => x.id === name);
   if (!p) { p = blankProfile(name); profiles.push(p); }
-  const wasFired = !!p.fired;
   // Передача осмотрщика другому регионалу — в журнал профиля: новому регионалу нужна сводка по нему (пользователь
   // 24.11.2026: «за осмотрщиками закреплены свои регионалы… если только его не передали. Вот тогда понадобится по нему
   // сводка»). Первое закрепление (было пусто) — не передача.
@@ -568,22 +569,23 @@ export function saveProfile(name, patch) {
     p.managerLog = [...(p.managerLog || []), { from: p.manager, to: patch.manager, at: now(), by: session.state.person }].slice(-20);
   }
   Object.assign(p, patch, { updatedAt: now(), updatedBy: session.state.person });
-  if (p.fired && !wasFired) releaseFired(name, p.firedDate);
   changed();
   return p;
 }
 
-// Увольнение (решение пользователя 05.11.2026 «Вернуть в «К назначению»»): незаконченные назначения
-// снимаются — объекты возвращаются в очередь; сделанное (снимки, значения) остаётся в результатах.
-// Дата увольнения в будущем — снимаются только выезды с этого дня и без даты.
-function releaseFired(name, firedDate) {
-  const from = firedDate && firedDate > localIso(new Date()) ? firedDate : '';
-  visA().filter((a) => a.person === name && isLive(a) && (!from || !a.plannedAt || a.plannedAt >= from)).forEach((a) => {
-    a.state = 'removed';
-    a.removedAt = now();
-    logEvent('removed', a, { text: 'осмотрщик уволен — объект возвращён к назначению' });
-    syncResp(a.typeId, a.ocId);
-  });
+// Увольнение (пользователь 07.12.2026, отменяет решение 05.11.2026 «Вернуть в «К назначению»»): назначения не
+// снимаются сами — на дни с даты увольнения они помечаются, в «Делах» — предупреждение, регионал переназначает или
+// снимает их сам; назначить уволенного на день с даты увольнения нельзя. Дата в будущем учитывается с неё
+// («Учитываем актуальную дату для логики. Если увольнение в будущем, то учитываем»).
+export function firedOn(name, iso) {
+  const p = profileOf(name);
+  return !!p.fired && (!p.firedDate || iso >= p.firedDate);
+}
+// Действующее назначение, которое уволенный уже не выполнит: уволен к плановой дате или (дата прошла, без даты) к
+// сегодняшнему дню.
+export function firedConflict(a) {
+  const t = localIso(new Date());
+  return isLive(a) && firedOn(a.person, a.plannedAt && a.plannedAt > t ? a.plannedAt : t);
 }
 
 export function addAbsence(name, { kind, from, to, note = '' }) {
@@ -756,6 +758,7 @@ export function moveDateMany(ids, plannedAt) {
   ids.forEach((id) => {
     const a = assignmentById(id);
     if (!a || !isLive(a) || a.plannedAt === plannedAt) return;
+    if (plannedAt && firedOn(a.person, plannedAt)) return;
     const was = a.plannedAt;
     a.plannedAt = plannedAt;
     a.updatedAt = now();

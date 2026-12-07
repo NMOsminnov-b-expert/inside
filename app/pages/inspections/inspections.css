@@ -2433,3 +2433,9 @@ body[data-page="inspections"] .ip-set-h i.h3{background:#b45309}
 body[data-page="inspections"] .ip-set-h i.h4{background:#be185d}
 body[data-page="inspections"] .ip-coset{display:flex;flex-direction:column;gap:8px}
 body[data-page="inspections"] .ip-coset + .ip-coset{margin-top:14px}
+
+/* Назначение уволенного (07.12.2026) — флажок в состоянии строки; пометка у ФИО — в списках и шапках. */
+body[data-page="inspections"] .ip-flag.fired{background:var(--red-50);color:var(--red-600)}
+body[data-page="inspections"] .ip-person-load .ip-badge{font-weight:600}
+body[data-page="inspections"] .ip-aperson-t b .ip-badge,
+body[data-page="inspections"] .ip-ahead-t b .ip-badge{margin-left:6px;vertical-align:1px;font-weight:600}

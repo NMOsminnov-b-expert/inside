@@ -16,7 +16,7 @@ import { statusSince } from '../../kernel/statusStamp.js';
 import { institutionChain } from '../../kernel/contacts.js';
 import { inventoriesForRecord, progressOf, allInventories, inventoryById } from '../../kernel/inventories.js';
 import { allNodes, regionOf as nodeRegion } from '../../kernel/institutions.js';
-import { inventoryHolders } from '../../kernel/inspections.js';
+import { inventoryHolders, firedOn } from '../../kernel/inspections.js';
 import { hasResults } from '../../kernel/inspectionResults.js';
 
 export { READY_STATUS };
@@ -225,7 +225,10 @@ export function inspectorRows(all) {
     // Отсутствие сегодня (отпуск, больничный…) и увольнение — в списке и
     // в выборе осмотрщика при назначении.
     away: (() => { const ab = absenceOn(name, today); return ab ? { label: absenceLabel(ab.kind), to: ab.to } : null; })(),
-    fired: profileOf(name).fired,
+    // Уволен на сегодня; увольнение в будущем — до его даты человек работает (пользователь 07.12.2026).
+    fired: firedOn(name, today),
+    firedDate: profileOf(name).fired ? profileOf(name).firedDate || '' : '',
+    firedSoon: profileOf(name).fired && !firedOn(name, today),
     ...regionsOf(name, (typeId, ocId) => { const s = all && all.get(typeId + '|' + ocId); return s ? s.eni : ''; }),
   })).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 }

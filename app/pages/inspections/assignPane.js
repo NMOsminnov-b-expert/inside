@@ -12,7 +12,7 @@
 import { esc } from '../../kernel/dom.js';
 import { fmtEni } from '../../kernel/fmt.js';
 import { build } from '../../kernel/router.js';
-import { assign, unassign, isLive, eventsOf, deadlineOf, workdayOf, inventoryHolders, coversOi } from '../../kernel/inspections.js';
+import { assign, unassign, isLive, eventsOf, deadlineOf, workdayOf, inventoryHolders, coversOi, firedOn, profileOf } from '../../kernel/inspections.js';
 import { objectContents, todayIso, stateLabel, EVENT_LABELS, freeOiIds, earlyScopeOf, earlyDrift } from './model.js';
 import { PART_KINDS, partValues, partLabel } from '../../kernel/inventories.js';
 import { earlyOf } from '../../kernel/earlyInspection.js';
@@ -370,6 +370,12 @@ export function submitPane(root, { targets, prev }) {
       if (set.error) return set;
       plan.push({ t, who: p, day, set, prevId: '' });
     }
+  }
+  // Уволенного на день с даты увольнения не назначить (пользователь 07.12.2026).
+  const off = plan.find((x) => firedOn(x.who, x.day || todayIso()));
+  if (off) {
+    const fd = profileOf(off.who).firedDate;
+    return { error: `${off.who}: уволен${fd ? ` с ${fmtDate(fd)}` : ''} — назначить на ${off.day ? fmtDate(off.day) : 'сегодня'} нельзя` };
   }
   const made = plan.map(({ t, who, day, set, prevId }) => assign({
     person: who, note: common.note, plannedAt: day, typeId: t.typeId, ocId: t.ocId,

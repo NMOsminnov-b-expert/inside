@@ -30,6 +30,7 @@ import {
   addActivity, removeActivity, activitiesOn, eventsOf, activityKind, carFuels, handReasons, setHandReasons,
   planOf, setPlan, assign, transferOi, isLive,
   allCadRequests, cadRequest, cadBranches, cadBranch, cadBranchFor, createCadRequest, updateCadRequest, closeCadRequest, remindCadRequest, cadDuplicateOf, cadSummary, cadResultLabel, cadKindLabel, cadFileName, CAD_KINDS, cadDocs,
+  firedConflict,
 } from '../../kernel/inspections.js';
 import { downloadXlsx, readXlsx } from '../../kernel/xlsx.js';
 import { mountGrid, cellText, parseCell } from '../../kernel/grid.js';
@@ -238,6 +239,10 @@ export function mountInspections(host) {
     ${people.map((p) => `<option value="${esc(p.name)}" ${value === p.name ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
 
   // --- осмотрщики: набор, области ------------------------------------------------
+  // Пометка увольнения (пользователь 07.12.2026): уволен — с какого дня; увольнение впереди — его дата.
+  const firedBadge = (p) => (!p ? '' : p.fired ? `<span class="ip-badge off">уволен${p.firedDate ? ` с ${esc(fmtDate(p.firedDate))}` : ''}</span>`
+    : p.firedSoon ? `<span class="ip-badge away">увольнение ${esc(fmtDate(p.firedDate))}</span>` : '');
+  const personRow = (name) => people.find((x) => x.name === name);
   const myPeople = () => new Set(people.filter((p) => profileOf(p.name).manager === session.state.person).map((p) => p.name));
   // Кого можно назначить (решение пользователя 05.11.2026 «Мои — и в выборе»): при «Мои» — закреплённые за
   // вошедшим регионалом и он сам (регионал может быть исполнителем), при «Все» — любой; уволенных нет.
@@ -609,6 +614,7 @@ export function mountInspections(host) {
     const picks = assignedPickOf(a);
     const stall = stallOf(a);
     const who = view.aPerson === '*' ? a.person : '';
+    const off = firedConflict(a) ? '<span class="ip-flag fired" title="Осмотрщик уволен к плановой дате — переназначьте или снимите">уволен</span>' : '';
     const obj = inGroup
       ? `<span class="ip-obj"><span class="ip-obj-t">${esc(addrRest(s) || s.typeLabel || 'Объект целиком')}${a.early ? ` ${EARLY_FLAG}` : ''}</span>
         <span class="ip-obj-s">${esc([who, addrRest(s) ? s.typeLabel : '', s.institution, eniOfAssign(a, s)].filter(Boolean).join(' · '))}</span></span>`
@@ -621,7 +627,7 @@ export function mountInspections(host) {
       <td class="num ip-td-docs" title="Выдано осмотрщику: документов ${(a.docs || []).length}, описей ${(a.inventories || []).length}">${(a.docs || []).length + (a.inventories || []).length || '—'}</td>
       <td><span class="ip-state st-${esc(a.state)}">${esc(stateLabel(a))}</span>${driftFlag(a)}
         ${stall ? `<span class="ip-flag" title="Зависло">${esc(stall)}</span>` : ''}
-        ${picks.has('away') ? `<span class="ip-flag away" title="Плановая дата — нерабочий день осмотрщика">${esc(workdayOf(a.person, a.plannedAt).reason)}</span>` : ''}</td>
+        ${off || (picks.has('away') ? `<span class="ip-flag away" title="Плановая дата — нерабочий день осмотрщика">${esc(workdayOf(a.person, a.plannedAt).reason)}</span>` : '')}</td>
     </tr>`;
   }
   // Группа назначений одного адреса. Одно назначение — обычной строкой, без
@@ -648,7 +654,7 @@ export function mountInspections(host) {
       by.set(r.a.person, v);
     });
     const q = String(view.q || '').trim().toLowerCase();
-    const list = people.filter((p) => !p.fired && (by.has(p.name) || (p.live && personInSlice(p.name))))
+    const list = people.filter((p) => by.has(p.name) || (!p.fired && p.live && personInSlice(p.name)))
       .filter((p) => !q || p.name.toLowerCase().includes(q))
       .map((p) => ({ p, v: by.get(p.name) || { n: 0, next: '' } }))
       .sort((x, y) => (view.aSort === 'name' ? x.p.name.localeCompare(y.p.name, 'ru')
@@ -661,7 +667,7 @@ export function mountInspections(host) {
       <ul class="ip-apeople" aria-label="Сотрудники с назначениями">
         <li><button class="ip-aperson ip-aperson-all" data-ip-aperson="*"><span class="ip-aperson-t"><b>Все назначения</b></span><span class="ip-aperson-n"><b>${rows.length}</b></span></button></li>
         ${list.length ? list.map(({ p, v }) => `<li><button class="ip-aperson" data-ip-aperson="${esc(p.name)}">
-          <span class="ip-aperson-t"><b>${esc(p.name)}</b><span>${esc((p.regions || []).join(', ') || 'область не указана')}${v.next ? ` · ближайший план ${esc(fmtDate(v.next))}` : ''}${p.away ? ` · ${esc(p.away.label.toLowerCase())} до ${esc(fmtDate(p.away.to))}` : ''}</span></span>
+          <span class="ip-aperson-t"><b>${esc(p.name)}${firedBadge(p)}</b><span>${esc((p.regions || []).join(', ') || 'область не указана')}${v.next ? ` · ближайший план ${esc(fmtDate(v.next))}` : ''}${p.away ? ` · ${esc(p.away.label.toLowerCase())} до ${esc(fmtDate(p.away.to))}` : ''}</span></span>
           <span class="ip-aperson-n"><b>${v.n}</b>${p.late ? `<i class="ip-late">просрочено ${p.late}</i>` : `<i>в работе ${p.live}</i>`}</span></button></li>`).join('')
           : '<li class="ip-hint ip-empty">Под поиск и отбор никто не подошёл.</li>'}
       </ul>`;
@@ -674,7 +680,7 @@ export function mountInspections(host) {
     const others = people.filter((x) => !x.fired && x.name !== view.aPerson);
     const head = `<div class="ip-ahead">
         <button class="ip-aback" data-ip-aperson="">‹ Все сотрудники</button>
-        <div class="ip-ahead-t"><b>${one ? esc(view.aPerson) : 'Все назначения'}</b>
+        <div class="ip-ahead-t"><b>${one ? `${esc(view.aPerson)}${firedBadge(personRow(view.aPerson))}` : 'Все назначения'}</b>
           <span>${mine.length}${one ? ` · в работе ${p.live}${p.late ? ` · <span class="ip-late">просрочено ${p.late}</span>` : ''} · свободно ${p.free} дн.` : ''}</span></div>
         ${one && mine.length ? (reassignGroup === view.aPerson ? `<span class="ip-grp-act"><select class="select" data-ip-rg-person aria-label="Кому переназначить"><option value="">— кому —</option>
             ${others.map((x) => `<option value="${esc(x.name)}">${esc(x.name)} · в работе ${x.live}</option>`).join('')}</select>
@@ -944,7 +950,7 @@ export function mountInspections(host) {
     const row = (p) => `<li class="ip-person ${view.person === p.name ? 'on' : ''}">
         <button class="ip-person-main" data-ip-person="${esc(p.name)}" aria-pressed="${view.person === p.name}">
           <span class="ip-person-name">${esc(p.name)}</span>
-          <span class="ip-person-load"><span>в работе <b>${p.live}</b></span>
+          <span class="ip-person-load">${firedBadge(p)}<span>в работе <b>${p.live}</b></span>
             ${p.late ? `<span class="ip-late">просрочено <b>${p.late}</b></span>` : ''}
             <span title="Рабочих дней без плановых осмотров на две недели">свободно <b>${p.free}</b> дн.</span>
             <span title="Объектов с законченным осмотром за 30 дней">за 30 дн. <b>${p.done}</b></span></span>
@@ -1179,7 +1185,7 @@ export function mountInspections(host) {
       <header class="ip-card-head ${onRoute ? 'ip-card-head-route' : 'ip-phead'}">
         ${onRoute ? '<button type="button" class="btn btn-ghost btn-sm ip-back" data-ip-ptab="profile" title="Личная карточка осмотрщика">‹ Карточка</button>' : ''}
         <div class="ip-card-title"><h1>${esc(me.name)}</h1>
-          <p class="ip-card-contacts">${me.fired ? '<span class="ip-badge off">уволен</span>' : me.away ? `<span class="ip-badge away">${esc(me.away.label.toLowerCase())} до ${esc(me.away.to.split('-').reverse().join('.'))}</span>` : ''}${prof.phone ? `<a class="ip-cc" href="tel:${esc(tel)}">${esc(prof.phone)}</a>` : '<span class="ip-cc ip-muted">телефон не указан</span>'}
+          <p class="ip-card-contacts">${me.fired || me.firedSoon ? firedBadge(me) : me.away ? `<span class="ip-badge away">${esc(me.away.label.toLowerCase())} до ${esc(me.away.to.split('-').reverse().join('.'))}</span>` : ''}${prof.phone ? `<a class="ip-cc" href="tel:${esc(tel)}">${esc(prof.phone)}</a>` : '<span class="ip-cc ip-muted">телефон не указан</span>'}
             ${whatsappLink(me.name) ? `<a href="${esc(whatsappLink(me.name))}" target="_blank" rel="noopener" class="ip-cc ip-wa">WhatsApp</a>` : ''}
             ${/^https?:\/\//.test(prof.waGroup || '') ? `<a href="${esc(prof.waGroup)}" target="_blank" rel="noopener" class="ip-cc ip-wa" title="Группа WhatsApp области">Группа WhatsApp</a>` : ''}
             ${(() => { const d = poaDaysLeft(me.name); return d !== null && d <= 14 ? `<span class="ip-badge ${d < 0 ? 'off' : 'away'}">${d < 0 ? 'доверенность истекла' : `доверенность: ${d} дн.`}</span>` : ''; })()}
@@ -3089,7 +3095,7 @@ export function mountInspections(host) {
       mine, ofMine, objOf, active,
       // Досрочно направленные ЦОД и ещё не назначенные (аудит 24.11.2026); новые сверху.
       earlyQ: q0.filter((s) => s.early && s.cov.state === 'none').sort((x, y) => String(y.sentAt || '').localeCompare(String(x.sentAt || ''))),
-      overdue: kind('overdue'), stalled: kind('stalled'), missed: kind('missed'), absence: kind('absence'),
+      fired: kind('fired'), overdue: kind('overdue'), stalled: kind('stalled'), missed: kind('missed'), absence: kind('absence'),
       noMorning: kind('noMorning').filter((n) => n.date === todayD), noEvening: kind('noEvening'), poa: kind('poa'),
       retake: kind('retake'), cadGot: kind('cadGot'),
       failed: long.filter((n) => n.kind === 'failed'),
@@ -3182,6 +3188,8 @@ export function mountInspections(host) {
     const G_DUE = 'Сроки и выезды';
     const G_PPL = 'Осмотрщики сегодня';
     const SECS = [
+      // Назначения уволенного после даты увольнения — первым: их надо переназначить или снять (пользователь 07.12.2026).
+      sec('fired', G_ACT, 'Назначения уволенных — переназначить или снять', L.fired, noteRow, 'Назначений у уволенных нет.', nText),
       sec('dq', G_ACT, 'ЦОД просит получить документы на месте', dqs, dqRow, 'Запросов ЦОД на проверке нет.', (r) => [objTitle(r), r.by, r.no, ...r.rows.map((x) => x.type)].join(' ')),
       sec('mv', G_ACT, 'Осмотрщики просят перенести выезд', moves, mvRow, 'Запросов переноса нет.', (a) => [objTitle(a), a.person, a.moveReq.reason].join(' ')),
       sec('early', G_ACT, 'Досрочно направлены ЦОД — осмотрщик не назначен', earlyQ, (s) => li(`data-ip-today-q="${esc(s.typeId + '|' + s.id)}"`, s.title,
@@ -4232,6 +4240,8 @@ export function mountInspections(host) {
       Object.assign(statSel, { unit: 'month', offset: Math.max(0, (t0.getFullYear() - ry) * 12 + t0.getMonth() + 1 - rm) });
       detail = [{ kind: 'report', name: n.person, date: n.go.report }];
       render();
+    } else if (n.go.reassign) {
+      goReassign(n.go.reassign, n.go.ids || []);
     } else if (n.go.assign) {
       revealAssigned(n.go.assign);
       gotoAssign(n.go.assign);
@@ -4884,10 +4894,13 @@ export function mountInspections(host) {
     const before = ids.map((id) => allAssignments().find((a) => a.id === id)).filter((a) => a && isLive(a))
       .map((a) => ({ id: a.id, person: a.person, date: a.plannedAt || '' }));
     if (!before.length) return;
+    let refused = 0;
     const after = before.map((x) => {
       const n = person && person !== x.person ? reassignMany([x.id], person)[0] : null;
+      if (person && person !== x.person && !n) refused += 1;
       return { ...x, now: n ? n.id : x.id };
     });
+    if (refused) host.toast(`${person}: уволен к плановой дате — не переназначено ${refused}`, 'warn');
     if (day) moveDateMany(after.map((x) => x.now), day);
     checked.clear(); current = ''; redraw();
     host.toast(`${what}: ${after.length}`, 'ok', { action: { label: 'Отменить', run: () => {

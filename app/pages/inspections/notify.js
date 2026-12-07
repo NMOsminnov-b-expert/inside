@@ -13,7 +13,7 @@
 // и в WhatsApp или на почту (развилка канала, ТЗ 8.3); «прочитано» — у
 // учётной записи менеджера.
 import {
-  allAssignments, isLive, dayReport, profileOf, workdayOf, poaDaysLeft, stallOf, reportTime, eventsOf, allCadRequests, cadKindLabel, deadlineOf,
+  allAssignments, isLive, dayReport, profileOf, workdayOf, firedOn, firedConflict, poaDaysLeft, stallOf, reportTime, eventsOf, allCadRequests, cadKindLabel, deadlineOf,
 } from '../../kernel/inspections.js';
 import { allResults } from '../../kernel/inspectionResults.js';
 import { earlyOf } from '../../kernel/earlyInspection.js';
@@ -44,6 +44,8 @@ export const NOTE_KINDS = [
   { key: 'earlySent', label: 'Досрочно направлен на осмотр', tone: 'ok' },
   { key: 'earlyEdited', label: 'Досрочное направление изменено', tone: 'warn' },
   { key: 'earlyCancelled', label: 'Досрочное направление отозвано', tone: 'warn' },
+  // Назначения на дни с даты увольнения — переназначить или снять (пользователь 07.12.2026).
+  { key: 'fired', label: 'Назначения после увольнения', tone: 'off' },
   // Осмотрщика передали другому регионалу — новому нужна сводка по нему (пользователь 24.11.2026).
   { key: 'transferred', label: 'Осмотрщик передан', tone: 'ok' },
 ];
@@ -75,6 +77,17 @@ export function notifications(all, people, days = 7) {
   });
 
   const since = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return isoDay(d); })();
+  // Назначения уволенного на дни с даты увольнения (без даты — с сегодняшнего дня): по человеку одним делом.
+  const fired = new Map();
+  allAssignments().forEach((a) => {
+    if (firedConflict(a)) fired.set(a.person, [...(fired.get(a.person) || []), a]);
+  });
+  fired.forEach((list, person) => {
+    const fd = profileOf(person).firedDate;
+    push({ kind: 'fired', person, date: fd || today, ref: list.map((a) => a.id).sort().join(','),
+      text: `${list.length} ${plural(list.length, 'назначение', 'назначения', 'назначений')}${fd ? ` с ${ddmm(fd)}` : ''} — переназначить или снять`,
+      go: { reassign: person, ids: list.map((a) => a.id) } });
+  });
   allAssignments().forEach((a) => {
     if (!isLive(a)) return;
     // Пропущен выезд: день прошёл, осмотр не начат.
@@ -94,7 +107,7 @@ export function notifications(all, people, days = 7) {
     // Плановая дата — на отпуске, больничном или выходном.
     if (a.plannedAt && a.plannedAt >= today) {
       const w = workdayOf(a.person, a.plannedAt);
-      if (!w.ok) push({ kind: 'absence', person: a.person, date: a.plannedAt, ref: a.id, text: `${titleOf(a)} — ${w.reason}`, go: { assign: a.id } }, a);
+      if (!w.ok && !firedOn(a.person, a.plannedAt)) push({ kind: 'absence', person: a.person, date: a.plannedAt, ref: a.id, text: `${titleOf(a)} — ${w.reason}`, go: { assign: a.id } }, a);
     }
   });
 
