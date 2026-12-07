@@ -2239,9 +2239,11 @@ body[data-page="inspections"] .ip-sec-head h3{margin:0}
 /* Календарь дат назначения (datePick.js, 07.12.2026): окно у поля, в <body>; дни — по графику осмотрщика панели.
    Своя кнопка браузера у этих полей скрыта — календарь открывается щелчком по полю. */
 body[data-page="inspections"] .ip-pane input[data-ip-f-date]::-webkit-calendar-picker-indicator,
-body[data-page="inspections"] .ip-pane input[data-ip-lay]::-webkit-calendar-picker-indicator{display:none}
+body[data-page="inspections"] .ip-pane input[data-ip-lay]::-webkit-calendar-picker-indicator,
+body[data-page="inspections"] .ip-pane input[data-ip-f-deadline]::-webkit-calendar-picker-indicator{display:none}
 body[data-page="inspections"] .ip-pane input[data-ip-f-date],
-body[data-page="inspections"] .ip-pane input[data-ip-lay]{cursor:pointer}
+body[data-page="inspections"] .ip-pane input[data-ip-lay],
+body[data-page="inspections"] .ip-pane input[data-ip-f-deadline]{cursor:pointer}
 .ip-dp{position:fixed;z-index:460;width:272px;padding:8px 10px 10px;background:var(--panel);border:1px solid var(--line);
   border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.18);font-size:12.5px;color:var(--ink)}
 .ip-dp header{display:flex;align-items:center;justify-content:space-between;gap:6px}

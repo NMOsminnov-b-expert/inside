@@ -3708,13 +3708,15 @@ export function mountInspections(host) {
   // Календарь дат назначения: дни окрашены по графику осмотрщика панели, рамкой — крайний срок (общий из поля
   // «Крайний срок», у строки раскладки — свой срок объекта).
   const datePick = bindDatePick(scope, {
-    selector: '.ip-pane [data-ip-f-date], .ip-pane [data-ip-lay]',
+    selector: '.ip-pane [data-ip-f-date], .ip-pane [data-ip-lay], .ip-pane [data-ip-f-deadline]',
     ctx: (el) => {
       const pane = el.closest('.ip-pane');
       const p = pane && pane.querySelector('[data-ip-f-person]');
       const dlF = pane && pane.querySelector('[data-ip-f-deadline]');
       const lay = el.dataset.ipLay;
       const own = lay ? deadlineOf(...lay.split('|')) : '';
+      // У самого поля «Крайний срок» рамки срока нет — выбранный день и так выделен.
+      if (el === dlF) return { person: p ? p.value : '', deadline: '' };
       return { person: p ? p.value : '', deadline: (dlF && dlF.value) || own || '' };
     },
   });
