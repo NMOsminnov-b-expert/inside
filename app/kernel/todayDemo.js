@@ -157,15 +157,17 @@ function topUp() {
     rec.early = { state: 'sent', oiIds: [], note: NOTES[i], by, at, log: [{ kind: 'sent', text: 'весь объект', by, at }] };
     quiet('records.civil', rec);
   });
-  // Сроки осмотра — у объектов очереди без назначений: три прошедших (раздел «Срок осмотра прошёл»).
-  // Ближайших нет: раздел «в ближайшие 3 дня» снят 07.12.2026.
-  const queued = S.filter((s) => s.typeId !== 'vehicle' && s.status === 'Удостоверен по документам' && noAssign(s)
-    && !deadlines.some((d) => d.id === s.typeId + '|' + s.id));
-  [['late', [-2, -5, -9]]].forEach(([kind, ks]) => ks.forEach((k, i) => {
+  // Прошедший крайний срок — у объектов, назначенных закреплённым осмотрщикам и ещё не осмотренных (раздел «Срок
+  // осмотра прошёл»; срок ставится при назначении — пользователь 07.12.2026).
+  const dlSeen = new Set(deadlines.map((d) => d.id));
+  const liveDl = assignments.filter((a) => mine(a) && isLive(a) && !taken.has(a.id))
+    .filter((a) => { const k = a.typeId + '|' + a.ocId; if (dlSeen.has(k)) return false; dlSeen.add(k); return true; });
+  [['overA', [-2, -5, -9]]].forEach(([kind, ks]) => ks.forEach((k, i) => {
     const slot = `${kind}-${i}`;
     if (deadlines.some((d) => d.demoTd === slot)) return;
-    const s = queued.shift();
-    if (!s) return;
+    const a = liveDl.shift();
+    if (!a) return;
+    const s = { typeId: a.typeId, id: a.ocId };
     const d = { id: s.typeId + '|' + s.id, date: isoK(k), by: BY, at: atK(-10, 10), demo: true, demoTd: slot };
     deadlines.push(d);
     quiet('inspections.deadlines', d);

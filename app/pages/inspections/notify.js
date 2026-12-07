@@ -13,10 +13,9 @@
 // и в WhatsApp или на почту (развилка канала, ТЗ 8.3); «прочитано» — у
 // учётной записи менеджера.
 import {
-  allAssignments, isLive, dayReport, profileOf, workdayOf, poaDaysLeft, stallOf, reportTime, eventsOf, allCadRequests, cadKindLabel,
+  allAssignments, isLive, dayReport, profileOf, workdayOf, poaDaysLeft, stallOf, reportTime, eventsOf, allCadRequests, cadKindLabel, deadlineOf,
 } from '../../kernel/inspections.js';
 import { allResults } from '../../kernel/inspectionResults.js';
-import { queueBase } from './model.js';
 import { earlyOf } from '../../kernel/earlyInspection.js';
 import { loadTask } from '../inspection/tasks.js';
 import { plural } from '../../kernel/fmt.js';
@@ -28,7 +27,7 @@ export const NOTE_KINDS = [
   { key: 'missed', label: 'Пропущен выезд', tone: 'off' },
   { key: 'skipped', label: 'Снято с дня осмотрщиком', tone: 'off' },
   { key: 'offPlan', label: 'Взято не по плану', tone: 'warn' },
-  { key: 'overdue', label: 'Срок объекта прошёл', tone: 'off' },
+  { key: 'overdue', label: 'Крайний срок прошёл', tone: 'off' },
   { key: 'stalled', label: 'Назначение зависло', tone: 'warn' },
   { key: 'poa', label: 'Доверенность', tone: 'warn' },
   { key: 'absence', label: 'План на отсутствие', tone: 'warn' },
@@ -85,6 +84,13 @@ export function notifications(all, people, days = 7) {
     // Зависло — кроме не начатых с прошедшей датой: те уже «пропущен выезд».
     const st = a.state === 'assigned' && a.plannedAt && a.plannedAt < today ? '' : stallOf(a);
     if (st) push({ kind: 'stalled', person: a.person, date: today, ref: a.id, text: `${titleOf(a)} — ${st}`, go: { assign: a.id } }, a);
+    // Крайний срок осмотра прошёл, осмотр не завершён (пользователь 07.12.2026: «срок осмотра прошел — для
+    // назначенных срок прошел... а не к назначению»; срок ставится при назначении вместе с плановой датой).
+    const dl = deadlineOf(a.typeId, a.ocId);
+    if (dl && dl < today) {
+      push({ kind: 'overdue', person: a.person, date: dl, ref: a.id,
+        text: `${titleOf(a)} — срок ${ddmm(dl)}${a.plannedAt ? `, план ${ddmm(a.plannedAt)}` : ', без плановой даты'}`, go: { assign: a.id } }, a);
+    }
     // Плановая дата — на отпуске, больничном или выходном.
     if (a.plannedAt && a.plannedAt >= today) {
       const w = workdayOf(a.person, a.plannedAt);
@@ -112,11 +118,6 @@ export function notifications(all, people, days = 7) {
     }
     if (e.kind === 'carried' && !e.failed) push({ kind: 'carried', person: e.person, date: e.at ? String(e.at).slice(0, 10) : e.date, ref: e.id, text: `${titleOf(e)} — ${e.text}`, go: { assign: e.assignId } }, e);
     if (e.kind === 'taken') push({ kind: 'offPlan', person: e.person, date: e.date, ref: e.id, text: `${titleOf(e)} — план был ${e.was ? ddmm(e.was) : 'без даты'}`, go: { assign: e.assignId } }, e);
-  });
-
-  // Срок осмотра объекта (ставит менеджер) прошёл, объект не осмотрен.
-  queueBase(all).forEach((s) => {
-    if (s.deadline && s.deadline < today) push({ kind: 'overdue', person: '', date: s.deadline, ref: s.typeId + '|' + s.id, text: `${s.title} — срок ${ddmm(s.deadline)}`, go: { queue: s.typeId + '|' + s.id }, obj: s.typeId + '|' + s.id });
   });
 
   // Передача осмотрщика другому регионалу (журнал профиля managerLog, kernel/inspections.js saveProfile): уведомление

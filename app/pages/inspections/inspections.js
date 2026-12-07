@@ -3016,7 +3016,6 @@ export function mountInspections(host) {
       mine, ofMine, objOf, active,
       // Досрочно направленные ЦОД и ещё не назначенные (аудит 24.11.2026); новые сверху.
       earlyQ: q0.filter((s) => s.early && s.cov.state === 'none').sort((x, y) => String(y.sentAt || '').localeCompare(String(x.sentAt || ''))),
-      // Срок в ближайшие три дня — без прошедших: те — в «Срок осмотра прошёл» (было в двух разделах сразу).
       overdue: kind('overdue'), stalled: kind('stalled'), missed: kind('missed'), absence: kind('absence'),
       noMorning: kind('noMorning').filter((n) => n.date === todayD), noEvening: kind('noEvening'), poa: kind('poa'),
       retake: kind('retake'), cadGot: kind('cadGot'),
@@ -3122,7 +3121,7 @@ export function mountInspections(host) {
       // Раздела «Срок осмотра — в ближайшие 3 дня» нет (пользователь 07.12.2026: «Регионал не ставит сам себе срок...
       // При назначении есть 2 срока. Плановая дата осмотра и крайний для осмотра (НЕ ДЛЯ НАЗНАЧЕНИЯ) срок… блок
       // непонятно откуда. Убираем»): он собирался из сроков объектов очереди, до назначения.
-      sec('overdue', G_DUE, 'Срок осмотра прошёл', L.overdue, noteRow, 'Объектов с прошедшим сроком нет.', nText),
+      sec('overdue', G_DUE, 'Срок осмотра прошёл', L.overdue, noteRow, 'Назначений с прошедшим крайним сроком нет.', nText),
       sec('missed', G_DUE, 'Выезд был в плане — осмотр не начат', L.missed, noteRow, 'Пропущенных выездов нет.', nText),
       sec('stalled', G_DUE, 'Назначено давно — осмотр не идёт', L.stalled, noteRow, 'Таких назначений нет.', nText),
       sec('absence', G_DUE, 'Выезд назначен на день отсутствия', L.absence, noteRow, 'Выездов на дни отсутствия нет.', nText),
