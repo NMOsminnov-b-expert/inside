@@ -47,9 +47,24 @@ export function bindPhotoPop(scope) {
     return fit === 'width' ? stage.clientWidth / w : Math.min(stage.clientWidth / w, stage.clientHeight / h);
   };
 
+  // Сдвиг — в пределах снимка, как прокрутка у просмотрщика (пользователь 07.12.2026: «почему я могу ушуршать
+  // там в казахстан? Нет ограничений по прокрутке»): край снимка не отходит от края окна; меньше окна — по центру.
+  const clamp = (s) => {
+    const stage = $('[data-pp-stage]');
+    const img = $('[data-pp-img]');
+    const side = st.rot % 180 !== 0;
+    const w = ((side ? img.naturalHeight : img.naturalWidth) || 0) * s;
+    const h = ((side ? img.naturalWidth : img.naturalHeight) || 0) * s;
+    const mx = Math.max(0, (w - stage.clientWidth) / 2);
+    const my = Math.max(0, (h - stage.clientHeight) / 2);
+    st.tx = Math.max(-mx, Math.min(mx, st.tx));
+    st.ty = Math.max(-my, Math.min(my, st.ty));
+  };
+
   const apply = () => {
     if (!pop) return;
     const s = baseScale() * st.z / 100;
+    clamp(s);
     $('[data-pp-img]').style.transform = `translate(-50%, -50%) translate(${st.tx}px, ${st.ty}px) rotate(${st.rot}deg) scale(${s})`;
     $('[data-pp-zoom]').textContent = `${Math.round(st.z)}%`;
     pop.querySelectorAll('[data-pp-fit]').forEach((b) => { const on = b.dataset.ppFit === fit; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
