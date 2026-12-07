@@ -2235,3 +2235,47 @@ body[data-page="inspections"] .ip-assign-who .ip-aroute .ip-late{margin-left:4px
 /* Заголовок блока панели с действием справа — «Объекты по дням» и «Разложить заново» (пользователь 07.12.2026: «её прибило влево»). */
 body[data-page="inspections"] .ip-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
 body[data-page="inspections"] .ip-sec-head h3{margin:0}
+
+/* Календарь дат назначения (datePick.js, 07.12.2026): окно у поля, в <body>; дни — по графику осмотрщика панели.
+   Своя кнопка браузера у этих полей скрыта — календарь открывается щелчком по полю. */
+body[data-page="inspections"] .ip-pane input[data-ip-f-date]::-webkit-calendar-picker-indicator,
+body[data-page="inspections"] .ip-pane input[data-ip-lay]::-webkit-calendar-picker-indicator{display:none}
+body[data-page="inspections"] .ip-pane input[data-ip-f-date],
+body[data-page="inspections"] .ip-pane input[data-ip-lay]{cursor:pointer}
+.ip-dp{position:fixed;z-index:460;width:272px;padding:8px 10px 10px;background:var(--panel);border:1px solid var(--line);
+  border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.18);font-size:12.5px;color:var(--ink)}
+.ip-dp header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ip-dp header b{font-size:13px}
+.ip-dp-nav{width:28px;height:28px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:16px;color:var(--ink-label);cursor:pointer;
+  transition:background .15s,transform .1s}
+.ip-dp-nav:hover{background:var(--fill-hover)}
+.ip-dp-nav:active{transform:scale(.92)}
+.ip-dp-who{margin:0 0 4px;font-size:11.5px;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ip-dp-grid{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:2px}
+.ip-dp-grid th{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;padding:0 0 2px}
+.ip-dp-grid td{padding:0}
+.ip-dp-d{position:relative;display:block;width:100%;height:30px;border:1px solid transparent;border-radius:7px;background:var(--fill-head);
+  font:inherit;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);cursor:pointer;
+  transition:background .15s,border-color .15s,transform .1s}
+.ip-dp-d:hover:not(:disabled){border-color:var(--blue-500)}
+.ip-dp-d:active:not(:disabled){transform:scale(.94)}
+.ip-dp-d:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(22,104,201,.35)}
+.ip-dp-d.k-work{background:var(--teal-50);color:var(--teal-700)}
+.ip-dp-d.k-off{background:color-mix(in srgb,var(--ink-faint) 20%,#fff);color:var(--ink-faint);font-weight:500}
+.ip-dp-d.k-away{background:var(--amber-50);color:var(--amber-700)}
+.ip-dp-d.k-none{background:var(--fill-head);color:var(--ink-faint);font-weight:500;text-decoration:line-through}
+.ip-dp-d.out{opacity:.5}
+.ip-dp-d.today{border-color:var(--ink-label)}
+.ip-dp-d.dl{border:2px solid var(--red-600)}
+.ip-dp-d.sel{background:var(--blue-600);border-color:var(--blue-600);color:#fff}
+.ip-dp-d:disabled{opacity:.35;cursor:default}
+.ip-dp-d i{position:absolute;top:1px;right:3px;font-style:normal;font-size:9.5px;font-weight:700;line-height:1;color:var(--blue-700)}
+.ip-dp-d.sel i{color:#fff}
+.ip-dp-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 0;font-size:11px;color:var(--muted)}
+.ip-dp-legend span{display:inline-flex;align-items:center;gap:4px}
+.ip-dp-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--line-soft)}
+.ip-dp-legend i.k-work{background:var(--teal-50);border-color:var(--teal-100)}
+.ip-dp-legend i.k-off{background:color-mix(in srgb,var(--ink-faint) 20%,#fff)}
+.ip-dp-legend i.k-away{background:var(--amber-50);border-color:var(--amber-100)}
+.ip-dp-legend i.k-dl{border:2px solid var(--red-600)}
+.ip-dp-legend b{font-size:9.5px;color:var(--blue-700)}

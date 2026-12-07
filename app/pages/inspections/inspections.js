@@ -62,6 +62,7 @@ import { docRequestsToReview, updateDocRequest, approveDocRequest, rejectDocRequ
 import { inventoryById, inventoryReportSheets } from '../../kernel/inventories.js';
 import { inspectionObjBrief } from '../../kernel/inspectionTab.js';
 import { sideResize } from '../../kernel/sideResize.js';
+import { bindDatePick } from './datePick.js';
 
 // Строки таблиц — порциями: очередь на 20 000 записей — больше тысячи строк.
 const STEP = 200;
@@ -3600,6 +3601,7 @@ export function mountInspections(host) {
     if (back && !current && back.current) current = back.current;
     if (grid) { gridState = grid.state(); grid.destroy(); grid = null; }
     hidePop();
+    datePick.hide();
     destroyStats();
     all = summaries();
     people = inspectorRows(all);
@@ -3703,6 +3705,19 @@ export function mountInspections(host) {
   }
 
   const hidePop = bindCalendarPopover(scope);
+  // Календарь дат назначения: дни окрашены по графику осмотрщика панели, рамкой — крайний срок (общий из поля
+  // «Крайний срок», у строки раскладки — свой срок объекта).
+  const datePick = bindDatePick(scope, {
+    selector: '.ip-pane [data-ip-f-date], .ip-pane [data-ip-lay]',
+    ctx: (el) => {
+      const pane = el.closest('.ip-pane');
+      const p = pane && pane.querySelector('[data-ip-f-person]');
+      const dlF = pane && pane.querySelector('[data-ip-f-deadline]');
+      const lay = el.dataset.ipLay;
+      const own = lay ? deadlineOf(...lay.split('|')) : '';
+      return { person: p ? p.value : '', deadline: (dlF && dlF.value) || own || '' };
+    },
+  });
   const keepFocus = (sel) => {
     const el = scope.$(sel);
     const pos = el ? el.selectionStart : 0;
@@ -4920,6 +4935,7 @@ export function mountInspections(host) {
       scene.dead = true;
       destroyStats();
       hidePop();
+      datePick.destroy();
       window.removeEventListener('resize', onResize);
       barObs.disconnect();
       islesObs.disconnect();
