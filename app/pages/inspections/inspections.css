@@ -2413,3 +2413,23 @@ body[data-page="inspections"] .ip-hside > .ip-hmap{flex:1 1 auto;min-height:240p
   body[data-page="inspections"] .ip-psplit{flex-direction:column}
   body[data-page="inspections"] .ip-psplit.side .ip-hside{flex-basis:auto;align-self:stretch;position:static;height:420px}
 }
+
+/* Состав назначения по объектам и осмотрщикам (07.12.2026): строка объекта сворачивается, в ней — что отмечено;
+   у осмотрщика — цветная метка того же цвета, что его дом на карте. */
+body[data-page="inspections"] .ip-tgts{display:flex;flex-direction:column;gap:6px}
+body[data-page="inspections"] .ip-tgt-fold{border-radius:8px;background:var(--fill-head)}
+body[data-page="inspections"] .ip-tgt-fold > summary{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;list-style:none;font-size:13px;font-weight:600;color:var(--ink)}
+body[data-page="inspections"] .ip-tgt-fold > summary::-webkit-details-marker{display:none}
+body[data-page="inspections"] .ip-tgt-fold > summary .ell{flex:1 1 auto;min-width:0}
+body[data-page="inspections"] .ip-tgt-fold > summary .ip-fold-n{flex:none;font-weight:500;color:var(--muted);font-size:12px}
+body[data-page="inspections"] .ip-tgt-fold > summary:hover{background:var(--blue-50);border-radius:8px}
+body[data-page="inspections"] .ip-tgt-fold[open] > summary{color:var(--blue-700)}
+body[data-page="inspections"] .ip-tgt-fold > .ip-scope{padding:4px 10px 10px;background:var(--panel);border-radius:0 0 8px 8px}
+body[data-page="inspections"] .ip-set-h{display:flex;align-items:center;gap:8px}
+body[data-page="inspections"] .ip-set-h i{flex:none;width:10px;height:10px;border-radius:999px;background:#54718f}
+body[data-page="inspections"] .ip-set-h i.h1{background:#0f766e}
+body[data-page="inspections"] .ip-set-h i.h2{background:#7c3aed}
+body[data-page="inspections"] .ip-set-h i.h3{background:#b45309}
+body[data-page="inspections"] .ip-set-h i.h4{background:#be185d}
+body[data-page="inspections"] .ip-coset{display:flex;flex-direction:column;gap:8px}
+body[data-page="inspections"] .ip-coset + .ip-coset{margin-top:14px}

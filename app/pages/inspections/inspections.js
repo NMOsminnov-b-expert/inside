@@ -3807,7 +3807,39 @@ export function mountInspections(host) {
   // комментарий) переживает перерисовку, если панель показывает то же самое:
   // выбор осмотрщика или дня в полосе перестраивает панель и не должен
   // сбрасывать уже отмеченное (найдено проверкой 12.10.2026).
-  const FORM = '.ip-pane [data-ip-f-oi], .ip-pane [data-ip-f-doc], .ip-pane [data-ip-f-inv], .ip-pane [data-ip-f-whole]';
+  const FORM = '.ip-pane [data-ip-f-oi], .ip-pane [data-ip-f-doc], .ip-pane [data-ip-f-inv], .ip-pane [data-ip-f-whole], .ip-pane [data-ip-same]';
+  // Ключ отметки — область «осмотрщик§объект» и поле: у каждого объекта и осмотрщика свой состав.
+  const formKey = (el) => `${(el.closest('[data-ip-scope]') || { dataset: {} }).dataset.ipScope || ''}#${el.getAttribute('data-ip-f-oi') || el.getAttribute('data-ip-f-doc') || el.getAttribute('data-ip-f-inv')
+    || (el.hasAttribute('data-ip-same') ? 'same|' + el.getAttribute('data-ip-same') : 'whole')}`;
+  // Видимость частей формы по отметкам: список ОИ, часть описи, номера позиций, свой состав «вместе с».
+  const syncForm = () => {
+    scope.$$('.ip-pane [data-ip-scope]').forEach((box) => {
+      const whole = box.querySelector('[data-ip-f-whole]');
+      const list = box.querySelector('.ip-oi');
+      if (list && whole) list.hidden = whole.checked;
+      box.querySelectorAll('[data-ip-f-inv]').forEach((el) => {
+        const b = box.querySelector(`[data-ip-invpart-box="${CSS.escape(el.dataset.ipFInv)}"]`);
+        if (b) b.hidden = !el.checked;
+      });
+      box.querySelectorAll('[data-ip-f-invpart]').forEach((el) => {
+        const r = box.querySelector(`[data-ip-f-invrange="${CSS.escape(el.dataset.ipFInvpart)}"]`);
+        if (r) r.hidden = !el.value.startsWith('range|');
+      });
+      scopeSumOf(box);
+    });
+    scope.$$('.ip-pane [data-ip-same]').forEach((el) => { const b = el.closest('[data-ip-coset]').querySelector('.ip-coset-body'); if (b) b.hidden = el.checked; });
+  };
+  // Строка объекта в составе: что отмечено — по форме.
+  const scopeSumOf = (box) => {
+    const n = box.parentElement && box.parentElement.querySelector(':scope > summary [data-ip-scope-n]');
+    if (!n) return;
+    const whole = box.querySelector('[data-ip-f-whole]');
+    const oi = box.querySelectorAll('[data-ip-f-oi]:checked').length;
+    const docs = box.querySelectorAll('[data-ip-f-doc]:checked').length;
+    const inv = box.querySelectorAll('[data-ip-f-inv]:checked').length;
+    const invOnly = !whole && !box.querySelector('.ip-fold');
+    n.textContent = [whole ? (whole.checked ? 'объект целиком' : `ОИ ${oi}`) : '', invOnly ? '' : `док. ${docs}`, !invOnly && inv ? `описей ${inv}` : ''].filter(Boolean).join(' · ');
+  };
   // anchor — поле, которое человек только что тронул: после перерисовки оно
   // остаётся на том же месте экрана. Иначе блок выше (например, «Кто поедет»,
   // пересчитанный под новую дату) менял высоту, и поле уезжало из-под руки
@@ -3816,32 +3848,24 @@ export function mountInspections(host) {
     const keep = ['.ip-scroll', '.ip-people-list', '.ip-card-body', '.ip-pscroll', '.ip-pane .ip-pane-body'].map((s) => [s, scope.$(s) ? scope.$(s).scrollTop : 0]);
     const at = anchor && scope.$(anchor) ? scope.$(anchor).getBoundingClientRect().top : null;
     const key = draft.key;
-    const form = scope.$$(FORM).map((el) => [el.getAttribute('data-ip-f-oi') || el.getAttribute('data-ip-f-doc') || el.getAttribute('data-ip-f-inv') || 'whole', el.checked]);
+    const form = scope.$$(FORM).map((el) => [formKey(el), el.checked]);
+    const opened = new Set(scope.$$('.ip-pane details[open]').map((d) => d.querySelector('[data-ip-scope]') ? d.querySelector('[data-ip-scope]').dataset.ipScope + '|' + d.className : ''));
     const note = scope.$('[data-ip-f-note]') ? scope.$('[data-ip-f-note]').value : null;
     // Часть описи и номера позиций — тоже переживают перерисовку (выбор осмотрщика или дня).
-    const partKey = (el) => (el.dataset.ipFInvpart ? 'p|' + el.dataset.ipFInvpart : 'r|' + el.dataset.ipFInvrange);
+    const partKey = (el) => `${(el.closest('[data-ip-scope]') || { dataset: {} }).dataset.ipScope || ''}#${el.dataset.ipFInvpart ? 'p|' + el.dataset.ipFInvpart : 'r|' + el.dataset.ipFInvrange}`;
     const parts = scope.$$('.ip-pane [data-ip-f-invpart], .ip-pane [data-ip-f-invrange]').map((el) => [partKey(el), el.value]);
     render();
     if (draft.key === key && form.length) {
       const was = new Map(form);
       scope.$$(FORM).forEach((el) => {
-        const k = el.getAttribute('data-ip-f-oi') || el.getAttribute('data-ip-f-doc') || el.getAttribute('data-ip-f-inv') || 'whole';
+        const k = formKey(el);
         if (was.has(k) && !el.disabled) el.checked = was.get(k);
       });
-      const box = scope.$('.ip-oi');
-      const whole = scope.$('[data-ip-f-whole]');
-      if (box && whole) box.hidden = whole.checked;
       if (note !== null && scope.$('[data-ip-f-note]')) scope.$('[data-ip-f-note]').value = note;
       const pv = new Map(parts);
       scope.$$('.ip-pane [data-ip-f-invpart], .ip-pane [data-ip-f-invrange]').forEach((el) => { if (pv.has(partKey(el))) el.value = pv.get(partKey(el)); });
-      scope.$$('.ip-pane [data-ip-f-inv]').forEach((el) => {
-        const b = scope.$(`[data-ip-invpart-box="${CSS.escape(el.dataset.ipFInv)}"]`);
-        if (b) b.hidden = !el.checked;
-      });
-      scope.$$('.ip-pane [data-ip-f-invpart]').forEach((el) => {
-        const r = scope.$(`[data-ip-f-invrange="${CSS.escape(el.dataset.ipFInvpart)}"]`);
-        if (r) r.hidden = !el.value.startsWith('range|');
-      });
+      scope.$$('.ip-pane details').forEach((d) => { const b = d.querySelector('[data-ip-scope]'); if (b && opened.has(b.dataset.ipScope + '|' + d.className)) d.open = true; });
+      syncForm();
     }
     keep.forEach(([s, y]) => { if (scope.$(s)) scope.$(s).scrollTop = y; });
     const moved = at !== null && scope.$(anchor);
@@ -4176,14 +4200,14 @@ export function mountInspections(host) {
   });
   // Часть описи в форме назначения — видна у отмеченной описи; «Позиции по номерам» — поле номеров.
   scope.on('change', '.ip-pane [data-ip-f-inv]', (e, el) => {
-    const box = scope.$(`[data-ip-invpart-box="${CSS.escape(el.dataset.ipFInv)}"]`);
+    const box = (el.closest('[data-ip-scope]') || document).querySelector(`[data-ip-invpart-box="${CSS.escape(el.dataset.ipFInv)}"]`);
     if (box) box.hidden = !el.checked;
     const fold = el.closest('details');
     const n = fold && fold.querySelector('.ip-fold-n');
     if (n) n.textContent = `отмечено ${fold.querySelectorAll('[data-ip-f-inv]:checked').length} из ${fold.querySelectorAll('[data-ip-f-inv]').length}`;
   });
   scope.on('change', '[data-ip-f-invpart]', (e, el) => {
-    const inp = scope.$(`[data-ip-f-invrange="${CSS.escape(el.dataset.ipFInvpart)}"]`);
+    const inp = (el.closest('[data-ip-scope]') || document).querySelector(`[data-ip-f-invrange="${CSS.escape(el.dataset.ipFInvpart)}"]`);
     if (inp) { inp.hidden = !el.value.startsWith('range|'); if (!inp.hidden) inp.focus(); }
   });
   // Только видимые: срез и выбранный вид (аудит 24.11.2026 — метились и скрытые отбором).
@@ -4892,6 +4916,7 @@ export function mountInspections(host) {
   // Выбор человека из подбора ставит его лучший день, если дата ещё не выбрана.
   scope.on('click', '[data-ip-pick-person]', (e, b) => {
     draft.person = b.dataset.ipPickPerson;
+    draft.co = (draft.co || []).filter((p) => p !== draft.person);
     if (!draft.date && b.dataset.ipPickDay) draft.date = b.dataset.ipPickDay;
     redraw();
   });
@@ -4968,7 +4993,10 @@ export function mountInspections(host) {
   scope.on('click', '[data-ip-unpick]', (e, b) => { checked.delete(b.dataset.ipUnpick); redraw(); });
 
   // --- панель назначения ---
-  scope.on('change', '[data-ip-f-whole]', (e, el) => { const box = scope.$('.ip-oi'); if (box) box.hidden = el.checked; });
+  scope.on('change', '[data-ip-f-whole]', (e, el) => { const box = el.closest('[data-ip-scope]').querySelector('.ip-oi'); if (box) box.hidden = el.checked; });
+  // Состав по объекту — строка с отмеченным обновляется сразу; «Тот же состав» — свой состав «вместе с» скрыт.
+  scope.on('change', '.ip-pane [data-ip-scope] input', (e, el) => scopeSumOf(el.closest('[data-ip-scope]')));
+  scope.on('change', '[data-ip-same]', (e, el) => { const b = el.closest('[data-ip-coset]').querySelector('.ip-coset-body'); if (b) b.hidden = el.checked; });
   // «Привести к составу» — отметить ОИ досрочного направления (пусто — объект целиком); сохраняет регионал кнопкой панели.
   scope.on('click', '[data-ip-early-sync]', (e, b) => {
     const ids = new Set(b.dataset.ipEarlySync.split(',').filter(Boolean));

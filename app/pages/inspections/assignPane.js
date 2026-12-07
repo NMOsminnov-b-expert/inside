@@ -58,7 +58,7 @@ function coHTML(people, person, co, listed = false) {
     ${co.length ? `<div class="ip-co">${co.map((p) => `<span class="ip-co-chip" data-ip-co="${esc(p)}">${esc(p)}<button type="button" class="ip-x" data-ip-co-x="${esc(p)}" aria-label="Убрать: ${esc(p)}" title="Убрать">×</button></span>`).join('')}</div>` : ''}
     ${listed ? '' : `<select class="select" id="ip-f-co" data-ip-co-add><option value="">+ осмотрщик</option>
       ${rest.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}${p.live ? ` · в работе ${p.live}` : ''}</option>`).join('')}</select>`}
-    ${co.length ? '<p class="ip-hint">Каждому — своё назначение с тем же составом ОИ.</p>' : ''}</div>`;
+    ${co.length ? '<p class="ip-hint">Каждому — своё назначение; состав — ниже, у каждого свой.</p>' : ''}</div>`;
 }
 
 function whoWhen(people, person, date, plan, targets = [], co = null) {
@@ -123,7 +123,9 @@ const briefHTML = (o) => {
   return parts.length ? `<small class="ip-oi-brief">${parts.join(' · ')}</small>` : '';
 };
 
-function contentsHTML(c, pick, prev) {
+// sid — область «осмотрщик§объект» (у выбранного осмотрщика имя пустое); ns — приставка id полей области.
+function contentsHTML(c, pick, prev, sid, ns = '0') {
+  const wrap = (html) => `<div class="ip-scope" data-ip-scope="${esc(sid)}">${html}</div>`;
   const whole = !pick.oi.size;
   const oi = c.oi.length ? `<section class="ip-sec">
       <h3>Что осмотреть</h3>
@@ -153,21 +155,46 @@ function contentsHTML(c, pick, prev) {
       .map((v) => [by, String(v), `${PART_KINDS.find((k) => k.key === by).label}: ${v}`])), ['range', '', 'Позиции по номерам…']];
     const cur = p.by === 'range' ? 'range|' : `${p.by}|${(p.values || [])[0] || ''}`;
     return `<div class="ip-invpart" ${pick.inv.has(d.id) ? '' : 'hidden'} data-ip-invpart-box="${esc(d.id)}">
-      <label class="ip-invpart-l" for="ip-ip-${esc(d.id)}">Часть описи</label>
-      <select class="select" id="ip-ip-${esc(d.id)}" data-ip-f-invpart="${esc(d.id)}">${opts.map(([by, v, l]) => `<option value="${esc(by + '|' + v)}" ${cur === by + '|' + v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <label class="ip-invpart-l" for="ip-ip-${ns}-${esc(d.id)}">Часть описи</label>
+      <select class="select" id="ip-ip-${ns}-${esc(d.id)}" data-ip-f-invpart="${esc(d.id)}">${opts.map(([by, v, l]) => `<option value="${esc(by + '|' + v)}" ${cur === by + '|' + v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <input class="input" data-ip-f-invrange="${esc(d.id)}" placeholder="Например: 1-20, 35" aria-label="Номера позиций" value="${esc(p.by === 'range' ? (p.values || []).join(', ') : '')}" ${p.by === 'range' ? '' : 'hidden'}>
       ${holders.length ? `<p class="ip-hint">Уже у: ${holders.map((h) => `${esc(h.person)} (${esc(partLabel(h.part))})`).join('; ')}</p>` : ''}
     </div>`;
   };
   // Назначение описи без объекта: опись — весь состав, раскрыта; документов нет.
   if (c.inv) {
-    return `<section class="ip-sec"><h3>Опись</h3>${c.inventories.map((d) => docLine(d, pick.inv.has(d.id), 'data-ip-f-inv') + invPart(d)).join('')}</section>`;
+    return wrap(`<section class="ip-sec"><h3>Опись</h3>${c.inventories.map((d) => docLine(d, pick.inv.has(d.id), 'data-ip-f-inv') + invPart(d)).join('')}</section>`);
   }
   const inv = `<details class="ip-sec ip-fold" ${Object.keys(parts).length ? 'open' : ''}><summary><h3>Описи</h3><span class="ip-fold-n">${c.inventories.length ? `отмечено ${pick.inv.size} из ${c.inventories.length}` : 'нет'}</span></summary>
       ${c.inventories.length ? c.inventories.map((d) => docLine(d, pick.inv.has(d.id), 'data-ip-f-inv') + invPart(d)).join('')
         : '<p class="ip-hint">У учреждения записи описей в базе нет.</p>'}
     </details>`;
-  return oi + docs + inv;
+  return wrap(oi + docs + inv);
+}
+
+// Состав по умолчанию: свободные ОИ (у свободного объекта — целиком), отмеченные по умолчанию документы, у описи — она сама.
+const defaultPick = (t, c) => ({ oi: new Set(freeOiIds(t.typeId, t.ocId)),
+  docs: new Set(c.groups.flatMap((g) => g.docs).filter((d) => d.def).map((d) => d.id)), inv: new Set(c.inv ? [t.ocId] : []) });
+const scopeSum = (c, pick) => [c.oi.length ? (pick.oi.size ? `ОИ ${pick.oi.size}` : 'объект целиком') : '',
+  c.inv ? '' : `док. ${pick.docs.size}`, pick.inv.size && !c.inv ? `описей ${pick.inv.size}` : ''].filter(Boolean).join(' · ');
+
+// Состав осмотрщика who по объектам (пользователь 07.12.2026: «при множественном выборе необходимо уметь указать, какие
+// ОИ осматриваем, какие доки прикрепляем и т.д. Функционал персонального назначения утерян»; ответ «И то, и другое» —
+// свой состав у каждого объекта и у каждого осмотрщика). Один объект — форма как есть; несколько — свёрнутой строкой
+// на объект, в строке — что отмечено.
+function setHTML(who, items, prev, pi) {
+  const sid = (t) => `${who}§${t.typeId}|${t.ocId}`;
+  if (items.length === 1) return contentsHTML(items[0].c, items[0].pick, prev, sid(items[0].t), `${pi}`);
+  return `<div class="ip-tgts">${items.map(({ t, c, pick }, i) => `<details class="ip-tgt-fold"><summary><span class="ell">${esc(t.title)}</span>
+      <span class="ip-fold-n" data-ip-scope-n>${scopeSum(c, pick)}</span></summary>${contentsHTML(c, pick, null, sid(t), `${pi}-${i}`)}</details>`).join('')}</div>`;
+}
+
+// «Вместе с»: у каждого добавленного — «Тот же состав» (по умолчанию), снят — свой состав по объектам.
+function coSetsHTML(co, main, items) {
+  return co.map((p, i) => `<div class="ip-coset" data-ip-coset="${esc(p)}">
+    <h3 class="ip-set-h"><i class="h${(i + 1) % 5}" aria-hidden="true"></i>${esc(p)}</h3>
+    <label class="ip-check"><input type="checkbox" data-ip-same="${esc(p)}" checked> Тот же состав<span class="ip-muted"> · ${esc(main || 'выбранный осмотрщик')}</span></label>
+    <div class="ip-coset-body" hidden>${setHTML(p, items.map((x) => ({ ...x, pick: defaultPick(x.t, x.c) })), null, i + 1)}</div></div>`).join('');
 }
 
 // target — { typeId, ocId, title, sub, eni }; targets — для нескольких;
@@ -180,6 +207,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
   }
 
   if (mode === 'many') {
+    const items = targets.map((t) => { const c = objectContents(t.typeId, t.ocId); return c ? { t, c, pick: defaultPick(t, c) } : null; }).filter(Boolean);
     return `<aside class="ip-pane" aria-label="Назначение">
       <header class="ip-pane-head"><h2>Выбрано объектов: ${targets.length}</h2>
         <p class="ip-pane-sub">Документы у каждого — по умолчанию: технический паспорт, кадастровый и ситуационный планы.</p></header>
@@ -193,6 +221,9 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
             <button class="ip-x" data-ip-unpick="${esc(k)}" aria-label="Убрать из выбора" title="Убрать из выбора">×</button></li>`; }).join('')}</ul>
           ${layout && targets.some((t) => !layout[t.typeId + '|' + t.ocId]) ? '<p class="ip-date-warn" role="status"><span>Не поместились в ближайшие рабочие дни — укажите день сами.</span></p>' : ''}
         </section>
+        <section class="ip-sec"><h3 class="ip-set-h">${co.length ? `<i class="h0" aria-hidden="true"></i>${esc(person || 'Выбранный осмотрщик')}` : 'Состав'}</h3>
+          ${setHTML('', items, null, 0)}</section>
+        ${co.length ? `<section class="ip-sec">${coSetsHTML(co, person, items)}</section>` : ''}
         ${note('')}
       </div>
       <footer class="ip-pane-foot"><span class="ip-err" data-ip-err role="alert"></span>
@@ -211,6 +242,8 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
   const pick = prev
     ? { oi: new Set(prev.oiIds || []), docs: new Set(prev.docs || []), inv: new Set(prev.inventories || []) }
     : { oi: new Set(freeOi), docs: new Set(c.groups.flatMap((g) => g.docs).filter((d) => d.def).map((d) => d.id)), inv: new Set(c.inv ? [target.ocId] : []) };
+  const coList = c.inv ? [] : co;
+  const main = (prev && prev.person) || person;
   const others = c.taken.filter((a) => !prev || a.id !== prev.id);
 
   // Законченное или снятое назначение — сводкой и событиями, без формы:
@@ -248,7 +281,9 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
     </header>
     <div class="ip-pane-body">
       ${whoWhen(people, (prev && prev.person) || person, date || (prev && prev.plannedAt), plan, [target], c.inv ? null : co)}
-      ${contentsHTML(c, pick, prev)}
+      ${coList.length ? `<h3 class="ip-set-h ip-set-h-main"><i class="h0" aria-hidden="true"></i>${esc(main || 'Выбранный осмотрщик')}</h3>` : ''}
+      ${contentsHTML(c, pick, prev, `§${target.typeId}|${target.ocId}`)}
+      ${coList.length ? `<section class="ip-sec">${coSetsHTML(coList, main, [{ t: target, c, pick }])}</section>` : ''}
       ${prev ? tsPassHTML(c, prev, people, transfer) : ''}
       ${plan ? plan.bottom : ''}
       ${note(prev && prev.note)}
@@ -298,40 +333,48 @@ function tsPassHTML(c, prev, people, transfer) {
 
 // Считать форму панели и назначить. Возвращает { error } или { made, person }.
 export function submitPane(root, { targets, prev }) {
-  const $ = (s) => root.querySelector(s);
+  const $ = (q) => root.querySelector(q);
   const person = $('[data-ip-f-person]') ? $('[data-ip-f-person]').value : '';
   if (!person) return { error: 'Выберите осмотрщика', focus: '[data-ip-f-person]' };
-  const whole = $('[data-ip-f-whole]');
-  const oiIds = whole && !whole.checked ? [...root.querySelectorAll('[data-ip-f-oi]:checked')].map((x) => x.dataset.ipFOi) : [];
-  if (whole && !whole.checked && !oiIds.length) return { error: 'Отметьте ОИ или «Объект целиком»' };
-  // Назначение описи без объекта — без отмеченной описи назначать нечего.
-  if (targets.length === 1 && targets[0].typeId === 'inv' && !root.querySelector('[data-ip-f-inv]:checked')) return { error: 'Отметьте опись' };
-  const single = targets.length === 1;
+  const co = [...root.querySelectorAll('[data-ip-co]')].map((x) => x.dataset.ipCo).filter((p) => p && p !== person);
+  const many = targets.length > 1;
+  // Состав осмотрщика who по объекту t — из его области формы; области нет (объект без состава) — по умолчанию.
+  const read = (who, t) => {
+    const box = root.querySelector(`[data-ip-scope="${CSS.escape(`${who}§${t.typeId}|${t.ocId}`)}"]`);
+    const label = [who, many ? t.title : ''].filter(Boolean).join(' · ');
+    const fail = (text) => { const d = box && box.closest('details'); if (d) d.open = true; return { error: label ? `${label}: ${text}` : text }; };
+    if (!box) return { oiIds: earlyScopeOf(t.typeId, t.ocId) ? freeOiIds(t.typeId, t.ocId) : [], docs: t.typeId === 'inv' ? [] : undefined, inventories: t.typeId === 'inv' ? [t.ocId] : [], invParts: {} };
+    const whole = box.querySelector('[data-ip-f-whole]');
+    const oiIds = whole && !whole.checked ? [...box.querySelectorAll('[data-ip-f-oi]:checked')].map((x) => x.dataset.ipFOi) : [];
+    if (whole && !whole.checked && !oiIds.length) return fail('отметьте ОИ или «Объект целиком»');
+    // Назначение описи без объекта — без отмеченной описи назначать нечего.
+    if (t.typeId === 'inv' && !box.querySelector('[data-ip-f-inv]:checked')) return fail('отметьте опись');
+    return { oiIds, docs: [...box.querySelectorAll('[data-ip-f-doc]:checked')].map((x) => x.dataset.ipFDoc),
+      inventories: [...box.querySelectorAll('[data-ip-f-inv]:checked')].map((x) => x.dataset.ipFInv), invParts: invPartsOf(box) };
+  };
   const common = {
-    person,
     plannedAt: $('[data-ip-f-date]') ? $('[data-ip-f-date]').value : '',
     note: $('[data-ip-f-note]') ? $('[data-ip-f-note]').value.trim() : '',
   };
-  // Совместный осмотр: ещё осмотрщики — свои назначения с тем же составом; при нескольких объектах — у каждого.
-  const co = [...root.querySelectorAll('[data-ip-co]')].map((x) => x.dataset.ipCo).filter((p) => p && p !== person);
-  const made = targets.map((t) => assign({
-    ...common,
+  // Сначала весь состав и его проверка — ни одного назначения, пока где-то не отмечено нужное.
+  const plan = [];
+  for (const t of targets) {
     // День из раскладки по дням (пачка): своя дата строки, пустая — общая плановая дата.
-    plannedAt: (root.querySelector(`[data-ip-lay="${CSS.escape(t.typeId + '|' + t.ocId)}"]`) || {}).value || common.plannedAt,
-    typeId: t.typeId,
-    ocId: t.ocId,
-    // Пачка: у досрочно направленных выбранных ОИ — только они (у одиночного объекта отметки уже в форме).
-    oiIds: single || !earlyScopeOf(t.typeId, t.ocId) ? oiIds : freeOiIds(t.typeId, t.ocId),
-    docs: single ? [...root.querySelectorAll('[data-ip-f-doc]:checked')].map((x) => x.dataset.ipFDoc) : t.typeId === 'inv' ? [] : undefined,
-    // Опись без объекта в пачке — вся опись.
-    inventories: single ? [...root.querySelectorAll('[data-ip-f-inv]:checked')].map((x) => x.dataset.ipFInv) : t.typeId === 'inv' ? [t.ocId] : [],
-    invParts: single ? invPartsOf(root) : {},
-    prevId: prev ? prev.id : '',
+    const day = (root.querySelector(`[data-ip-lay="${CSS.escape(t.typeId + '|' + t.ocId)}"]`) || {}).value || common.plannedAt;
+    const mine = read('', t);
+    if (mine.error) return mine;
+    plan.push({ t, who: person, day, set: mine, prevId: prev ? prev.id : '' });
+    for (const p of co) {
+      const same = root.querySelector(`[data-ip-same="${CSS.escape(p)}"]`);
+      const set = !same || same.checked ? mine : read(p, t);
+      if (set.error) return set;
+      plan.push({ t, who: p, day, set, prevId: '' });
+    }
+  }
+  const made = plan.map(({ t, who, day, set, prevId }) => assign({
+    person: who, note: common.note, plannedAt: day, typeId: t.typeId, ocId: t.ocId,
+    oiIds: [...set.oiIds], docs: set.docs ? [...set.docs] : undefined, inventories: [...set.inventories], invParts: { ...set.invParts }, prevId,
   })).filter(Boolean);
-  [...made].forEach((a) => {
-    co.forEach((p) => { const b = assign({ typeId: a.typeId, ocId: a.ocId, person: p, oiIds: [...(a.oiIds || [])], docs: [...(a.docs || [])], inventories: [...(a.inventories || [])],
-      invParts: { ...(a.invParts || {}) }, plannedAt: a.plannedAt || '', note: a.note || '' }); if (b) made.push(b); });
-  });
   return { made, person, co };
 }
 
