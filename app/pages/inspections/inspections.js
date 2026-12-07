@@ -105,7 +105,7 @@ const view = {
   gridOrder: [],         // «Таблица»: порядок столбцов (перетаскиванием заголовка)
   notesKind: '',         // «Уведомления»: отбор по виду
   todayF: null,          // «Сегодня»: фильтры списка раздела { sec, f: { признак: значение } } — строкой сводки или выпадающим списком
-  todaySec: '',          // «Сегодня»: открытый раздел (dq, mv, early, hot, overdue, stalled, missed, failed, handed, trips, noMorning, away, fresh)
+  todaySec: '',          // «Сегодня»: открытый раздел (dq, mv, early, overdue, stalled, missed, failed, handed, trips, noMorning, away, fresh)
   notesUnread: false,    // «Уведомления»: только непрочитанные
   assignPerson: '',      // в «Назначениях»: осмотрщик (фильтр «Назначено» и подстановка в панель)
   histPerson: '',        // в «Истории»: осмотрщик
@@ -3017,7 +3017,6 @@ export function mountInspections(host) {
       // Досрочно направленные ЦОД и ещё не назначенные (аудит 24.11.2026); новые сверху.
       earlyQ: q0.filter((s) => s.early && s.cov.state === 'none').sort((x, y) => String(y.sentAt || '').localeCompare(String(x.sentAt || ''))),
       // Срок в ближайшие три дня — без прошедших: те — в «Срок осмотра прошёл» (было в двух разделах сразу).
-      hot: q0.filter((s) => s.deadline && s.deadline >= todayD && s.deadline <= shiftD(todayD, 3)).sort((x, y) => String(x.deadline).localeCompare(String(y.deadline))),
       overdue: kind('overdue'), stalled: kind('stalled'), missed: kind('missed'), absence: kind('absence'),
       noMorning: kind('noMorning').filter((n) => n.date === todayD), noEvening: kind('noEvening'), poa: kind('poa'),
       retake: kind('retake'), cadGot: kind('cadGot'),
@@ -3031,18 +3030,15 @@ export function mountInspections(host) {
     };
   }
   // Число дел — на вкладке: всё, кроме обзора «Выезжают сегодня»; отсутствующие — только с выездами на сегодня.
-  const todayCount = (L) => ['earlyQ', 'hot', 'overdue', 'stalled', 'missed', 'absence', 'noMorning', 'noEvening', 'poa', 'retake', 'cadGot',
+  const todayCount = (L) => ['earlyQ', 'overdue', 'stalled', 'missed', 'absence', 'noMorning', 'noEvening', 'poa', 'retake', 'cadGot',
     'failed', 'handed', 'transferred', 'moves', 'dqs'].reduce((n, k) => n + L[k].length, 0) + L.away.filter((x) => x.n).length;
   let todayOpen = '';        // «Дела на сегодня»: открытый для разбора запрос ЦОД или перенос
   let journalSince = '';     // «Журнал событий»: граница «новое» — прошлый заход
   let journalEnter = null;   // когда открыт текущий заход в журнал; при уходе становится границей «новое»
   function todaySection() {
     const L = todayLists();
-    const { ofMine, objOf, earlyQ, hot, away, trips, moves, dqs, noMorning } = L;
+    const { ofMine, objOf, earlyQ, away, trips, moves, dqs, noMorning } = L;
     // Подпись покрытия (аудит 24.11.2026: проверялось несуществующее состояние «part» — всегда «не назначен»).
-    // Раздел собран из очереди «К назначению» — без осмотрщика все; метка — только частичному покрытию (пользователь
-    // 07.12.2026: «А почему там горит НЕ назначен?»).
-    const covWord = (s) => ({ assigned: 'частично назначен', inspected: 'частично осмотрен' }[s.cov && s.cov.state] || '');
     // Запросы переноса — ответ прямо здесь (решение 06.11.2026: «Регионал должен подтвердить перенос»).
     const moveLi = (a) => `<li class="ip-today-move"><span class="ip-today-a">${esc((all.get(a.typeId + '|' + a.ocId) || {}).title || '—')}</span>
       <span class="ip-today-s">${esc(a.person)} · ${esc(a.moveReq.from ? fmtDate(a.moveReq.from) : 'без даты')} → <b>${esc(fmtDate(a.moveReq.date))}</b> · ${esc(a.moveReq.reason)}${a.moveReq.note ? ` — ${esc(a.moveReq.note)}` : ''}</span>
@@ -3123,8 +3119,9 @@ export function mountInspections(host) {
       sec('transferred', G_ACT, 'Вам передан осмотрщик', L.transferred, doneRow, 'Переданных осмотрщиков нет.', nText),
       sec('cadGot', G_ACT, 'Пришёл ответ Кадастра', L.cadGot, noteRow, 'Неразобранных ответов Кадастра нет.', nText),
       sec('retake', G_ACT, 'Скан вернули на пересъёмку', L.retake, noteRow, 'Сканов на пересъёмке нет.', nText),
-      sec('hot', G_DUE, 'Срок осмотра — в ближайшие 3 дня', hot, (s) => li(`data-ip-today-q="${esc(s.typeId + '|' + s.id)}"`, s.title, `срок ${fmtDate(s.deadline)}`, covWord(s)),
-        'Объектов со сроком в ближайшие три дня нет.', sText),
+      // Раздела «Срок осмотра — в ближайшие 3 дня» нет (пользователь 07.12.2026: «Регионал не ставит сам себе срок...
+      // При назначении есть 2 срока. Плановая дата осмотра и крайний для осмотра (НЕ ДЛЯ НАЗНАЧЕНИЯ) срок… блок
+      // непонятно откуда. Убираем»): он собирался из сроков объектов очереди, до назначения.
       sec('overdue', G_DUE, 'Срок осмотра прошёл', L.overdue, noteRow, 'Объектов с прошедшим сроком нет.', nText),
       sec('missed', G_DUE, 'Выезд был в плане — осмотр не начат', L.missed, noteRow, 'Пропущенных выездов нет.', nText),
       sec('stalled', G_DUE, 'Назначено давно — осмотр не идёт', L.stalled, noteRow, 'Таких назначений нет.', nText),
@@ -3157,7 +3154,6 @@ export function mountInspections(host) {
       dq: { dims: [D_REGION, D_DAY], f: { region: (r) => regionByKey(r.typeId + '|' + r.ocId), day: (r) => dayOf2(r.at) } },
       mv: { dims: [D_PERSON, D_REGION, D_DAY], f: { person: (a) => a.person, region: (a) => regionByKey(a.typeId + '|' + a.ocId), day: (a) => a.moveReq.date } },
       early: { dims: [D_REGION, D_INST, D_DAY], f: objF((s0) => dayOf2(s0.sentAt)) },
-      hot: { dims: [D_REGION, D_INST, D_DAY], f: objF((s0) => s0.deadline) },
       // Люди: выезжающие — по отчётам дня, отсутствующие — по виду (03.12.2026 «Есть список — нужен поиск и фильтрация»).
       trips: { dims: [['rep', 'Утренний отчёт'], ['eve', 'Вечерний отчёт']], f: { rep: ({ r }) => repWord(r.morning, r.missingMorning, 'утренний'), eve: ({ r }) => repWord(r.evening, r.missingEvening, 'вечерний') } },
       away: { dims: [['kind', 'По видам']], f: { kind: ({ ab }) => absenceLabel(ab.kind) } },
@@ -3240,9 +3236,9 @@ export function mountInspections(host) {
         + awayN.map(({ p, ab, n }) => `<li><button type="button" class="ip-tov-p is-away" data-ip-today-p="${esc(p.name)}">
           <span class="ip-tov-pn">${esc(p.name)}</span><span class="ip-muted">${esc(absenceLabel(ab.kind))}</span><b class="ip-late">выездов ${n} — переназначить</b></button></li>`).join('');
       const right = (people0 ? box('trips', 'Выезжают сегодня', trips.length + awayN.length, `<ul class="ip-tov-people">${people0}</ul>`, trips.length > P_N) : '')
-        + ['hot', 'early'].map(secOf).filter((x) => x.list.length).map(actBox).join('');
+        + ['early'].map(secOf).filter((x) => x.list.length).map(actBox).join('');
       const cols = left && right ? `<div class="ip-tov-cols"><div class="ip-tov-col">${left}</div><div class="ip-tov-col">${right}</div></div>`
-        : `<div class="ip-tov-col">${left || right || '<p class="ip-hint">Запросов ЦОД, переносов, горящих сроков и выездов на сегодня нет.</p>'}</div>`;
+        : `<div class="ip-tov-col">${left || right || '<p class="ip-hint">Запросов ЦОД, переносов и выездов на сегодня нет.</p>'}</div>`;
       const card0 = `<section class="ip-work ip-card ip-today ip-tov" aria-label="Обзор дня">
         <header class="ip-card-head"><div class="ip-card-title"><h1>Дела на сегодня</h1><p class="ip-card-contacts">${sub}</p></div></header>
         <div class="ip-card-body ip-today-body">

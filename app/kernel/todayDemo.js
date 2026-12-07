@@ -157,10 +157,11 @@ function topUp() {
     rec.early = { state: 'sent', oiIds: [], note: NOTES[i], by, at, log: [{ kind: 'sent', text: 'весь объект', by, at }] };
     quiet('records.civil', rec);
   });
-  // Сроки осмотра — у объектов очереди без назначений: три ближайших и три прошедших.
+  // Сроки осмотра — у объектов очереди без назначений: три прошедших (раздел «Срок осмотра прошёл»).
+  // Ближайших нет: раздел «в ближайшие 3 дня» снят 07.12.2026.
   const queued = S.filter((s) => s.typeId !== 'vehicle' && s.status === 'Удостоверен по документам' && noAssign(s)
     && !deadlines.some((d) => d.id === s.typeId + '|' + s.id));
-  [['hot', [1, 2, 3]], ['late', [-2, -5, -9]]].forEach(([kind, ks]) => ks.forEach((k, i) => {
+  [['late', [-2, -5, -9]]].forEach(([kind, ks]) => ks.forEach((k, i) => {
     const slot = `${kind}-${i}`;
     if (deadlines.some((d) => d.demoTd === slot)) return;
     const s = queued.shift();
