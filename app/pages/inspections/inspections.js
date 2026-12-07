@@ -903,24 +903,18 @@ export function mountInspections(host) {
     const whereText = (name) => [...(where.get(name) || new Map())].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([r, n]) => `${r} ${n}`).join(' · ');
     const rec = (ranked.find((p) => p.name === draft.person) || {}).bestDay || '';
     const chosen = draft.person;
-    const av = chosen ? availability(chosen, 10) : [];
     const deadlineDate = single ? deadlineOf(targets[0].typeId, targets[0].ocId) : '';
     const contacts = single ? onSiteContacts(targets[0].typeId, targets[0].ocId) : [];
-    // Подбор — строкой на человека: имя и загрузка, ниже — доводы словами;
-    // у выбранного прямо в строке — ближайшие дни, щелчок по дню ставит
-    // плановую дату (выбор, который сам несёт сведения, — строкой, а не
-    // кнопками отдельно от него; правило APCS interfeys-ne-lepit-knopki).
-    const days = chosen ? `<div class="ip-avail" role="group" aria-label="Ближайшие дни: ${esc(chosen)}">${av.map((d) => `<button class="ip-av ${d.off ? 'off' : d.load ? 'busy' : d.act ? 'act' : 'free'} ${date === d.day ? 'on' : ''} ${rec === d.day ? 'rec' : ''}" ${d.off ? 'disabled' : ''} data-ip-avail-day="${d.day}"
-          title="${esc(`${fmtDate(d.day)}: ${d.off || [d.load ? `назначено ${d.load}` : '', d.act].filter(Boolean).join(', ') || 'свободен'}${rec === d.day ? ' · рекомендуемый день' : ''}`)}"><span>${d.day.slice(8, 10)}</span><b>${d.off ? '—' : d.load || (d.act ? '·' : '')}</b></button>`).join('')}</div>` : '';
+    // Подбор — строкой на человека: имя и загрузка, ниже — доводы словами. Полосы ближайших дней в строке нет
+    // (пользователь 07.12.2026: «Почему я могу назначить не позже чем на неделю вперед? На самой карточке... Дубли...
+    // Надо бы оставить только поля снизу»): дата — полем «Плановая дата», рекомендуемый день подставляется в него.
     const top = `<span class="isearch ip-who-q">${SEARCH_ICON}<input data-ip-who-q value="${esc(whoQ)}" autocomplete="off" placeholder="Фамилия осмотрщика" aria-label="Поиск осмотрщика">
         ${whoQ ? '<button type="button" class="isearch-clear" data-ip-who-q-clear title="Очистить" aria-label="Очистить поиск">×</button>' : ''}</span>
       ${ranked.length ? '' : `<p class="ip-hint">${wq ? 'Под поиск никто не подошёл.' : 'Осмотрщиков с этими областями нет — найдите по фамилии.'}</p>`}<ul class="ip-rank ip-who-list">${ranked.map((p) => `<li class="${chosen === p.name ? 'on' : ''}"><button class="ip-rank-b ${chosen === p.name ? 'on' : ''}" data-ip-pick-person="${esc(p.name)}" data-ip-pick-day="${esc(p.bestDay || '')}" aria-pressed="${chosen === p.name}">
           <span class="ip-rank-h"><b>${esc(p.name)}</b><span class="ip-rank-load">в работе ${p.live}</span></span>
           ${whereText(p.name) ? `<span class="ip-rank-where">${esc(whereText(p.name))}</span>` : ''}
           <span class="ip-rank-r">${p.reasons.map((r) => `<i class="${r.ok ? 'ok' : 'no'}"${r.tip ? ` title="${esc(r.tip)}"` : ''}>${esc(r.text)}</i>`).join(' · ')}</span></button>
-          ${chosen === p.name ? days : ''}
-          ${chosen && chosen !== p.name ? `<button type="button" class="ip-co-tg${(draft.co || []).includes(p.name) ? ' on' : ''}" data-ip-co-toggle="${esc(p.name)}" aria-pressed="${(draft.co || []).includes(p.name)}" title="Совместный осмотр: своё назначение с тем же составом">${(draft.co || []).includes(p.name) ? 'вместе ✓' : '+ вместе'}</button>` : ''}</li>`).join('')}</ul>
-      ${chosen && !ranked.some((p) => p.name === chosen) ? days : ''}`;
+          ${chosen && chosen !== p.name ? `<button type="button" class="ip-co-tg${(draft.co || []).includes(p.name) ? ' on' : ''}" data-ip-co-toggle="${esc(p.name)}" aria-pressed="${(draft.co || []).includes(p.name)}" title="Совместный осмотр: своё назначение с тем же составом">${(draft.co || []).includes(p.name) ? 'вместе ✓' : '+ вместе'}</button>` : ''}</li>`).join('')}</ul>`;
 
     const deadline = `<div class="field"><label for="ip-f-deadline">${single ? 'Крайний срок' : 'Крайний срок для всех'}</label>
         <input class="input" type="date" id="ip-f-deadline" data-ip-f-deadline value="${esc(draft.deadline !== undefined ? draft.deadline : deadlineDate)}"></div>`;
@@ -4790,7 +4784,6 @@ export function mountInspections(host) {
     if (f) { f.focus(); f.setSelectionRange(at, at); }
   });
   scope.on('click', '[data-ip-who-q-clear]', () => { whoQ = ''; redraw('[data-ip-who-q]'); });
-  scope.on('click', '[data-ip-avail-day]', (e, b) => { draft.date = b.dataset.ipAvailDay; redraw(); });
   scope.on('change', '[data-ip-f-person]', (e, el) => { draft.person = el.value; draft.co = (draft.co || []).filter((p) => p !== el.value); redraw('.ip-pane [data-ip-f-person]'); });
   // «Вместе с» — совместный осмотр (assignPane.js, coHTML).
   scope.on('change', '[data-ip-co-add]', (e, el) => { if (el.value) draft.co = [...new Set([...(draft.co || []), el.value])]; redraw('.ip-pane [data-ip-co-add]'); });

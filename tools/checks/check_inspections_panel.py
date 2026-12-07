@@ -184,12 +184,7 @@ def run(t):
     pg.locator('.ip-rank-b').first.click()
     t.ck(t.wait_until("(w) => document.querySelector('[data-ip-f-person]').value === w", picked), '«Кого назначить» не подставил осмотрщика')
     t.ck(pg.locator('[data-ip-f-oi]:checked').count() >= 1, 'выбор осмотрщика сбросил отмеченные ОИ')
-    # полоса дней: щелчок по свободному дню ставит дату
-    free = pg.locator('.ip-av.free')
-    if t.ck(pg.locator('.ip-av').count() == 10, 'нет полосы ближайших 10 дней выбранного осмотрщика') and free.count():
-        day = free.first.get_attribute('data-ip-avail-day')
-        free.first.click()
-        t.ck(t.wait_until("(d) => document.querySelector('[data-ip-f-date]').value === d", day), 'щелчок по дню полосы не поставил плановую дату')
+    # Полосы ближайших дней в строке осмотрщика нет (снята 07.12.2026): дата — полем «Плановая дата».
     # срок отмеченным: горящие сверху
     first = pg.locator('[data-ip-check]').first.get_attribute('data-ip-check')
     pg.locator('[data-ip-check]').first.check()
