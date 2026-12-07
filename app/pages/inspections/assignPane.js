@@ -185,9 +185,9 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
         <p class="ip-pane-sub">Документы у каждого — по умолчанию: технический паспорт, кадастровый и ситуационный планы.</p></header>
       <div class="ip-pane-body">
         ${whoWhen(people, person, date, plan, targets, co)}
-        <section class="ip-sec"><h3>Объекты${layout ? ' по дням' : ''}</h3>
-          ${layout ? `<p class="ip-hint">День каждому объекту — по норме, дороге от дома и уже назначенному; правится в строке. Пустая дата — общая плановая дата выше.
-            <button type="button" class="btn btn-ghost btn-sm" data-ip-relayout>Разложить заново</button></p>` : ''}
+        <section class="ip-sec">
+          <div class="ip-sec-head"><h3>Объекты${layout ? ' по дням' : ''}</h3>${layout ? '<button type="button" class="btn btn-ghost btn-sm" data-ip-relayout>Разложить заново</button>' : ''}</div>
+          ${layout ? '<p class="ip-hint">День каждому объекту — по норме, дороге от дома и уже назначенному; правится в строке. Пустая дата — общая плановая дата выше.</p>' : ''}
           <ul class="ip-picked ${layout ? 'ip-picked-days' : ''}">${targets.map((t) => { const k = t.typeId + '|' + t.ocId; return `<li><span class="ell">${esc(t.title)}</span>
             ${layout ? `<input class="input" type="date" data-ip-lay="${esc(k)}" value="${esc(layout[k] || '')}" aria-label="День: ${esc(t.title)}">` : ''}
             <button class="ip-x" data-ip-unpick="${esc(k)}" aria-label="Убрать из выбора" title="Убрать из выбора">×</button></li>`; }).join('')}</ul>

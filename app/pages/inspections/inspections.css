@@ -2231,3 +2231,7 @@ body[data-page="inspections"] .ip-assign-who .ip-aroute{flex-basis:100%;order:5}
 body[data-page="inspections"] .ip-assign-who .ip-aroute .ip-late{margin-left:4px}
 .ip-rpin.picked{pointer-events:none}
 .ip-rpin.picked span{width:20px;height:20px;font-size:11px;background:var(--blue-700)}
+
+/* Заголовок блока панели с действием справа — «Объекты по дням» и «Разложить заново» (пользователь 07.12.2026: «её прибило влево»). */
+body[data-page="inspections"] .ip-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
+body[data-page="inspections"] .ip-sec-head h3{margin:0}
