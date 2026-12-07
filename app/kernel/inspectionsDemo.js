@@ -277,7 +277,7 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
   tidyDays(assignments, events, results, recs, today);
   demoInventoryRounds(assignments, recs);
   const { reports, profiles } = demoReports(names, assignments, recs, today, rnd);
-  const deadlines = demoAssignDetails(names, assignments, recs, profiles, today);
+  const deadlines = demoAssignDetails(names, assignments, recs, profiles, today, me);
   return { resultsVer: DEMO_RESULTS_VER, assignments, results, events, reports, profiles, activities: demoActivities(names, assignments, today), cadastre: demoCadastre(names, recs, today, me, assignments), plans: demoPlans(names, assignments, recs, today), deadlines };
 }
 
@@ -791,7 +791,7 @@ const MANAGER_NOTES = [
   'Сверить площади с техпаспортом на месте',
   'Ответственный на месте с 10:00',
 ];
-function demoAssignDetails(names, assignments, recs, profiles, today) {
+function demoAssignDetails(names, assignments, recs, profiles, today, me = '') {
   const iso = (k) => { const d = new Date(today); d.setDate(d.getDate() + k); return isoLocalDate(d); };
   const byKey = new Map(recs.map((r) => [r.typeId + '|' + r.ocId, r]));
   let i = 0;
@@ -814,6 +814,19 @@ function demoAssignDetails(names, assignments, recs, profiles, today) {
   const clash = assignments.find((a) => a.person === who && a.state === 'assigned' && a.plannedAt >= iso(5));
   const prof = profiles.find((p) => p.id === who);
   if (clash && prof) prof.absences = [...(prof.absences || []), { id: 'demo-ab-1', kind: 'dayoff', from: clash.plannedAt, to: clash.plannedAt, note: 'отгул по семейным обстоятельствам' }];
+  // Увольнение через пять дней у текущего пользователя макета — он и осмотрщик (пользователь 07.12.2026:
+  // «У увольняемых красным подсвечиваем то, что после даты увольнения. На мне добавь такие записи»): назначения
+  // с даты увольнения видны в «Назначено», «Делах» и табеле. Без генератора случайных чисел — история не сдвигается.
+  const leaving = names.includes(me) ? me : names[1];
+  const lp = leaving && profiles.find((p) => p.id === leaving);
+  if (lp) {
+    const fd = iso(5);
+    lp.fired = true;
+    lp.firedDate = fd;
+    const live = assignments.filter((a) => a.person === leaving && a.state === 'assigned' && a.plannedAt >= iso(1));
+    const after = live.filter((a) => a.plannedAt >= fd);
+    live.filter((a) => a.plannedAt < fd).slice(0, Math.max(0, 3 - after.length)).forEach((a, j) => { a.plannedAt = iso(5 + j * 2); });
+  }
   return deadlines;
 }
 

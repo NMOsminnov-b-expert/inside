@@ -2202,10 +2202,15 @@ export function mountInspections(host) {
     const when = (iso) => `${WEEKDAYS[tbWeekday(iso) - 1]} ${fmtDate(iso)}`;
     const body = data.map((p, k) => {
       const zebra = k % 2 ? ' is-zebra' : '';
+      // Дни с даты увольнения — красным (пользователь 07.12.2026: «У увольняемых красным подсвечиваем то, что после
+      // даты увольнения»): выезды на эти дни надо переназначить или снять.
+      const pf = profileOf(p.name);
+      const firedFrom = pf.fired ? pf.firedDate || '0000-00-00' : '';
       const cell = (x, inner, cls, title) => {
         const key = p.name + '|' + x.iso;
         const on = selKey === key;
-        return `<td class="tb-c ${cls}${dcls(x.iso)}${x.past ? '' : ' is-ahead'}${on ? ' on' : ''}"><button type="button" class="tb-b" data-ip-load="${esc(key)}" aria-pressed="${on}" title="${esc(title)}">${inner}</button></td>`;
+        const off = firedFrom && x.iso >= firedFrom;
+        return `<td class="tb-c ${cls}${dcls(x.iso)}${x.past ? '' : ' is-ahead'}${off ? ' is-fired' : ''}${on ? ' on' : ''}"><button type="button" class="tb-b" data-ip-load="${esc(key)}" aria-pressed="${on}" title="${esc(title)}">${inner}</button></td>`;
       };
       const marks = p.rows.map((x) => {
         const mk = MARKS[x.m.key];
@@ -2225,7 +2230,8 @@ export function mountInspections(host) {
     const total = data.length > 1 ? `<tr class="tb-total"><td class="tb-n"></td><th scope="row" class="tb-who">Итого</th>
         ${days.map((iso, i) => `<td class="tb-c${dcls(iso)}" title="${esc(`${when(iso)} · отработали день`)}">${iso <= todayD ? data.filter((p) => MARKS[p.rows[i].m.key].work).length : ''}</td>`).join('')}
         ${TOTALS.map(([, get], i) => { const v = data.reduce((n, p) => n + (get(p.t) || 0), 0); return `<td class="tb-tot${i === 0 ? ' is-main' : ''}">${v ? num(Math.round(v * 10) / 10, i) : ''}</td>`; }).join('')}</tr>` : '';
-    const legend = Object.entries(MARKS).map(([key, mk]) => `<span><i class="tb-lg m-${key}">${esc(mk.code)}</i>${esc(mk.label)}</span>`).join('');
+    const legend = Object.entries(MARKS).map(([key, mk]) => `<span><i class="tb-lg m-${key}">${esc(mk.code)}</i>${esc(mk.label)}</span>`).join('')
+      + (data.some((p) => profileOf(p.name).fired) ? '<span><i class="tb-lg is-fired">—</i>после даты увольнения</span>' : '');
     return `<div class="ip-tabel">${bar}
       <div class="ip-tabel-wrap"><table class="ip-tabel-tbl">${head}<tbody>${body}${total}</tbody></table></div>
       <p class="ip-tabel-legend"><b>Отметка</b>${legend}</p>
