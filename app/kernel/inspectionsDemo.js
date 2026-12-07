@@ -278,6 +278,8 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
   demoInventoryRounds(assignments, recs);
   const { reports, profiles } = demoReports(names, assignments, recs, today, rnd);
   const deadlines = demoAssignDetails(names, assignments, recs, profiles, today, me);
+  // После увольнения (demoAssignDetails): описи — только на осмотры до его даты.
+  demoMyInventories(assignments, recs, me, ((profiles.find((p) => p.id === me) || {}).firedDate) || '');
   return { resultsVer: DEMO_RESULTS_VER, assignments, results, events, reports, profiles, activities: demoActivities(names, assignments, today), cadastre: demoCadastre(names, recs, today, me, assignments), plans: demoPlans(names, assignments, recs, today), deadlines };
 }
 
@@ -342,6 +344,30 @@ function demoInventoryRounds(assignments, recs) {
     a.inventories = [inv.id];
     walk(inv, a, 0.8, INV_GROUPS);
     rounds -= 1;
+  });
+}
+
+// Описи на осмотрах текущего пользователя макета — он и осмотрщик (пользователь 07.12.2026: «Накинь мне на осмотры
+// описи. Рабочие описи. По которым я смогу создавать карточки. Прикреплять фото»): свободные описи — без отметок — в
+// его ближайшие действующие назначения (до даты увольнения) на объекты того же учреждения (подведомственное — если
+// указано у обоих), не больше двух на назначение; две описи остаются чистыми и без назначений, как в
+// demoInventoryRounds. Без генератора случайных чисел.
+function demoMyInventories(assignments, recs, me, firedDate = '') {
+  if (!me) return;
+  const recOf = (a) => recs.find((r) => r.typeId === a.typeId && r.ocId === a.ocId);
+  const fits = (inv, r) => r && r.inst === inv.institution && (!inv.podved || !r.podved || r.podved === inv.podved);
+  const busy = new Set(assignments.flatMap((a) => a.inventories || []));
+  const free = allInventories().filter((d) => !busy.has(d.id));
+  const mine = assignments.filter((a) => a.demo && a.person === me && (a.state === 'assigned' || a.state === 'progress')
+    && (!firedDate || !a.plannedAt || a.plannedAt < firedDate))
+    .sort((x, y) => String(x.plannedAt).localeCompare(String(y.plannedAt)));
+  let left = free.length;
+  free.forEach((inv) => {
+    if (left <= 2) return;
+    const a = mine.find((x) => (x.inventories || []).length < 2 && fits(inv, recOf(x)));
+    if (!a) return;
+    a.inventories = [...(a.inventories || []), inv.id];
+    left -= 1;
   });
 }
 
