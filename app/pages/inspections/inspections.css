@@ -2383,7 +2383,7 @@ body[data-page="inspections"] .ip-hmap-k i{display:inline-flex;align-items:cente
   background:#54718f;color:#fff;font-size:10px;font-weight:700;line-height:1;font-style:normal}
 body[data-page="inspections"] .ip-hmap-k i.temp,
 .ip-pin.home.temp span{background:#c07c1e}
-body[data-page="inspections"] .ip-hmap{height:260px;border-radius:10px;overflow:hidden;border:1px solid var(--line-soft);background:var(--fill-head)}
+body[data-page="inspections"] .ip-hmap{flex:1 1 auto;min-height:0;border-radius:10px;overflow:hidden;border:1px solid var(--line-soft);background:var(--fill-head)}
 body[data-page="inspections"] .ip-hmap .maplibregl-canvas-container{cursor:crosshair}
 .ip-hmap-pin{cursor:grab}
 
@@ -2395,3 +2395,21 @@ body[data-page="inspections"] .ip-hmap .maplibregl-canvas-container{cursor:cross
 .ip-pin-home.h2 span{background:#7c3aed}
 .ip-pin-home.h3 span{background:#b45309}
 .ip-pin-home.h4 span{background:#be185d}
+
+/* Карта жилья — колонкой сбоку от личной карточки (07.12.2026): выезжает по ширине, карточка сжимается. */
+body[data-page="inspections"] .ip-card-body:has(> .ip-psplit){overflow:hidden}
+body[data-page="inspections"] .ip-psplit{flex:1 1 auto;min-height:0;display:flex;gap:0;transition:gap .25s ease}
+body[data-page="inspections"] .ip-psplit.side{gap:12px}
+body[data-page="inspections"] .ip-psplit > .ip-pwrap{flex:1 1 auto;min-width:0}
+body[data-page="inspections"] .ip-hside{flex:0 0 0;min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:10px;
+  background:var(--panel);border-radius:12px;padding:0;opacity:0;transition:flex-basis .25s ease,opacity .2s ease,padding .25s ease;
+  align-self:flex-start;position:sticky;top:0;height:min(640px,calc(100vh - 220px))}
+body[data-page="inspections"] .ip-psplit.side .ip-hside{flex-basis:min(48%,720px);padding:14px 16px 16px;opacity:1}
+body[data-page="inspections"] .ip-hside-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+body[data-page="inspections"] .ip-hside-head h3{margin:0;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-label);white-space:nowrap}
+body[data-page="inspections"] .ip-hside > *{flex:none}
+body[data-page="inspections"] .ip-hside > .ip-hmap{flex:1 1 auto;min-height:240px}
+@media (max-width:760px){
+  body[data-page="inspections"] .ip-psplit{flex-direction:column}
+  body[data-page="inspections"] .ip-psplit.side .ip-hside{flex-basis:auto;align-self:stretch;position:static;height:420px}
+}

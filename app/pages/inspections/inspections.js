@@ -1003,6 +1003,11 @@ export function mountInspections(host) {
     const field = (key, label, type = 'text', ph = '', hidden = false) => `<div class="field" ${hidden ? 'hidden' : ''} data-ip-cwrap="${key}"><label for="ip-c-${key}">${label}</label>
       <input class="input" id="ip-c-${key}" data-ip-c="${key}" type="${type}" value="${esc(prof[key] || '')}" ${ph ? `placeholder="${esc(ph)}"` : ''}></div>`;
     // Выбор из двух — переключатель того же вида, что «Мои / Все».
+    // Координаты жилья — поле и кнопка «На карте»: карта открывается колонкой сбоку от карточки (пользователь
+    // 07.12.2026: «Карту лучше вынести в открывающийся сбоку блок. Миниатюры не очень удобны»).
+    const gpsField = (key) => `<div class="field" data-ip-cwrap="${key}"><label for="ip-c-${key}">Координаты</label>
+      <div class="ip-inbtn"><input class="input" id="ip-c-${key}" data-ip-c="${key}" value="${esc(prof[key] || '')}" placeholder="широта, долгота">
+        <button type="button" class="btn btn-ghost btn-sm" data-ip-hmap-open="${key}" aria-controls="ip-hside" aria-expanded="${homeSide}">На карте</button></div></div>`;
     const seg = (key, label, opts, cur) => `<div class="field"><span class="ip-flabel" id="ip-c-${key}-l">${label}</span>
       <div class="ip-segf" role="radiogroup" aria-labelledby="ip-c-${key}-l">${opts.map(([v, t]) => `<label><input type="radio" name="ip-c-${key}" data-ip-c-radio="${key}" value="${v}" ${cur === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></div>`;
     const fmtD = (iso) => (iso ? iso.split('-').reverse().join('.') : '');
@@ -1019,7 +1024,7 @@ export function mountInspections(host) {
         ${f.options.map((o) => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
       return `<div class="field"><label for="ip-cf-${esc(f.id)}">${esc(f.label)}</label><input class="input" id="ip-cf-${esc(f.id)}" data-ip-cf="${esc(f.id)}" type="${f.kind === 'number' ? 'number' : f.kind === 'date' ? 'date' : 'text'}" value="${esc(v || '')}"></div>`;
     };
-    return `<div class="ip-pwrap"><div class="ip-pscroll"><div class="ip-profile4" data-ip-profile>
+    return `<div class="ip-psplit ${homeSide ? 'side' : ''}"><div class="ip-pwrap"><div class="ip-pscroll"><div class="ip-profile4" data-ip-profile>
       <section class="ip-pcol" aria-labelledby="ip-h-link"><h3 id="ip-h-link">Связь</h3>
         <div class="ip-prow">${field('phone', 'Телефон', 'tel', '+996 555 000 000')}
           ${seg('phoneType', 'Тип телефона', [['android', 'Android'], ['ios', 'iOS']], prof.phoneType)}</div>
@@ -1050,17 +1055,11 @@ export function mountInspections(host) {
         <div class="ip-prow">${field('birthDate', 'Дата рождения', 'date')}${field('startDate', 'Работает с', 'date')}</div>
         <fieldset class="ip-psub"><legend>Постоянное жильё</legend>
         ${field('homeAddress', 'Адрес')}
-        ${field('homeGps', 'Координаты', 'text', 'широта, долгота')}</fieldset>
+        ${gpsField('homeGps')}</fieldset>
         <fieldset class="ip-psub"><legend>Временное жильё</legend>
         ${field('tempAddress', 'Адрес')}
-        ${field('tempGps', 'Координаты', 'text', 'широта, долгота')}
+        ${gpsField('tempGps')}
         <div class="ip-prow">${field('tempFrom', 'С', 'date')}${field('tempTo', 'По', 'date')}</div></fieldset>
-        <div class="ip-hmap-wrap">
-          <div class="ip-hmap-bar" role="group" aria-label="Точка на карте">${[['homeGps', 'Дом'], ['tempGps', 'Временное жильё']].map(([k, t]) =>
-            `<button type="button" class="ip-hmap-k ${homeKind === k ? 'on' : ''}" data-ip-hmap-k="${k}" aria-pressed="${homeKind === k}"><i class="${k === 'tempGps' ? 'temp' : ''}">${k === 'tempGps' ? 'В' : '⌂'}</i>${t}</button>`).join('')}</div>
-          <div class="ip-hmap" data-ip-home-map role="application" aria-label="Карта жилья: щелчок ставит выбранную точку, точку можно перетащить"></div>
-          <p class="ip-hint">Щелчок по карте ставит выбранную точку; точку можно перетащить.</p>
-        </div>
         ${field('note', 'Примечание')}
         ${cf.map(cfInput).join('')}
       </section>
@@ -1101,7 +1100,15 @@ export function mountInspections(host) {
     <div class="ip-profile-bar" data-ip-c-bar hidden role="region" aria-label="Несохранённые изменения">
       <span>Несохранённые изменения</span>
       <button class="btn btn-ghost btn-sm" data-ip-c-cancel>Отменить</button>
-      <button class="btn btn-primary btn-sm" data-ip-c-save>Сохранить</button></div></div>`;
+      <button class="btn btn-primary btn-sm" data-ip-c-save>Сохранить</button></div></div>
+    <aside class="ip-hside" id="ip-hside" aria-label="Карта жилья" ${homeSide ? '' : 'inert'}>
+      <div class="ip-hside-head"><h3>Карта жилья</h3>
+        <button type="button" class="ip-x" data-ip-hmap-close title="Закрыть карту" aria-label="Закрыть карту">×</button></div>
+      <div class="ip-hmap-bar" role="group" aria-label="Точка на карте">${[['homeGps', 'Дом'], ['tempGps', 'Временное жильё']].map(([k, t]) =>
+        `<button type="button" class="ip-hmap-k ${homeKind === k ? 'on' : ''}" data-ip-hmap-k="${k}" aria-pressed="${homeKind === k}"><i class="${k === 'tempGps' ? 'temp' : ''}">${k === 'tempGps' ? 'В' : '⌂'}</i>${t}</button>`).join('')}</div>
+      <div class="ip-hmap" data-ip-home-map role="application" aria-label="Карта жилья: щелчок ставит выбранную точку, точку можно перетащить"></div>
+      <p class="ip-hint">Щелчок по карте ставит выбранную точку; точку можно перетащить.</p>
+    </aside></div>`;
   }
 
   // Авто осмотрщика (ТЗ раздел 2): одно; расход нужен для литров по пробегу.
@@ -1528,6 +1535,7 @@ export function mountInspections(host) {
   // точку можно перетащить; координаты пишутся в поле карточки и сохраняются вместе с ней (строка сохранения).
   let homeMap = null;
   let homeKind = 'homeGps';
+  let homeSide = false;
   async function mountHomeMap() {
     const box = scope.$('[data-ip-home-map]');
     if (!box) return;
@@ -3757,7 +3765,7 @@ export function mountInspections(host) {
     shownKey = urlOf();
     if (routeMap) { routeMap.remove(); routeMap = null; }
     if (homeMap) { homeMap.remove(); homeMap = null; }
-    if (scope.$('[data-ip-home-map]')) mountHomeMap().catch((e) => console.warn('Карта жилья не нарисована', e));
+    if (homeSide && scope.$('[data-ip-home-map]')) mountHomeMap().catch((e) => console.warn('Карта жилья не нарисована', e));
     drawScene(onScene && !!scope.$('[data-ip-scene-slot]')).catch((e) => console.warn('Сцена не нарисована', e));
     if (view.section === 'people' && !view.person && view.allTab === 'table' && !imp) mountTable();
     if (view.section === 'people' && view.person && view.personTab === 'route') {
@@ -4559,6 +4567,29 @@ export function mountInspections(host) {
   scope.on('input', '[data-ip-profile] input, [data-ip-profile] select', profileDirty);
   // Карта жилья: координаты из поля — на точку; переключатель — какую точку ставит щелчок.
   scope.on('input', '[data-ip-c="homeGps"], [data-ip-c="tempGps"]', (e, el) => { const m = scope.$('[data-ip-home-map]'); if (m && m._put) m._put(el.dataset.ipC); });
+  // Колонка карты жилья открывается и закрывается без перерисовки — несохранённые правки карточки остаются.
+  const setHomeSide = (on) => {
+    homeSide = on;
+    const split = scope.$('.ip-psplit');
+    if (!split) return;
+    split.classList.toggle('side', on);
+    const aside = split.querySelector('.ip-hside');
+    if (on) aside.removeAttribute('inert'); else aside.setAttribute('inert', '');
+    scope.$$('[data-ip-hmap-open]').forEach((x) => x.setAttribute('aria-expanded', String(on)));
+  };
+  scope.on('click', '[data-ip-hmap-open]', (e, b) => {
+    homeKind = b.dataset.ipHmapOpen;
+    scope.$$('[data-ip-hmap-k]').forEach((x) => { const on = x.dataset.ipHmapK === homeKind; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+    const was = homeSide;
+    setHomeSide(true);
+    const m = scope.$('[data-ip-home-map]');
+    if (!was || !homeMap) { if (homeMap) { homeMap.remove(); homeMap = null; } mountHomeMap().then(() => setTimeout(() => homeMap && homeMap.resize(), 280)).catch((er) => console.warn('Карта жилья не нарисована', er)); }
+    else if (m && m._fly) m._fly(homeKind);
+  });
+  scope.on('click', '[data-ip-hmap-close]', () => {
+    setHomeSide(false);
+    if (homeMap) setTimeout(() => { if (!homeSide && homeMap) { homeMap.remove(); homeMap = null; } }, 280);
+  });
   scope.on('click', '[data-ip-hmap-k]', (e, b) => {
     homeKind = b.dataset.ipHmapK;
     scope.$$('[data-ip-hmap-k]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
