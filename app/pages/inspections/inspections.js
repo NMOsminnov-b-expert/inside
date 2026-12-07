@@ -3040,7 +3040,9 @@ export function mountInspections(host) {
     const L = todayLists();
     const { ofMine, objOf, earlyQ, hot, away, trips, moves, dqs, noMorning } = L;
     // Подпись покрытия (аудит 24.11.2026: проверялось несуществующее состояние «part» — всегда «не назначен»).
-    const covWord = (s) => ({ assigned: 'частично назначен', inspected: 'частично осмотрен' }[s.cov && s.cov.state] || 'не назначен');
+    // Раздел собран из очереди «К назначению» — без осмотрщика все; метка — только частичному покрытию (пользователь
+    // 07.12.2026: «А почему там горит НЕ назначен?»).
+    const covWord = (s) => ({ assigned: 'частично назначен', inspected: 'частично осмотрен' }[s.cov && s.cov.state] || '');
     // Запросы переноса — ответ прямо здесь (решение 06.11.2026: «Регионал должен подтвердить перенос»).
     const moveLi = (a) => `<li class="ip-today-move"><span class="ip-today-a">${esc((all.get(a.typeId + '|' + a.ocId) || {}).title || '—')}</span>
       <span class="ip-today-s">${esc(a.person)} · ${esc(a.moveReq.from ? fmtDate(a.moveReq.from) : 'без даты')} → <b>${esc(fmtDate(a.moveReq.date))}</b> · ${esc(a.moveReq.reason)}${a.moveReq.note ? ` — ${esc(a.moveReq.note)}` : ''}</span>
