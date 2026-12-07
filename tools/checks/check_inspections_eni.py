@@ -10,6 +10,8 @@
   * ЕНИ меняется после перерисовки;
   * выезд, который мост отдаёт приложению «Осмотр», несёт ЕНИ всего объекта.
 """
+from ip_plan import open_pane
+
 NAME = 'ЕНИ назначения'
 
 TOUCHES = ('app/pages/inspections/inspections.js', 'app/pages/osmotr/*', 'app/kernel/eniFold.js')
@@ -41,6 +43,7 @@ def run(t):
     first = pg.evaluate(row, got['id'])
     t.ck(got['one'] in first and got['all'] not in first, 'в строке «Назначено» не ЕНИ назначенного ОИ: %r (ждали %s)' % (first, got['one']))
     pg.locator('[data-ip-row="%s"] td:nth-child(3)' % got['id']).click()
+    open_pane(t, pg)
     t.wait_for('.ip-pane .mono')
     head = pg.inner_text('.ip-pane .mono')
     t.ck(head == got['one'], 'в шапке панели не ЕНИ назначенного ОИ: %r (ждали %s)' % (head, got['one']))

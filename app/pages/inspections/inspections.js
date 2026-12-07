@@ -36,19 +36,20 @@ import { mountGrid, cellText, parseCell } from '../../kernel/grid.js';
 import { pickFile } from '../../kernel/fileUpload.js';
 import { codeByName } from '../../kernel/institutions.js';
 import { sortedTypes } from '../../kernel/registry.js';
+import { ensureTodayDemo } from '../../kernel/todayDemo.js';
 import { build } from '../../kernel/router.js';
 import { ENI_REGIONS, plural, fmtEni } from '../../kernel/fmt.js';
 import { eniCodesOf } from '../../kernel/eniField.js';
 import {
   summaries, INV_TYPE, isInvRow, assignedRows, inspectorRows, isOverdue, stateLabel, EVENT_LABELS,
-  queueBase, freeOiIds, earlyScopeOf, earlyDrift, objectContents, regionOf, districtOf, tripGroups, addrGroups, addrRest, addrKey, dueOf, availability, onSiteContacts, assignedPickOf,
+  queueBase, regionFits, sameZone, zoneLabel, todayIso, zoneMembers, zoneNames, freeOiIds, earlyScopeOf, earlyDrift, objectContents, regionOf, districtOf, tripGroups, addrGroups, addrRest, addrKey, dueOf, availability, onSiteContacts, assignedPickOf,
   QUEUE_FACETS, QUEUE_RANGES, ASSIGNED_FACETS, ASSIGNED_RANGES, applyFilter, facetValues, filterChips, emptyFilter, filterActive,
   reportDayRows, reportTotals, reportDays, accountingSheets, employeeSummary,
 } from './model.js';
 import { paneHTML, submitPane } from './assignPane.js';
-import { calendarHTML, bindCalendarPopover, statsHTML, mountStats, destroyStats, historyHTML, periodBar } from './stats.js';
+import { calendarHTML, bindCalendarPopover, statsHTML, mountStats, destroyStats, historyHTML, periodBar, eventText } from './stats.js';
 import { periodOf, allSheets, personSheets, exportName } from './statsData.js';
-import { tabelSheet, tabelFile, monthPeriod } from './tabel.js';
+import { tabelSheet, tabelFile, monthPeriod, tabelData, tripCell, MARKS, TRIP, TOTALS, MONTHS as TB_MONTHS, weekday as tbWeekday } from './tabel.js';
 
 // Дата ГГГГ-ММ-ДД → ДД.ММ.ГГГГ — строки периода в выгрузках.
 const ddmmY = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('.') : '');
@@ -57,7 +58,7 @@ import { dayRoute, dayLoad, factNorms, homeOf, NORM_KINDS, normOf, setNorm, meas
 import { loadMapLibre, createMap, hoverTip, emptyFC, ownParcelsGL } from '../../kernel/mapgl.js';
 import { attachCadastreGL } from '../../kernel/cadastreLayersGL.js';
 import { notifications, NOTE_KINDS, noteKind } from './notify.js';
-import { docRequestsToReview, updateDocRequest, approveDocRequest, rejectDocRequest, docReqRowLabel } from '../../kernel/docRequests.js';
+import { docRequestsToReview, updateDocRequest, approveDocRequest, rejectDocRequest, docReqRowLabel, docReqPagesOf } from '../../kernel/docRequests.js';
 import { inventoryById, inventoryReportSheets } from '../../kernel/inventories.js';
 import { inspectionObjBrief } from '../../kernel/inspectionTab.js';
 import { sideResize } from '../../kernel/sideResize.js';
@@ -70,14 +71,23 @@ const view = {
   tab: 'queue',          // в «Назначениях»: queue | assigned
   person: '',            // в «Осмотрщиках»: выбранный; пусто — все
   personTab: 'profile',  // раздел карточки: profile | car | trips | plan | assigns | reports | stats | route; по умолчанию — личная карточка (26.11.2026)
-  allTab: 'summary',     // подраздел «Все осмотрщики»: summary | reports | stats | fields («Загрузка» — в Планировании)
-  center: 'grid',        // Планирование, центр: grid — сетка «осмотрщик × день», map — карта (ТЗ 17.11.2026)
+  allTab: 'tabel',       // подраздел «Все осмотрщики»: tabel | table | stats | totals | reports | norms | fields | reasons
+  center: 'map',         // Планирование, центр — карта; сетка «осмотрщик × день» снята (пользователь 05.12.2026: «Сетку на главной вырезаем полностью»)
   layer: 'plan',         // слой сетки: plan — назначено и загрузка, fact — отчёты, пробег, пропуски
   qGroup: 'place',       // группы очереди: place — по месту выезда, inst — по учреждению (как папки ЦОД)
+  // Порядок назначения (пользователь 05.12.2026: «Теперь у нас будет 2 режима. Сначала выбрать осмотрщика, потом
+  // учреждения на назначения. 2 режим как сейчас»): obj — объекты списка → осмотрщик; person — осмотрщик
+  // (assignPerson) → учреждения его областей → объекты.
+  qMode: 'obj',
+  // Карта в рамке «Планирования» (вариант 8 канвы, пользователь 05.12.2026: «Карта там скрываема»).
+  // Карта в «Планировании» — по желанию, не фоном (пользователь 07.12.2026: «Карта теперь не фон - а опция»).
+  planMap: false,
+  qDir: 'asc',           // направление порядка очереди; щелчок по заголовку столбца ещё раз — обратное
   qSort: 'due',          // порядок очереди: due — по сроку; sentNew/sentOld — по дате направления на осмотр; area; free
                          // (ответ пользователя 24.11.2026: «можно отсортировать по например дате перевода на осмотр»)
   loadSel: '',           // «Загрузка»: выбранная клетка «ФИО|день»
   loadDays: 10,          // «Загрузка»: рабочих дней в полосе
+  tabelYm: '',           // «Табель»: месяц «ГГГГ-ММ»; пусто — текущий (не сохраняется: открывается на текущем)
   assignDay: '',         // «К назначению»: день, на который назначают (из «Загрузки»)
   cadSel: '',            // «Кадастр»: выбранный запрос
   aPerson: '',           // «Назначено»: '' — выбор сотрудника, '*' — все назначения, иначе — ФИО
@@ -88,6 +98,9 @@ const view = {
   // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: отметки — у учётной записи на сервере; в макете — в настройках вида этого браузера по ФИО
   // вошедшего (сменили пользователя в меню — свои отметки).
   notesReadBy: {},
+  todayDoneBy: {},       // «Разобрано» у дел «Осмотр не состоялся», «Сдан неполным», «Передан осмотрщик» — по вошедшему
+  journalSeenBy: {},     // когда вошедший последний раз открывал «Журнал событий» — граница «новое»
+  histNew: false,        // «Журнал событий»: только новые
   gridWidths: {},        // «Таблица»: ширины столбцов
   gridOrder: [],         // «Таблица»: порядок столбцов (перетаскиванием заголовка)
   notesKind: '',         // «Уведомления»: отбор по виду
@@ -123,8 +136,8 @@ const view = {
 // (поле профиля «Ответственное лицо»; указание пользователя 12.10.2026
 // «Только по моим. Не по звездам»). ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: закрепление —
 // связь учётных записей осмотрщика и менеджера, «Мои» — по входу.
-persistView('inspections', view, ['section', 'tab', 'person', 'personTab', 'allTab', 'cadSel', 'gridWidths', 'gridOrder', 'notesRead', 'notesReadBy', 'notesKind', 'notesUnread', 'assignPerson', 'histPerson', 'peopleMode', 'qSort',
-  'region', 'inst', 'center', 'layer', 'qGroup', 'loadDays', 'peopleSort', 'histKind', 'q', 'qs', 'qf', 'af', 'sets', 'setCur']);
+persistView('inspections', view, ['section', 'tab', 'person', 'personTab', 'allTab', 'cadSel', 'gridWidths', 'gridOrder', 'notesRead', 'notesReadBy', 'todayDoneBy', 'journalSeenBy', 'histNew', 'notesKind', 'notesUnread', 'assignPerson', 'histPerson', 'peopleMode', 'qSort', 'qDir',
+  'region', 'inst', 'center', 'layer', 'qGroup', 'qMode', 'planMap', 'loadDays', 'peopleSort', 'histKind', 'q', 'qs', 'qf', 'af', 'sets', 'setCur']);
 
 const fmtDate = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 // Подразделы карточки осмотрщика и «Все осмотрщики» — один список на
@@ -135,7 +148,11 @@ const PERSON_TABS = [['trips', 'Выезды'], ['plan', 'План месяца'
 // «Люди» без вкладок второго уровня (ТЗ 17.11.2026, этап 4): у «Всех осмотрщиков» — четыре вида в шапке
 // карточки, внутри вида — блоки одной прокруткой; прежние ключи вкладок (адреса, «Перейти», проверки) ведут
 // к своему блоку. Карточка осмотрщика — блоки одной прокруткой с оглавлением; «Маршрут» — отдельный экран.
-const ALL_GROUPS = [['summary', 'Сводка', ['summary']], ['table', 'Таблица', ['table']], ['analytics', 'Аналитика', ['stats', 'totals', 'reports']],
+// «Табель» — осмотрщики × дни, навигация по дням и назначение на день (пользователь 05.12.2026: «В главной
+// странице Люди. Все осмотрщики. Надо сделать возможность навигации через табель»; сетка ушла из Планирования).
+// «Сводка» снята (пользователь 07.12.2026: «Сводка по всем осмотрщикам выглядит как рудимент… Сводку убираем»):
+// цифры загрузки — в списке осмотрщиков слева, число по ответственным и областям — в разделах «Таблицы».
+const ALL_GROUPS = [['tabel', 'Табель', ['tabel']], ['table', 'Таблица', ['table']], ['analytics', 'Аналитика', ['stats', 'totals', 'reports']],
   ['settings', 'Настройки', ['norms', 'fields', 'reasons']]];
 const groupOf = (k) => ALL_GROUPS.find((g) => g[2].includes(k)) || ALL_GROUPS[0];
 // Значки кнопок массовых действий: на узкой панели кнопка — только значок,
@@ -233,12 +250,12 @@ export function mountInspections(host) {
   // Объект — по своей области (ЕНИ) и учреждению; человек — «Мои» и области профиля. Учреждение — по части
   // названия: регионал набирает, как привык по папкам ЦОД («ДЭП», «Дөбөлү ао»).
   const instHit = (name) => !view.inst.trim() || String(name || '').toLowerCase().includes(view.inst.trim().toLowerCase());
-  const objInSlice = (s) => !!s && (!view.region || regionOf(s) === view.region) && instHit(s.institution);
+  const objInSlice = (s) => !!s && (!view.region || sameZone(regionOf(s), view.region)) && instHit(s.institution);
   const personInSlice = (name, mine = myPeople()) => {
     if (!name) return true;
     if (view.peopleMode === 'mine' && !mine.has(name)) return false;
     const p = people.find((x) => x.name === name);
-    return !view.region || !p || p.regions.includes(view.region);
+    return !view.region || !p || p.regions.some((r) => sameZone(r, view.region));
   };
   // Уведомление в срезе — по осмотрщику и по объекту (область, учреждение); колокольчик, лента и «Сегодня» считают
   // одинаково (аудит 24.11.2026: колокольчик считал без среза, лента — только по осмотрщику).
@@ -246,7 +263,7 @@ export function mountInspections(host) {
   const ofMineOnly = (name, mine = myPeople()) => view.peopleMode !== 'mine' || !name || mine.has(name);
   function visiblePeople() {
     const mine = myPeople();
-    const list = people.filter((p) => (view.peopleMode === 'all' || mine.has(p.name)) && (!view.region || p.regions.includes(view.region)));
+    const list = people.filter((p) => (view.peopleMode === 'all' || mine.has(p.name)) && (!view.region || p.regions.some((r) => sameZone(r, view.region))));
     return view.peopleSort === 'free'
       ? list.slice().sort((a, b) => b.free - a.free || a.live - b.live || a.name.localeCompare(b.name, 'ru'))
       : list;
@@ -406,29 +423,39 @@ export function mountInspections(host) {
   // куда дальше.
   // Группы очереди: по месту выезда или по учреждению — как папки ЦОД «<код>. <учреждение>» (ТЗ 17.11.2026).
   // Ключ группы — g.place: свёртка и отметка группы работают одинаково для обоих видов.
-  const groupKey = (s) => (view.qGroup === 'inst' ? 'inst:' + (s.institution || '') : s.place);
+  // «По осмотрщику» — всегда по учреждениям: учреждения его областей, у учреждения — объекты.
+  const byPerson = () => view.section === 'assign' && view.tab === 'queue' && view.qMode === 'person';
+  const qGroupOf = () => (byPerson() ? 'inst' : view.qGroup);
+  const groupKey = (s) => (qGroupOf() === 'inst' ? 'inst:' + (s.institution || '') : s.place);
+  const ru = (x, y) => String(x || '').localeCompare(String(y || ''), 'ru');
   const QSORT = {
-    due: null,
+    due: (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'),
+    addr: (a, b) => ru(a.title, b.title),
+    type: (a, b) => ru(a.typeLabel, b.typeLabel),
+    inst: (a, b) => ru(a.podved || a.institution, b.podved || b.institution),
+    eni: (a, b) => ru(a.eniAll || a.eni, b.eniAll || b.eni),
+    docs: (a, b) => ((b.metrics && b.metrics.docs) || 0) - ((a.metrics && a.metrics.docs) || 0),
     sentNew: (a, b) => String(b.sentAt || '').localeCompare(String(a.sentAt || '')),
     sentOld: (a, b) => (a.sentAt || '9999').localeCompare(b.sentAt || '9999'),
     area: (a, b) => ((b.metrics && b.metrics.area) || 0) - ((a.metrics && a.metrics.area) || 0),
     free: (a, b) => b.cov.free - a.cov.free,
   };
-  const qCmp = () => QSORT[view.qSort] || null;
+  // Обратный порядок — с тем же «пустое в конце» не возится: макет, порядок строк — как прочитано.
+  const qCmp = () => { const c = QSORT[view.qSort]; if (!c) return null; return view.qDir === 'desc' ? (a, b) => c(b, a) : c; };
   // Показанная часть очереди: без группировки — сначала порядок, потом первые N (иначе сортировалась бы только
   // первая порция).
   const byDue = (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999');
-  const queueShown = (rows) => (view.qGroup === 'none' ? rows.slice().sort(qCmp() || byDue) : rows).slice(0, Math.max(view.shown, STEP));
+  const queueShown = (rows) => (qGroupOf() === 'none' ? rows.slice().sort(qCmp() || byDue) : rows).slice(0, Math.max(view.shown, STEP));
   function queueGroups(rows) {
     const cmp = qCmp();
     // Без группировки — одним списком в выбранном порядке («Если фильтра нет — вперемешку»).
-    if (view.qGroup === 'none') return [{ place: '__all', flat: true, rows, free: 0, nearest: '9999' }];
+    if (qGroupOf() === 'none') return [{ place: '__all', flat: true, rows, free: 0, nearest: '9999' }];
     const gs = queueGroups0(rows);
     if (cmp) gs.forEach((g) => g.rows.sort(cmp));
     return gs;
   }
   function queueGroups0(rows) {
-    if (view.qGroup !== 'inst') return tripGroups(rows);
+    if (qGroupOf() !== 'inst') return tripGroups(rows);
     const by = new Map();
     rows.forEach((s) => { const k = groupKey(s); if (!by.has(k)) by.set(k, []); by.get(k).push(s); });
     const minDue = (list) => list.map((s) => s.deadline).filter(Boolean).sort()[0] || '9999';
@@ -458,18 +485,28 @@ export function mountInspections(host) {
     const groups = queueGroups(queueShown(rows));
     const allKeys = (g) => g.rows.map((s) => s.typeId + '|' + s.id);
     // «Без группировки»: строк групп нет — «Отметить показанные» в заголовке (было до 12.10.2026, data-ip-all).
+    // Без карты (пользователь 07.12.2026: «Карта теперь не фон - а опция») — обычная таблица со столбцами и шапкой:
+    // вид, учреждение и ЕНИ — своими столбцами, а не строкой под адресом; заголовок — порядок по столбцу.
+    const wide = !view.planMap;
+    const ncol = wide ? 9 : 6;
+    const sortTh = (k, label, tip, cls = '') => {
+      const on = view.qSort === k;
+      const dir = on ? (view.qDir === 'desc' ? 'descending' : 'ascending') : 'none';
+      return `<th class="${cls}" title="${esc(tip)}" aria-sort="${dir}"><button type="button" class="ip-sortb${on ? ' on' : ''}" data-ip-qsort-col="${k}">${esc(label)}<span aria-hidden="true">${on ? (view.qDir === 'desc' ? '▼' : '▲') : ''}</span></button></th>`;
+    };
     const flatAllHTML = (ks) => `<input type="checkbox" data-ip-all ${ks.length && ks.every((k) => checked.has(k)) ? 'checked' : ''} aria-label="Отметить показанные" title="Отметить показанные">`;
-    return `<div class="icols ip-cols"><div class="ip-scroll"><table class="itbl ip-tbl ip-grouped">
-      <colgroup><col class="c-check"><col class="c-date"><col><col class="c-docs"><col class="c-cov"></colgroup>
-      <thead><tr><th class="c-check">${groups.length === 1 && groups[0].flat ? flatAllHTML(allKeys(groups[0])) : ''}</th><th title="Крайний срок осмотра">Срок</th>
-        <th title="Адрес; ниже — тип ОЦ, учреждение, ЕНИ">Объект</th><th class="num" title="Документов у объекта и его ОИ">Док.</th><th title="Объекты имущества: осмотрено · назначено · свободно">ОИ</th></tr></thead>
+    return `<div class="icols ip-cols"><div class="ip-scroll"><table class="itbl ip-tbl ip-grouped${wide ? ' ip-wide' : ''}">
+      <colgroup><col class="c-check"><col class="c-date"><col class="c-addr">${wide ? '<col class="c-kind"><col class="c-inst"><col class="c-eni">' : ''}<col class="c-docs"><col class="c-cov"><col class="c-x"></colgroup>
+      <thead><tr><th class="c-check">${groups.length === 1 && groups[0].flat ? flatAllHTML(allKeys(groups[0])) : ''}</th>${sortTh('due', 'Срок', 'Крайний срок осмотра', 'num')}
+        ${sortTh('addr', 'Объект', wide ? 'Адрес' : 'Адрес; ниже — тип ОЦ, учреждение, ЕНИ')}${wide ? `${sortTh('type', 'Вид', 'Тип ОЦ')}${sortTh('inst', 'Учреждение', 'Учреждение; у описи — подведомственное')}${sortTh('eni', 'ЕНИ', 'ЕНИ объекта и его ОИ')}` : ''}
+        ${sortTh('docs', 'Док.', 'Документов у объекта и его ОИ', 'num')}${sortTh('free', 'ОИ', 'Объекты имущества: осмотрено · назначено · свободно')}<th class="c-x"></th></tr></thead>
       ${groups.map((g) => {
         const keys = allKeys(g);
         const allOn = keys.every((k) => checked.has(k));
         const open = !collapsed.has(g.place);
         return `<tbody class="ip-grp-body">${g.flat ? '' : `<tr class="ip-grp">
-            <td class="c-check"><input type="checkbox" data-ip-gcheck="${esc(g.place)}" ${allOn ? 'checked' : ''} aria-label="Отметить выезд целиком" title="Отметить выезд целиком"></td>
-            <td colspan="4"><button class="ip-grp-t" data-ip-gtoggle="${esc(g.place)}" aria-expanded="${open}">
+            <td class="c-check"><input type="checkbox" data-ip-gcheck="${esc(g.place)}" ${allOn ? 'checked' : ''} aria-label="${qGroupOf() === 'inst' ? 'Отметить объекты учреждения' : 'Отметить выезд целиком'}" title="${qGroupOf() === 'inst' ? 'Отметить объекты учреждения' : 'Отметить выезд целиком'}"></td>
+            <td colspan="${ncol - 1}"><button class="ip-grp-t" data-ip-gtoggle="${esc(g.place)}" aria-expanded="${open}">
               <span class="ip-grp-chev">${open ? '▾' : '▸'}</span><b>${esc(g.title || g.place)}</b>
               ${g.where ? `<span class="ip-grp-where">${esc(g.where.slice(0, 3).join(', '))}${g.where.length > 3 ? ` и ещё ${g.where.length - 3}` : ''}</span>` : ''}
               <span>${[g.rows.length - g.invs ? `${g.rows.length - g.invs} ${plural(g.rows.length - g.invs, 'объект', 'объекта', 'объектов')} · свободных ОИ ${g.free}` : '', g.invs ? `${g.invs} ${plural(g.invs, 'опись', 'описи', 'описей')}` : ''].filter(Boolean).join(' · ')}</span>
@@ -479,13 +516,66 @@ export function mountInspections(host) {
             return `<tr data-ip-row="${esc(k)}" draggable="true" data-cov="${s.cov.state}" class="${current === k ? 'cur' : ''} ${checked.has(k) ? 'sel' : ''}" aria-selected="${current === k}">
               <td class="c-check"><input type="checkbox" data-ip-check="${esc(k)}" ${checked.has(k) ? 'checked' : ''} aria-label="Отметить"></td>
               <td class="num">${dueCell(s)}</td>
-              <td>${isInvRow(s) ? objCell(s, [s.typeLabel, s.podved || s.institution, s.cov.held.length ? `выдана: ${[...new Set(s.cov.held.map((h) => h.person))].join(', ')}` : 'не выдана'].join(' · ')) : objCell(s, [s.typeLabel, s.institution, s.eniAll || s.eni, s.sentAt ? `${s.early ? 'направлен досрочно' : 'на осмотр с'} ${fmtDate(s.sentAt)}` : ''].filter(Boolean).join(' · '), s.partial ? 'осмотр начат ранее' : '', s.early)}</td>
+              <td>${isInvRow(s) ? objCell(s, [wide ? '' : s.typeLabel, wide ? '' : s.podved || s.institution, s.cov.held.length ? `выдана: ${[...new Set(s.cov.held.map((h) => h.person))].join(', ')}` : 'не выдана'].filter(Boolean).join(' · ')) : objCell(s, [wide ? '' : s.typeLabel, wide ? '' : s.institution, wide ? '' : s.eniAll || s.eni, s.sentAt ? `${s.early ? 'направлен досрочно' : 'на осмотр с'} ${fmtDate(s.sentAt)}` : ''].filter(Boolean).join(' · '), s.partial ? 'осмотр начат ранее' : '', s.early)}</td>
+              ${wide ? `<td class="ip-td-kind">${esc(s.typeLabel || '')}</td><td class="ip-td-inst">${esc((isInvRow(s) ? s.podved || s.institution : s.institution) || '—')}</td><td class="ip-td-eni mono">${esc((isInvRow(s) ? '' : s.eniAll || s.eni) || '—')}</td>` : ''}
               <td class="num ip-td-docs">${(s.metrics && s.metrics.docs) || '—'}</td>
-              <td>${covCell(s.cov)}</td>
-            </tr>`;
+              <td>${covCell(s.cov)}</td><td class="ip-td-x"><button type="button" class="ip-xbtn" data-ip-expand="${esc(k)}" aria-expanded="${opened.has(k)}" title="${opened.has(k) ? 'Свернуть' : 'Подробности'}" aria-label="${opened.has(k) ? 'Свернуть подробности' : 'Подробности'}">${opened.has(k) ? '▴' : '▾'}</button></td>
+            </tr>${opened.has(k) ? `<tr class="ip-xrow"><td></td><td colspan="${ncol - 1}">${rowFactsHTML(s)}</td></tr>` : ''}`;
           }).join('') : ''}</tbody>`;
       }).join('')}
     </table></div></div>${more(Math.min(rows.length, Math.max(view.shown, STEP)), rows.length)}`;
+  }
+
+  // Подробности строки очереди — раскрытием на месте, по желанию (пользователь 05.12.2026: «детали можно посмотреть
+  // не в меню справа, а открыв детализацию в таблице слева. По желанию, а не навязывать»). Только сведения объекта.
+  function rowFactsHTML(s) {
+    const m = s.metrics || {};
+    const inv = isInvRow(s);
+    const contacts = inv ? [] : onSiteContacts(s.typeId, s.id);
+    const rows = [
+      ['ЕНИ', s.eniAll || s.eni], ['Вид', s.typeLabel], ['Учреждение', inv ? s.podved || s.institution : s.institution], ['Место', s.place],
+      ['Срок', fmtDate(s.deadline)], [s.early ? 'Направлен досрочно' : 'На осмотре с', fmtDate(s.sentAt)],
+      ['Площадь', m.area ? `${Number(m.area).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} м²` : ''], ['Документов', m.docs ? String(m.docs) : ''],
+      inv ? ['Позиций', s.cov && s.cov.total ? String(s.cov.total) : ''] : ['ОИ', s.cov && s.cov.total ? `${s.cov.total} · свободно ${s.cov.free}` : ''],
+      ['Контакт на месте', contacts[0] ? [contacts[0].name, contacts[0].phone].filter(Boolean).join(' · ') : ''],
+    ].filter(([, v]) => v);
+    return `<dl class="ip-xfacts">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      ${inv ? '' : `<p class="ip-xlinks"><a href="${esc(build({ typeId: s.typeId, ocId: s.id }))}">Карточка объекта</a></p>`}`;
+  }
+  // Строка выбора внизу рамки и попап назначения над ней (вариант 8 канвы): в очереди — сколько и чего выбрано,
+  // «Назначить» открывает панель назначения попапом; в «Назначено» — выбранное назначение.
+  function selBrief(keys) {
+    const ss = keys.map((k) => all.get(k)).filter(Boolean);
+    const inv = ss.filter((s) => isInvRow(s)).length;
+    const eq = ss.filter((s) => s.typeId === 'mechanisms').length;
+    const oc = ss.length - inv - eq;
+    const places = [...new Set(ss.map((s) => s.city || s.place).filter(Boolean))];
+    return [oc ? `${oc} ОЦ` : '', eq ? `${eq} обор.` : '', inv ? `${inv} ${plural(inv, 'опись', 'описи', 'описей')}` : '',
+      places.length ? places.slice(0, 2).join(', ') + (places.length > 2 ? ` и ещё ${places.length - 2}` : '') : ''].filter(Boolean).join(' · ');
+  }
+  function planFootHTML(picking) {
+    const q = view.tab === 'queue';
+    const n = checked.size;
+    let info = '';
+    let label = 'Назначить';
+    let can = false;
+    if (picking) info = 'Выберите осмотрщика';
+    else if (q) {
+      info = n ? selBrief([...checked.keys()]) : 'Щелчок — выбрать или снять · Shift — диапазон · на карте — рамка правой кнопкой';
+      const fio = String(view.assignPerson || '').split(/\s+/);
+      const short = fio[0] + (fio[1] ? ` ${fio[1][0]}.` : '');
+      label = `Назначить${n > 1 ? ' ' + n : ''}${byPerson() && view.assignPerson ? ` · ${short}` : ''}`;
+      can = n > 0;
+    } else {
+      const a = view.aPerson ? paneAssign() : allAssignments().find((x) => x.id === peek);
+      const s = a && all.get(a.typeId + '|' + a.ocId);
+      info = s ? [s.title, a.person, a.plannedAt ? `план ${fmtDate(a.plannedAt)}` : ''].filter(Boolean).join(' · ') : 'Выберите назначение в списке или на карте';
+      label = 'Назначение';
+      can = !!s;
+    }
+    const pop = planPop && can ? `<div class="ip-plan-pop">${detail.length ? detailHTML(all, people, allAssignments(), detail) : pane()}</div>` : '';
+    return `<footer class="ip-plan-foot">${n ? `<b>Выбрано ${n}</b><button type="button" class="btn btn-ghost btn-sm" data-ip-pick-clear>Снять выбор</button>` : ''}<span class="ip-plan-info">${esc(info)}</span>
+      ${picking ? '' : `<button type="button" class="btn btn-primary btn-sm ip-plan-go" data-ip-plan-pop aria-expanded="${!!pop}" ${can ? '' : 'disabled'}>${esc(label)} <span aria-hidden="true">${pop ? '▾' : '▴'}</span></button>`}</footer>${pop}`;
   }
 
   // «Назначено» — сначала сотрудник, потом его объекты (указание
@@ -596,7 +686,7 @@ export function mountInspections(host) {
           <button class="btn btn-primary btn-sm" data-ip-qreset>Сбросить отборы</button></div>`
         : '<p class="ip-hint ip-empty">Действующих назначений нет.</p>');
     }
-    return `${head}<div class="icols ip-cols"><div class="ip-scroll"><table class="itbl ip-tbl ip-grouped">
+    return `${head}<div class="icols ip-cols"><div class="ip-scroll"><table class="itbl ip-tbl ip-grouped${view.planMap ? '' : ' ip-wide'}">
       <colgroup><col class="c-check"><col class="c-date"><col><col class="c-oi"><col class="c-docs"><col class="c-state"></colgroup>
       <thead><tr><th class="c-check"><input type="checkbox" data-ip-aall ${mine.every((r) => checked.has(r.a.id)) ? 'checked' : ''} aria-label="${one ? 'Отметить все назначения осмотрщика' : 'Отметить все назначения'}" title="${one ? 'Отметить все назначения осмотрщика' : 'Отметить все назначения'}"></th><th class="num" title="Плановая дата осмотра">План</th><th title="Адрес; ниже — тип ОЦ, учреждение, ЕНИ">Объект</th>
         <th title="Объекты имущества в назначении">ОИ</th><th class="num" title="Выдано осмотрщику документов и описей">Док.</th><th>Состояние</th></tr></thead>
@@ -626,7 +716,7 @@ export function mountInspections(host) {
   // вместо трёх). Числа — по срезу, те же, что в списках.
   function queueSwitchHTML(nQueue, nLive) {
     const b = (k, label, n) => `<button type="button" role="tab" data-ip-team="${k}" aria-selected="${view.tab === k}" aria-pressed="${view.tab === k}">${label} <b>${n}</b></button>`;
-    return `<div class="ip-seg ip-qswitch" data-glide="queue" role="tablist" aria-label="Очередь">${b('queue', 'К назначению', nQueue)}${b('assigned', 'Назначено', nLive)}</div>`;
+    return `<div class="ip-seg ip-qswitch ip-subtabs" data-glide="queue" role="tablist" aria-label="Очередь">${b('queue', 'К назначению', nQueue)}${b('assigned', 'Назначено', nLive)}</div>`;
   }
 
   // Строка среза — рядом с меню.
@@ -641,9 +731,37 @@ export function mountInspections(host) {
         <button type="button" data-ip-mode="mine" aria-pressed="${view.peopleMode === 'mine'}" title="Закреплены за вами — «Ответственное лицо» в профиле">Мои <b>${mine.size}</b></button>
         <button type="button" data-ip-mode="all" aria-pressed="${view.peopleMode === 'all'}">Все <b>${people.filter((p) => !p.fired).length}</b></button></div>
       <select class="select ip-slice-region ${view.region ? 'on' : ''}" data-ip-region aria-label="Область"><option value="">Все области</option>
-        ${regionNames().map((r) => `<option ${view.region === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+        ${zoneNames(regionNames()).map((z) => `<option value="${esc(z)}" ${sameZone(view.region, z) ? 'selected' : ''}>${esc(zoneLabel(z))}</option>`).join('')}</select>
       ${view.inst ? `<span class="ip-inst-pill" title="${esc(view.inst)}"><span>${esc(view.inst)}</span><button type="button" data-ip-inst-clear title="Все учреждения" aria-label="Снять отбор по учреждению">×</button></span>` : ''}
     </div>`;
+  }
+
+  // Порядок назначения — переключатель над очередью (пилюля едет, data-glide).
+  function qModeHTML() {
+    const b = (k, label) => `<button type="button" data-ip-qmode="${k}" aria-pressed="${(view.qMode || 'obj') === k}">${label}</button>`;
+    return `<div class="ip-seg ip-qmode" data-glide="qmode" role="group" aria-label="Порядок назначения">${b('obj', 'По объектам')}${b('person', 'По осмотрщику')}</div>`;
+  }
+  // «По осмотрщику», шаг 1 — осмотрщик: строка на человека — области, в работе, объектов очереди в его областях.
+  // Дом осмотрщика словами (пользователь 07.12.2026: «в режиме по осмотрщику так еще и должен указываться дом
+  // осмотрщика»): на день — временное жильё, если оно действует, иначе дом из профиля.
+  function homeText(name, day = '') {
+    const p = profileOf(name);
+    const h = homeOf(name, day || todayIso());
+    const addr = h.label === 'дом' ? p.homeAddress : p.tempAddress;
+    return `${h.label}: ${addr || (h.gps ? 'по координатам' : 'не указан')}`;
+  }
+  function qPeopleHTML(base) {
+    const q = String(view.q || '').trim().toLowerCase();
+    const list = pickable().filter((p) => personInSlice(p.name) && (!q || p.name.toLowerCase().includes(q)))
+      .map((p) => ({ p, n: base.filter((s) => regionFits(p.regions || [], regionOf(s))).length }))
+      .sort((x, y) => (y.n - x.n) || ((x.p.live || 0) - (y.p.live || 0)) || x.p.name.localeCompare(y.p.name, 'ru'));
+    return `<ul class="ip-apeople ip-qpeople" aria-label="Осмотрщик">
+      ${list.length ? list.map(({ p, n }) => `<li><button type="button" class="ip-aperson" data-ip-qperson="${esc(p.name)}">
+        <span class="ip-aperson-t"><b>${esc(p.name)}</b><span>${esc((p.regions || []).join(', ') || 'область не указана')} · в работе ${p.live || 0}${p.away ? ` · ${esc(p.away.label.toLowerCase())} до ${esc(fmtDate(p.away.to))}` : ''}</span>
+          <span class="ip-aperson-home">${esc(homeText(p.name))}</span></span>
+        <span class="ip-aperson-n" title="Объектов к назначению в областях осмотрщика"><b>${n}</b></span></button></li>`).join('')
+        : '<li class="ip-hint ip-empty">Под поиск и срез никто не подошёл.</li>'}
+    </ul>`;
   }
 
   // Подходит ли объект осмотрщику на день: место (план месяца на день или области профиля) и время дня.
@@ -653,10 +771,11 @@ export function mountInspections(host) {
     if (fitCache.has(k)) return fitCache.get(k);
     const plan = planOf(person, day);
     const regs = profileOf(person).regions || [];
-    const where = plan && plan.region ? regionOf(s) === plan.region && (!plan.district || districtOf(s) === plan.district)
-      : !regs.length || regs.includes(regionOf(s));
-    let ok = where;
-    if (ok) { const l = dayLoad(all, person, day, [{ typeId: s.typeId, ocId: s.id }]); ok = l.total <= l.avail; }
+    // Бишкек и Чуйская область — одна зона подбора (model.js zoneOf); район плана — только внутри своей области.
+    const where = plan && plan.region ? sameZone(regionOf(s), plan.region) && (!plan.district || regionOf(s) !== plan.region || districtOf(s) === plan.district)
+      : regionFits(regs, regionOf(s));
+    // Поместится ли по времени дня — не считается (пользователь 07.12.2026: модель времени дня «пока что убираем»).
+    const ok = where;
     if (fitCache.size > 5000) fitCache.clear();
     fitCache.set(k, ok);
     return ok;
@@ -669,48 +788,68 @@ export function mountInspections(host) {
     // этот день» сужает очередь): объекты области из плана месяца на этот день, иначе — областей осмотрщика,
     // и те, что помещаются в день вместе с дорогой (dayLoad). «Показать все» — без сужения.
     const fitDay = view.tab === 'queue' && view.assignDay && view.assignPerson;
-    const queue = fitDay && !view.assignAll ? queueAll.filter((s) => fitsDay(s, view.assignPerson, view.assignDay)) : queueAll;
+    // «По осмотрщику» (пользователь 05.12.2026: «Сначала выбрать осмотрщика, потом учреждения на назначения»):
+    // без выбранного — список осмотрщиков; выбран — объекты его областей (Бишкек с Чуйской областью — одна
+    // зона), с заданным днём — ещё и помещающиеся в день. «Показать все» — без сужения.
+    const mode1 = byPerson();
+    const picking = mode1 && !view.assignPerson;
+    const fitP = (s) => (fitDay ? fitsDay(s, view.assignPerson, view.assignDay) : regionFits(profileOf(view.assignPerson).regions || [], regionOf(s)));
+    const narrow = mode1 ? !!view.assignPerson : fitDay;
+    const queue = narrow && !view.assignAll ? queueAll.filter(fitP) : queueAll;
     const liveAll = assignedRows(all, { q: '' }).filter(({ a, s: o }) => objInSlice(o) && ofMineOnly(a.person, mine));
     const assigned = applyFilter(liveAll, ASSIGNED_FACETS, ASSIGNED_RANGES, view.af, view.tab === 'assigned' && view.aPerson ? view.q : '')
       .sort((x, y) => String(x.a.plannedAt || '9999').localeCompare(String(y.a.plannedAt || '9999')));
-    const keys = view.tab === 'queue' ? queueGroups(queueShown(queue)).flatMap((g) => (collapsed.has(g.place) ? [] : g.rows.map((s) => s.typeId + '|' + s.id)))
+    const keys = picking ? [] : view.tab === 'queue' ? queueGroups(queueShown(queue)).flatMap((g) => (collapsed.has(g.place) ? [] : g.rows.map((s) => s.typeId + '|' + s.id)))
       : !view.aPerson ? [] : addrGroups(assigned.filter(({ a }) => view.aPerson === '*' || a.person === view.aPerson))
         .flatMap((g) => g.rows.map((r) => r.a.id));
-    if (!keys.includes(current)) { current = keys[0] || ''; }
+    // Очередь: выбранного по умолчанию нет — выбирают щелчком (рамка «Планирования», 05.12.2026); «Назначено» — первая строка.
+    if (!keys.includes(current)) { current = view.tab === 'queue' ? '' : keys[0] || ''; }
     // Пустая очередь — без колонки отборов и пустой панели: место — объяснению.
     // Только когда очередь пуста сама по себе: если её опустошили отборы,
     // колонка отборов остаётся — иначе их не поправить (замер 13.10.2026).
     const bare = view.tab === 'queue' && !base.length;
-    const rowsAll = view.tab === 'queue' ? base : liveAll;
-    return { cls: 'ip-assign' + (bare ? ' ip-bare' : ''), html: `${bare ? '' : filtersHTML(rowsAll, view.q)}
+    // Счета пилюль видов и отборов — по той же очереди, что в списке: в «По осмотрщику» — его областей.
+    const rowsAll = view.tab === 'queue' ? (narrow && mode1 && !view.assignAll ? base.filter(fitP) : base) : liveAll;
+    return { cls: 'ip-assign' + (bare ? ' ip-bare' : '') + (view.planMap ? '' : ' no-map'), html: `<div class="ip-plan-body">${bare ? '' : filtersHTML(rowsAll, view.q)}
       <section class="ip-work" aria-label="Назначения">
         ${queueSwitchHTML(base.length, liveAll.length)}
-        ${view.tab === 'queue' && view.assignDay ? `<p class="ip-assign-day" role="status">Назначение на <b>${fmtDate(view.assignDay)}</b>${view.assignPerson ? ` · ${esc(view.assignPerson)}` : ''}
+        ${view.tab === 'queue' && !bare ? qModeHTML() : ''}
+        ${mode1 && view.assignPerson ? `<p class="ip-assign-day ip-assign-who" role="status"><span>Осмотрщик <b>${esc(view.assignPerson)}</b>${view.assignDay ? ` · на <b>${fmtDate(view.assignDay)}</b>` : ''}
+          · ${esc((profileOf(view.assignPerson).regions || []).join(', ') || 'области не указаны')}
+          · ${esc(homeText(view.assignPerson, view.assignDay))}
+          · подходит <b>${queueAll.filter(fitP).length}</b> из ${queueAll.length}</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-ip-assign-fit>${view.assignAll ? 'Только подходящие' : 'Показать все'}</button>
+          ${view.assignDay ? '<button type="button" class="btn btn-ghost btn-sm" data-ip-assign-day-clear>Без дня</button>' : ''}
+          <button type="button" class="isearch-clear" data-ip-qperson-clear title="Другой осмотрщик" aria-label="Выбрать другого осмотрщика">×</button></p>` : ''}
+        ${!mode1 && view.tab === 'queue' && view.assignDay ? `<p class="ip-assign-day" role="status">Назначение на <b>${fmtDate(view.assignDay)}</b>${view.assignPerson ? ` · ${esc(view.assignPerson)}` : ''}
           ${fitDay ? `· подходит <b>${view.assignAll ? queueAll.filter((s) => fitsDay(s, view.assignPerson, view.assignDay)).length : queue.length}</b> из ${queueAll.length}
             <button type="button" class="btn btn-ghost btn-sm" data-ip-assign-fit>${view.assignAll ? 'Только подходящие' : 'Показать все'}</button>` : ''}
           <button type="button" class="isearch-clear" data-ip-assign-day-clear title="Без дня" aria-label="Назначать без заданного дня">×</button></p>` : ''}
         <div class="itoolbar ip-toolbar">
-          ${search(view.tab === 'queue' ? 'ЕНИ, адрес, учреждение, госномер' : view.aPerson ? 'ЕНИ, адрес, учреждение, госномер' : 'Фамилия сотрудника')}
+          ${search(picking ? 'Фамилия сотрудника' : view.tab === 'queue' ? 'ЕНИ, адрес, учреждение, госномер' : view.aPerson ? 'ЕНИ, адрес, учреждение, госномер' : 'Фамилия сотрудника')}
           ${bare ? '' : (() => { const f = curFilter(); const n = Object.values(f.facets).reduce((k, v) => k + (v ? v.length : 0), 0) + Object.values(f.ranges).filter((r) => r && (r[0] || r[1])).length;
             return `<button class="btn btn-ghost btn-sm ip-fbtn ${facetsOpen ? 'on' : ''}" data-ip-ftoggle aria-expanded="${facetsOpen}" title="Отборы и наборы отборов">Отбор${n ? ` <b>${n}</b>` : ''}</button>`; })()}
-          ${view.tab === 'queue' && !bare ? `<select class="select ip-qgroup" data-ip-qgroup aria-label="Группы очереди">
+          ${view.tab === 'queue' && !bare && !picking ? `${mode1 ? '' : `<select class="select ip-qgroup" data-ip-qgroup aria-label="Группы очереди">
             <option value="place" ${!['inst', 'none'].includes(view.qGroup) ? 'selected' : ''}>По месту</option>
             <option value="inst" ${view.qGroup === 'inst' ? 'selected' : ''}>По учреждению</option>
-            <option value="none" ${view.qGroup === 'none' ? 'selected' : ''}>Без группировки</option></select>
+            <option value="none" ${view.qGroup === 'none' ? 'selected' : ''}>Без группировки</option></select>`}
           <select class="select ip-qgroup" data-ip-qsort aria-label="Порядок очереди">
             ${[['due', 'По сроку'], ['sentNew', 'Направлены позже'], ['sentOld', 'Направлены раньше'], ['area', 'По площади'], ['free', 'По свободным ОИ']]
+    .concat([['addr', 'По адресу'], ['type', 'По виду'], ['inst', 'По учреждению'], ['eni', 'По ЕНИ'], ['docs', 'По документам']])
     .map(([k, l]) => `<option value="${k}" ${(view.qSort || 'due') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
           ${bulkHTML()}
+          <button type="button" class="btn btn-sm ip-maptoggle${view.planMap ? ' on' : ''}" data-ip-maptoggle aria-pressed="${!!view.planMap}" title="${view.planMap ? 'Скрыть карту' : 'Карта: выбор объектов щелчком, Ctrl — добавить, Ctrl с протяжкой — рамкой'}">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1.5 3.5 5.5 2l5 1.5 4-1.5v10.5l-4 1.5-5-1.5-4 1.5Z M5.5 2v10.5 M10.5 3.5V14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>${view.planMap ? 'Скрыть карту' : 'Карта'}</button>
         </div>
-        ${bare ? '' : typePillsHTML(rowsAll, view.tab === 'queue' || view.aPerson ? view.q : '')}
-        ${bare ? '' : chipsHTML(rowsAll)}
-        ${view.tab === 'queue' ? queueHTML(queue, base.length) : assignedHTML(assigned)}
+        ${bare || picking ? '' : typePillsHTML(rowsAll, view.tab === 'queue' || view.aPerson ? view.q : '')}
+        ${bare || picking ? '' : chipsHTML(rowsAll)}
+        ${picking ? qPeopleHTML(base) : view.tab === 'queue' ? (mode1 && !queue.length && queueAll.length ? `<div class="ip-emptystate">${(() => {
+    const inReg = view.assignDay ? queueAll.filter((s) => regionFits(profileOf(view.assignPerson).regions || [], regionOf(s))).length : 0;
+    return inReg ? `<b>На ${fmtDate(view.assignDay)} подходящих объектов нет</b><p>В областях осмотрщика к назначению ${inReg} — по плану месяца на этот день другое место.</p>`
+      : `<b>В областях осмотрщика объектов к назначению нет</b><p>В очереди ${queueAll.length} — в других областях.</p>`; })()}<button type="button" class="btn btn-primary btn-sm" data-ip-assign-fit>Показать все</button></div>` : queueHTML(queue, base.length)) : assignedHTML(assigned)}
       </section>
-      <div class="ip-isl ip-cview" role="group" aria-label="Вид">
-        <button type="button" data-ip-center="grid" aria-pressed="${view.center === 'grid'}">Сетка</button>
-        <button type="button" data-ip-center="map" aria-pressed="${view.center === 'map'}">Карта</button></div>
-      ${view.center === 'grid' ? `<section class="ip-board" aria-label="Осмотрщики по дням">${loadBoardHTML(visiblePeople().filter((p) => !p.fired))}</section>` : ''}
-      ${bare ? '' : detail.length ? detailHTML(all, people, allAssignments(), detail) : pane()}` };
+      ${view.planMap ? '<div class="ip-plan-map" data-ip-scene-slot></div>' : ''}</div>
+      ${bare ? '' : planFootHTML(picking)}` };
   }
 
   // Вставки планирования в панель назначения: «Кого назначить», доступность
@@ -719,7 +858,25 @@ export function mountInspections(host) {
     const date = draft.date;
     // Подбор «кому и когда» — по настоящим данным (route.js, recommendAssign;
     // решение пользователя 15.10.2026): загрузка, лучший день, срок, дорога.
-    const ranked = recommendAssign(all, pickable(), targets, date).slice(0, 5);
+    // Только осмотрщики, которым объекты по областям (пользователь 05.12.2026: «список -> осмотрщик (который
+    // для этого доступен по регионам)»; Бишкек с Чуйской областью — одна зона). Выбранный вручную — остаётся.
+    // Один список с поиском по фамилии (пользователь 07.12.2026: «концепция выбора не адаптирована под поиск например
+    // осмотрщиков. Про краткую сводку кому сколько и где назначено»): без поиска — подходящие по областям, с поиском —
+    // все совпавшие (из других областей — с доводом «другая область»). Список прокручивается, «показать всё» нет.
+    const wq = whoQ.trim().toLowerCase();
+    const ranked = recommendAssign(all, pickable(), targets, date)
+      .filter((p) => p.name === draft.person || (wq ? p.name.toLowerCase().includes(wq) : p.regionOk));
+    const where = new Map();
+    allAssignments().forEach((a) => {
+      if (!isLive(a)) return;
+      const s = all.get(a.typeId + '|' + a.ocId);
+      const r = s ? zoneLabel(regionOf(s)) || regionOf(s) : '';
+      if (!r) return;
+      if (!where.has(a.person)) where.set(a.person, new Map());
+      const m = where.get(a.person);
+      m.set(r, (m.get(r) || 0) + 1);
+    });
+    const whereText = (name) => [...(where.get(name) || new Map())].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([r, n]) => `${r} ${n}`).join(' · ');
     const rec = (ranked.find((p) => p.name === draft.person) || {}).bestDay || '';
     const chosen = draft.person;
     const av = chosen ? availability(chosen, 10) : [];
@@ -731,11 +888,16 @@ export function mountInspections(host) {
     // кнопками отдельно от него; правило APCS interfeys-ne-lepit-knopki).
     const days = chosen ? `<div class="ip-avail" role="group" aria-label="Ближайшие дни: ${esc(chosen)}">${av.map((d) => `<button class="ip-av ${d.off ? 'off' : d.load ? 'busy' : d.act ? 'act' : 'free'} ${date === d.day ? 'on' : ''} ${rec === d.day ? 'rec' : ''}" ${d.off ? 'disabled' : ''} data-ip-avail-day="${d.day}"
           title="${esc(`${fmtDate(d.day)}: ${d.off || [d.load ? `назначено ${d.load}` : '', d.act].filter(Boolean).join(', ') || 'свободен'}${rec === d.day ? ' · рекомендуемый день' : ''}`)}"><span>${d.day.slice(8, 10)}</span><b>${d.off ? '—' : d.load || (d.act ? '·' : '')}</b></button>`).join('')}</div>` : '';
-    const top = `<ul class="ip-rank">${ranked.map((p) => `<li class="${chosen === p.name ? 'on' : ''}"><button class="ip-rank-b ${chosen === p.name ? 'on' : ''}" data-ip-pick-person="${esc(p.name)}" data-ip-pick-day="${esc(p.bestDay || '')}" aria-pressed="${chosen === p.name}">
+    const top = `<span class="isearch ip-who-q">${SEARCH_ICON}<input data-ip-who-q value="${esc(whoQ)}" autocomplete="off" placeholder="Фамилия осмотрщика" aria-label="Поиск осмотрщика">
+        ${whoQ ? '<button type="button" class="isearch-clear" data-ip-who-q-clear title="Очистить" aria-label="Очистить поиск">×</button>' : ''}</span>
+      ${ranked.length ? '' : `<p class="ip-hint">${wq ? 'Под поиск никто не подошёл.' : 'Осмотрщиков с этими областями нет — найдите по фамилии.'}</p>`}<ul class="ip-rank ip-who-list">${ranked.map((p) => `<li class="${chosen === p.name ? 'on' : ''}"><button class="ip-rank-b ${chosen === p.name ? 'on' : ''}" data-ip-pick-person="${esc(p.name)}" data-ip-pick-day="${esc(p.bestDay || '')}" aria-pressed="${chosen === p.name}">
           <span class="ip-rank-h"><b>${esc(p.name)}</b><span class="ip-rank-load">в работе ${p.live}</span></span>
+          ${whereText(p.name) ? `<span class="ip-rank-where">${esc(whereText(p.name))}</span>` : ''}
           <span class="ip-rank-r">${p.reasons.map((r) => `<i class="${r.ok ? 'ok' : 'no'}"${r.tip ? ` title="${esc(r.tip)}"` : ''}>${esc(r.text)}</i>`).join(' · ')}</span></button>
-          ${chosen === p.name ? days : ''}</li>`).join('')}</ul>
+          ${chosen === p.name ? days : ''}
+          ${chosen && chosen !== p.name ? `<button type="button" class="ip-co-tg${(draft.co || []).includes(p.name) ? ' on' : ''}" data-ip-co-toggle="${esc(p.name)}" aria-pressed="${(draft.co || []).includes(p.name)}" title="Совместный осмотр: своё назначение с тем же составом">${(draft.co || []).includes(p.name) ? 'вместе ✓' : '+ вместе'}</button>` : ''}</li>`).join('')}</ul>
       ${chosen && !ranked.some((p) => p.name === chosen) ? days : ''}`;
+
     const deadline = `<div class="field"><label for="ip-f-deadline">${single ? 'Крайний срок' : 'Крайний срок для всех'}</label>
         <input class="input" type="date" id="ip-f-deadline" data-ip-f-deadline value="${esc(draft.deadline !== undefined ? draft.deadline : deadlineDate)}"></div>`;
     const bottom = single ? `<details class="ip-sec ip-fold" ${contacts.length ? 'open' : ''}><summary><h3>Контакты на месте</h3><span class="ip-fold-n">${contacts.length || 'нет'}</span></summary>
@@ -790,22 +952,6 @@ export function mountInspections(host) {
   const jumpsHTML = (attr, cur, items) => `<nav class="ip-jumps" data-glide="${attr}" aria-label="Разделы карточки">${items.map(([k, label]) =>
     `<button type="button" class="ip-jump-b ${cur === k ? 'on' : ''}" ${attr}="${k}" aria-current="${cur === k}">${esc(label)}</button>`).join('')}</nav>`;
   const tile = (label, value, cls = '', hint = '') => `<div class="ip-tile ${cls}" ${hint ? `title="${esc(hint)}"` : ''}><span>${label}</span><b>${value}</b></div>`;
-
-  // Сводная таблица всех — щелчок по строке открывает краткую карточку справа.
-  function peopleTableHTML(list) {
-    if (!list.length) return '<p class="ip-hint ip-empty">Под фильтр никто не подошёл.</p>';
-    const sel = detail.length && detail[detail.length - 1].kind === 'person' ? detail[detail.length - 1].name : '';
-    return `<div class="icols ip-cols ip-ptable"><div class="ip-scroll"><table class="itbl ip-tbl">
-      <colgroup><col><col class="c-region"><col class="c-k"><col class="c-k"><col class="c-k"><col class="c-k"></colgroup>
-      <thead><tr><th>Осмотрщик</th><th>Области</th><th class="num" title="Объектов по действующим назначениям">В работе</th>
-        <th class="num" title="Плановая дата прошла">Просрочено</th><th class="num" title="Рабочих дней без плановых осмотров на две недели">Свободно</th>
-        <th class="num" title="Объектов с законченным осмотром за 30 дней">За 30 дн.</th></tr></thead>
-      <tbody>${list.map((p) => `<tr data-ip-dp-open="person:${esc(p.name)}" class="${sel === p.name ? 'cur' : ''}">
-        <td>${esc(p.name)}</td><td>${esc(p.regions.join(', ') || '—')}</td>
-        <td class="num">${p.live}</td><td class="num ${p.late ? 'ip-late' : ''}">${p.late || '—'}</td>
-        <td class="num"><b>${p.free}</b></td><td class="num">${p.done}</td></tr>`).join('')}</tbody>
-    </table></div></div>`;
-  }
 
   // Назначения осмотрщика — действующие и законченные за 30 дней; щелчок —
   // подробности справа.
@@ -891,11 +1037,11 @@ export function mountInspections(host) {
       </section>
       <section class="ip-pcol" aria-labelledby="ip-c-reg-l"><h3 id="ip-c-reg-l">Области</h3>
         <div class="field">
-          <ul class="ip-reglist" role="group" aria-labelledby="ip-c-reg-l">${Object.values(ENI_REGIONS)
-            .map((r) => [r, (p.byRegion || {})[r] || 0])
-            .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'ru'))
-            .map(([r, n]) => `<li><label><input type="checkbox" data-ip-c-region value="${esc(r)}" ${prof.regions.includes(r) ? 'checked' : ''}>
-              <span>${esc(r)}</span><b title="Объектов назначено за всё время">${n || ''}</b></label></li>`).join('')}</ul>
+          <ul class="ip-reglist" role="group" aria-labelledby="ip-c-reg-l">${zoneNames(Object.values(ENI_REGIONS))
+            .map((z) => [z, zoneMembers(z).reduce((n, r) => n + ((p.byRegion || {})[r] || 0), 0)])
+            .sort((x, y) => y[1] - x[1] || zoneLabel(x[0]).localeCompare(zoneLabel(y[0]), 'ru'))
+            .map(([z, n]) => `<li><label><input type="checkbox" data-ip-c-region value="${esc(z)}" ${prof.regions.some((r) => sameZone(r, z)) ? 'checked' : ''}>
+              <span>${esc(zoneLabel(z))}</span><b title="Объектов назначено за всё время">${n || ''}</b></label></li>`).join('')}</ul>
           ${!prof.regions.length && p.regions.length ? `<p class="ip-hint">Не отмечены. По объектам — ${esc(p.regions.join(', '))}</p>` : ''}</div>
       </section>
       <section class="ip-pcol" aria-labelledby="ip-h-sched"><h3 id="ip-h-sched">График и отсутствия</h3>
@@ -1019,18 +1165,6 @@ export function mountInspections(host) {
     </section>`;
   }
 
-  // Число сотрудников по областям (ТЗ 1.3). «По регионалам» — когда появится
-  // привязка осмотрщиков к региональным менеджерам; сейчас у менеджера есть
-  // только свой список «Мои осмотрщики».
-  function byRegionHTML(list) {
-    const m = new Map();
-    list.forEach((p) => (p.regions.length ? p.regions : ['без области']).forEach((r) => m.set(r, (m.get(r) || 0) + 1)));
-    const by = new Map();
-    list.forEach((p) => { const k = profileOf(p.name).manager || 'не закреплён'; by.set(k, (by.get(k) || 0) + 1); });
-    return `<div class="ip-bysum"><span class="ip-flabel">По ответственным</span><div class="ip-tiles ip-byregion">${[...by.entries()].sort((a, b) => b[1] - a[1]).map(([r, n]) => tile(esc(r), n)).join('')}</div></div>
-      <div class="ip-bysum"><span class="ip-flabel">По областям</span><div class="ip-tiles ip-byregion">${[...m.entries()].sort((a, b) => b[1] - a[1]).map(([r, n]) => tile(r, n)).join('')}</div></div>`;
-  }
-
   // --- отчёты за день (ТЗ рабочего дня осмотрщика, раздел 3) ---------------
   //
   // Ячейка отчёта: время сдачи; позже начала дня или на следующий день —
@@ -1112,9 +1246,9 @@ export function mountInspections(host) {
         get: (p) => (p.phoneType === 'ios' ? 'iOS' : p.phoneType === 'android' ? 'Android' : ''), set: (v) => ({ phoneType: v === 'iOS' ? 'ios' : v === 'Android' ? 'android' : '' }) },
       { key: 'device', label: 'Устройство', width: 140 },
       { key: 'waGroup', label: 'Группа WhatsApp', width: 150 },
-      { key: 'regions', label: 'Области', type: 'multi', options: regionNames(), width: 170, title: 'Выбор нескольких: пробел отмечает, Enter сохраняет',
-        get: (p) => regionNames().filter((r) => p.regions.includes(r)).join(', '),
-        set: (v) => ({ regions: String(v || '').split(/,\s*/).filter(Boolean) }) },
+      { key: 'regions', label: 'Области', type: 'multi', options: zoneNames(regionNames()).map(zoneLabel), width: 170, title: 'Выбор нескольких: пробел отмечает, Enter сохраняет',
+        get: (p) => zoneNames(regionNames()).filter((z) => p.regions.some((r) => sameZone(r, z))).map(zoneLabel).join(', '),
+        set: (v) => ({ regions: zoneNames(regionNames()).filter((z) => String(v || '').split(/,\s*/).includes(zoneLabel(z))).flatMap(zoneMembers) }) },
       { key: 'fired', label: 'Статус', type: 'list', options: ['Работает', 'Уволен'], width: 100, get: (p) => (p.fired ? 'Уволен' : 'Работает'), set: (v) => ({ fired: v === 'Уволен' }) },
       { key: 'startDate', label: 'Работает с', type: 'date', width: 105 },
       { key: 'firedDate', label: 'Уволен с', type: 'date', width: 105 },
@@ -1911,7 +2045,7 @@ export function mountInspections(host) {
         ${ds.map((d) => cell(p, d)).join('')}</tr>`).join('');
     const hint = objs.length ? `Отмечено <b>${objs.length}</b> — щелчок по клетке назначит на осмотрщика и день; подходящие выделены.`
       : factLayer ? 'По прошедшим дням: У — утренний отчёт, В — вечерний, пробег за день. Клетка — день осмотрщика справа.'
-        : 'Объектов на день и доля рабочего дня. Клетка — день осмотрщика справа; строку списка можно перетащить на клетку.';
+        : 'Объектов на день и доля рабочего дня. Клетка — день осмотрщика справа: объекты дня, маршрут, назначение на этот день.';
     return `<div class="ip-load">
       <div class="ip-load-bar-top">
         <div class="ip-seg ip-layer" role="group" aria-label="Слой">
@@ -1928,7 +2062,82 @@ export function mountInspections(host) {
       </table></div>
       <p class="ip-load-legend">${factLayer
     ? '<span class="ip-lg-fx"><i class="ip-fx ok">У</i>сдан</span><span class="ip-lg-fx"><i class="ip-fx no">У</i>не сдан</span><span class="ip-lg-fx"><i class="ip-fx wait">У</i>ещё не сдан</span><span class="is-off">не работает</span>'
-    : '<span class="is-free">свободен</span><span class="is-some">есть объекты</span><span class="is-full">80–100%</span><span class="is-over">перегруз</span><span class="is-off">не работает</span><span class="is-fit">подходит</span>'}</p>
+    : '<span class="is-free">свободен</span><span class="is-some">есть объекты</span><span class="is-full">80–100%</span><span class="is-over">перегруз</span><span class="is-off">не работает</span>'}</p>
+    </div>`;
+  }
+
+  // Осмотрщики табеля — в штате хотя бы день периода (как в выгрузке xlsx).
+  const tabelNames = (list, period) => list.filter((x) => {
+    const pr = profileOf(x.name);
+    return (!x.fired || !pr.firedDate || pr.firedDate > period.from) && !(pr.startDate && pr.startDate > period.to);
+  }).map((x) => x.name);
+
+  // «Табель» в «Люди → Все осмотрщики» — как лист «Сводка по дням» выгрузки xlsx (пользователь 05.12.2026: «табель
+  // оформить как в excel отчет, а не как была сетка на главной»): месяц, на осмотрщика две строки — отметка дня
+  // (Р, В, ОТ…) и выезды (осмотрено; нет — просрочено; нет — назначено), справа итоги по дням до сегодняшнего,
+  // внизу «Итого». Данные — tabelData (tabel.js), те же, что в xlsx. Клетка — «День осмотрщика» справа: объекты
+  // дня, маршрут, «Назначить на этот день».
+  function tabelBoardHTML(list) {
+    const ym = view.tabelYm || todayD.slice(0, 7);
+    const period = monthPeriod(ym);
+    const names = tabelNames(list, period);
+    const [y, m] = ym.split('-').map(Number);
+    const bar = `<div class="ip-repbar ip-tabel-bar">
+        <div class="ip-daynav" role="group" aria-label="Месяц табеля">
+          <button class="btn btn-ghost btn-sm" data-ip-tmonth="-1" aria-label="Предыдущий месяц">‹</button>
+          <span class="ip-repmonth">${TB_MONTHS[m - 1]} ${y}</span>
+          <button class="btn btn-ghost btn-sm" data-ip-tmonth="1" aria-label="Следующий месяц">›</button>
+        </div>
+        ${ym !== todayD.slice(0, 7) ? '<button class="btn btn-ghost btn-sm" data-ip-tmonth="0">Текущий месяц</button>' : ''}
+        <span class="ip-hint">Осмотрщиков: ${names.length} · итоги — по ${period.to < todayD ? fmtDate(period.to) : fmtDate(todayD)}</span>
+        ${names.length ? `<button type="button" class="btn btn-ghost btn-sm ip-tabel-xlsx" data-ip-tabel="" data-ip-tabel-ym="${ym}">Табель xlsx</button>` : ''}
+      </div>`;
+    if (!names.length) return `<div class="ip-tabel">${bar}<p class="ip-hint ip-empty">В этом месяце нет осмотрщиков в штате — измените «Мои / Все» или область.</p></div>`;
+    const { days, data } = tabelData(all, names, period, todayD);
+    const top = detail[detail.length - 1];
+    const selKey = top && top.kind === 'pday' ? top.name + '|' + top.date : '';
+    const wk = (iso) => tbWeekday(iso) >= 6;
+    const dcls = (iso) => `${wk(iso) ? ' is-wk' : ''}${iso === todayD ? ' is-today' : ''}`;
+    const KMI = TOTALS.findIndex(([l]) => l === 'Пробег, км');
+    const num = (v, i) => (i === KMI ? String(v).replace('.', ',') : v);
+    const head = `<thead>
+        <tr><th scope="col" rowspan="3" class="tb-n">№</th><th scope="col" rowspan="3" class="tb-who">Осмотрщик</th>
+          <th scope="colgroup" colspan="${days.length}" class="tb-month">${TB_MONTHS[m - 1]} ${y}</th>
+          ${TOTALS.map(([l], i) => `<th scope="col" rowspan="3" class="tb-tot${i === 0 ? ' is-main' : ''}">${esc(l)}</th>`).join('')}</tr>
+        <tr class="tb-dnum">${days.map((iso) => `<th scope="col" class="tb-d${dcls(iso)}">${+iso.slice(8, 10)}</th>`).join('')}</tr>
+        <tr class="tb-dwk">${days.map((iso) => `<th scope="col" class="tb-d${dcls(iso)}">${WEEKDAYS[tbWeekday(iso) - 1]}</th>`).join('')}</tr>
+      </thead>`;
+    const when = (iso) => `${WEEKDAYS[tbWeekday(iso) - 1]} ${fmtDate(iso)}`;
+    const body = data.map((p, k) => {
+      const zebra = k % 2 ? ' is-zebra' : '';
+      const cell = (x, inner, cls, title) => {
+        const key = p.name + '|' + x.iso;
+        const on = selKey === key;
+        return `<td class="tb-c ${cls}${dcls(x.iso)}${x.past ? '' : ' is-ahead'}${on ? ' on' : ''}"><button type="button" class="tb-b" data-ip-load="${esc(key)}" aria-pressed="${on}" title="${esc(title)}">${inner}</button></td>`;
+      };
+      const marks = p.rows.map((x) => {
+        const mk = MARKS[x.m.key];
+        return cell(x, esc(mk.code), `m-${x.m.key}`, `${p.name} · ${when(x.iso)} · ${mk.label}${x.m.note ? ` · ${x.m.note}` : ''}`);
+      }).join('');
+      const trips = p.rows.map((x) => {
+        const [n, kind] = tripCell(x);
+        const parts = ['done', 'plan', 'late'].filter((kk) => x.by[kk].length).map((kk) => `${TRIP[kk].label} ${x.by[kk].length}`);
+        return cell(x, n || '', n ? `t-${kind}` : 't-none', `${p.name} · ${when(x.iso)} · ${parts.length ? parts.join(', ') : 'выездов нет'}`);
+      }).join('');
+      const tots = TOTALS.map(([, get], i) => { const v = get(p.t); return `<td rowspan="2" class="tb-tot${i === 0 ? ' is-main' : ''}">${v ? num(v, i) : ''}</td>`; }).join('');
+      return `<tr class="tb-mark${zebra}"><td rowspan="2" class="tb-n">${k + 1}</td>
+          <th scope="rowgroup" rowspan="2" class="tb-who"><button type="button" class="ip-ld-name" data-ip-person="${esc(p.name)}" title="Карточка осмотрщика">${esc(p.name)}</button></th>
+          ${marks}${tots}</tr>
+        <tr class="tb-trips${zebra}">${trips}</tr>`;
+    }).join('');
+    const total = data.length > 1 ? `<tr class="tb-total"><td class="tb-n"></td><th scope="row" class="tb-who">Итого</th>
+        ${days.map((iso, i) => `<td class="tb-c${dcls(iso)}" title="${esc(`${when(iso)} · отработали день`)}">${iso <= todayD ? data.filter((p) => MARKS[p.rows[i].m.key].work).length : ''}</td>`).join('')}
+        ${TOTALS.map(([, get], i) => { const v = data.reduce((n, p) => n + (get(p.t) || 0), 0); return `<td class="tb-tot${i === 0 ? ' is-main' : ''}">${v ? num(Math.round(v * 10) / 10, i) : ''}</td>`; }).join('')}</tr>` : '';
+    const legend = Object.entries(MARKS).map(([key, mk]) => `<span><i class="tb-lg m-${key}">${esc(mk.code)}</i>${esc(mk.label)}</span>`).join('');
+    return `<div class="ip-tabel">${bar}
+      <div class="ip-tabel-wrap"><table class="ip-tabel-tbl">${head}<tbody>${body}${total}</tbody></table></div>
+      <p class="ip-tabel-legend"><b>Отметка</b>${legend}</p>
+      <p class="ip-tabel-legend"><b>Выезды</b><span><i class="tb-lg t-done">2</i>осмотрено</span><span><i class="tb-lg t-late">2</i>просрочено — если осмотренных нет</span><span><i class="tb-lg t-plan">2</i>назначено — если нет осмотренных и просроченных</span>${data.length > 1 ? '<span>«Итого» под днями — сколько осмотрщиков отработали день</span>' : ''}</p>
     </div>`;
   }
 
@@ -1947,7 +2156,8 @@ export function mountInspections(host) {
     const sum = (k) => list.reduce((n, p) => n + p[k], 0);
     const g = groupOf(view.allTab);
     const BLOCK = {
-      summary: ['Сводка', () => `${byRegionHTML(list)}${peopleTableHTML(list)}`], table: ['Таблица', () => tableHTML()],
+      table: ['Таблица', () => tableHTML()],
+      tabel: ['Табель', () => tabelBoardHTML(list)],
       stats: ['Статистика', () => statsHTML({ all, people: list, person: '', period: statPeriod(), bar: false })], totals: ['Итоги', () => totalsHTML(list, false)],
       reports: ['Отчёты за день', () => allReportsHTML(list)], norms: ['Нормы осмотра', () => normsHTML()],
       fields: [`Свои поля · ${allCustomFields().length}`, () => fieldsHTML()],
@@ -1962,7 +2172,7 @@ export function mountInspections(host) {
       : BLOCK[k][1]())).join('');
     return `<section class="ip-work ip-card" aria-label="Все осмотрщики">
       <header class="ip-card-head">
-        <div class="ip-card-title"><h1>Все осмотрщики</h1><p class="ip-card-contacts">${list.length} · ${esc(view.region || 'все области')}</p></div>
+        <div class="ip-card-title"><h1>Все осмотрщики</h1><p class="ip-card-contacts">${list.length} · ${esc(view.region ? zoneLabel(view.region) : 'все области')}</p></div>
         <div class="ip-tiles ip-tiles-head">${tile('В работе', sum('live'))}${tile('Просрочено', sum('late'), sum('late') ? 'warn' : '')}
           ${tile('Свободных дней', sum('free'), '', 'Сумма рабочих дней без плановых осмотров из ближайших 10')}${tile('За 30 дн.', sum('done'))}</div>
         <div class="ip-seg ip-allview" data-glide="allview" role="group" aria-label="Вид">${ALL_GROUPS.map(([k, l, ks]) => `<button type="button" data-ip-atab="${ks[0]}" aria-pressed="${g[0] === k}">${l}</button>`).join('')}</div>
@@ -1982,7 +2192,7 @@ export function mountInspections(host) {
 
   // ===================== раздел «История» =========================================
   function historySection() {
-    const f = { person: view.histPerson, q: view.q, kind: view.histKind, day: view.histDay };
+    const f = { person: view.histPerson, q: view.q, kind: view.histKind, day: view.histDay, newSince: journalSince, onlyNew: !!view.histNew };
     const hist = historyHTML(all, f, current, Math.max(view.shown, STEP));
     if (!hist.keys.includes(current)) { current = hist.keys[0] || ''; }
     const again = current ? historyHTML(all, f, current, Math.max(view.shown, STEP)) : hist;
@@ -1992,11 +2202,42 @@ export function mountInspections(host) {
           ${personSelect('data-ip-hperson', view.histPerson, 'Осмотрщик')}
           <select class="select ip-filter" data-ip-kind aria-label="Вид события"><option value="">Все события</option>
             ${Object.entries(EVENT_LABELS).map(([k, l]) => `<option value="${k}" ${view.histKind === k ? 'selected' : ''}>${esc(l[0].toUpperCase() + l.slice(1))}</option>`).join('')}</select>
+          <label class="ip-check"><input type="checkbox" data-ip-hist-new ${view.histNew ? 'checked' : ''}> Только новые</label>
           ${view.histDay ? `<span class="ip-checked">День ${esc(view.histDay.slice(8, 10) + '.' + view.histDay.slice(5, 7))}
             <button class="isearch-clear ip-checked-x" data-ip-day-clear title="Все дни" aria-label="Показать все дни">×</button></span>` : ''}
         </div>
         ${again.html}${more(again.shownN || 0, again.total)}
-      </section>${pane()}` };
+      </section>${journalPaneHTML()}` };
+  }
+  // Панель журнала — только для чтения (пользователь 07.12.2026: «Журнал событий - не редактор!»): что за объект, кто и
+  // в каком состоянии, все события по нему; править — переходом в «Планирование» или в карточку объекта.
+  function journalPaneHTML() {
+    const a = allAssignments().find((x) => x.id === current)
+      || (current.includes('|') ? allAssignments().find((x) => x.typeId + '|' + x.ocId === current && isLive(x)) : null);
+    const key = a ? a.typeId + '|' + a.ocId : current.includes('|') ? current : '';
+    const s0 = key && all.get(key);
+    if (!s0) return `<aside class="ip-pane ip-pane-none" aria-label="Событие"><div class="ip-pane-body"><p class="ip-hint">Выберите событие в списке.</p></div></aside>`;
+    const [typeId, ocId] = key.split('|');
+    const evs = eventsOf().filter((e) => e.typeId === typeId && e.ocId === ocId).sort((x, y) => String(y.at).localeCompare(String(x.at)));
+    const when = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : `${fmtDate(String(iso).slice(0, 10))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    const inQueue = queueBase(all).some((x) => x.typeId + '|' + x.id === key);
+    return `<aside class="ip-pane ip-jpane" aria-label="Объект события">
+      <header class="ip-pane-head">
+        <h2>${esc(s0.title)}</h2>
+        <p class="ip-pane-sub">${esc([s0.typeLabel, s0.institution].filter(Boolean).join(' · '))}${s0.eniAll || s0.eni ? ` · <span class="mono">${esc(s0.eniAll || s0.eni)}</span>` : ''}</p>
+        ${a ? `<p class="ip-pane-meta"><span class="ip-state st-${esc(a.state)}">${esc(stateLabel(a))}</span> ${esc(a.person)} · ${a.plannedAt ? `план ${esc(fmtDate(a.plannedAt))}` : 'без даты'}</p>` : ''}
+      </header>
+      <div class="ip-pane-body">
+        <section class="ip-sec"><h3>События по объекту · ${evs.length}</h3>
+          ${evs.length ? `<ul class="ip-jpane-evs">${evs.map((e) => `<li><time>${esc(when(e.at))}</time><span><b>${esc(e.person || '')}</b> ${esc(eventText(e))}</span></li>`).join('')}</ul>` : '<p class="ip-hint">Событий нет.</p>'}
+        </section>
+      </div>
+      <footer class="ip-pane-foot">
+        <a class="btn btn-ghost" href="${esc(build({ typeId, ocId }))}">Карточка объекта</a>
+        ${a && isLive(a) ? `<button class="btn btn-primary" data-ip-peek-open="${esc(a.id)}">Открыть в планировании</button>`
+    : inQueue ? `<button class="btn btn-primary" data-ip-today-q="${esc(key)}">Открыть в планировании</button>` : ''}
+      </footer>
+    </aside>`;
   }
 
   // Краткая карточка назначения — «Назначено» до выбора осмотрщика: что за
@@ -2038,17 +2279,21 @@ export function mountInspections(host) {
     if (byId || view.section !== 'history' || !current.includes('|')) return byId || null;
     return allAssignments().find((x) => x.typeId + '|' + x.ocId === current && isLive(x)) || null;
   }
+  // Объект панели назначения в очереди: единственный отмеченный, иначе — выбранная строка.
+  const oneKey = () => (view.section === 'assign' && view.tab === 'queue' && checked.size === 1 ? [...checked.keys()][0] : current);
   function pane() {
     const ensureDraft = (key, person, date) => { if (draft.key !== key) draft = { key, person: person || '', date: date || '' }; };
+    // Осмотрщик подставляется, когда он выбран в «По осмотрщику» или задан день; в «По объектам» — пусто.
+    const pre = byPerson() || view.assignDay ? view.assignPerson : '';
     if (view.section === 'assign' && view.tab === 'queue' && checked.size > 1) {
       const targets = [...checked.values()].filter(Boolean);
-      ensureDraft('many:' + [...checked.keys()].join(','), view.assignPerson, view.assignDay);
+      ensureDraft('many:' + [...checked.keys()].join(','), pre, view.assignDay);
       // Раскладка по дням — когда осмотрщик выбран; правки дней держатся в draft.lay до смены осмотрщика.
       if (draft.person && (!draft.lay || draft.layFor !== draft.person || draft.layN !== targets.length)) {
         draft.lay = Object.fromEntries(layoutBatch(all, draft.person, targets, { from: draft.date || todayD }));
         draft.layFor = draft.person; draft.layN = targets.length;
       }
-      return paneHTML({ mode: 'many', people: pickable(draft.person), person: draft.person, date: draft.date, targets, plan: planHTML(targets, false),
+      return paneHTML({ mode: 'many', people: pickable(draft.person), person: draft.person, date: draft.date, targets, plan: planHTML(targets, false), co: draft.co || [],
         layout: draft.person ? draft.lay : null });
     }
     if (view.section === 'assign' && view.tab === 'assigned' && !view.aPerson) return peekHTML();
@@ -2062,9 +2307,10 @@ export function mountInspections(host) {
         transfer: tsPass && tsPass.assignId === a.id ? tsPass : null,
         plan: view.section === 'assign' ? planHTML([t], true) : null });
     }
-    const t = current && target(current);
+    const k1 = oneKey();
+    const t = k1 && target(k1);
     if (!t) return paneHTML({ mode: 'none' });
-    ensureDraft('q:' + current, view.assignPerson, view.assignDay);
+    ensureDraft('q:' + k1, pre, view.assignDay);
     return paneHTML({ mode: 'one', people: pickable(draft.person), person: draft.person, date: draft.date, target: t, plan: planHTML([t], true), co: draft.co || [] });
   }
 
@@ -2080,6 +2326,13 @@ export function mountInspections(host) {
   // Вписывается в точки только при смене режима или вкладки — масштаб,
   // выбранный человеком, перерисовка не трогает.
   const scene = { el: null, map: null, L: null, layer: null, fitKey: '' };
+  // Рамка «Планирования» (вариант 8 канвы; пользователь 05.12.2026: «Карта - интерактивное дополнение (выделение
+  // через ctrl, выбор элементов)», «детали можно посмотреть … открыв детализацию в таблице слева. По желанию»):
+  // попап назначения над строкой выбора и раскрытые строки списка.
+  let planPop = false;
+  let pickAnchor = '';          // строка последнего щелчка — начало диапазона для Shift+щелчка
+  let whoQ = '';                // поиск осмотрщика в окне назначения
+  const opened = new Set();
   let hideList = false;      // панели скрываемы (указание 13.10.2026: «Панели чтобы были скрываемыми»)
   let hidePane = false;
   // Ширины панелей «Назначений», заданные человеком (px; 0 — по умолчанию).
@@ -2169,22 +2422,25 @@ export function mountInspections(host) {
     el.className = 'ip-scene';
     el.setAttribute('role', 'img');
     el.setAttribute('aria-label', 'Карта объектов');
-    // Слой под страницей в рабочей области каркаса (.main-row): левое меню
-    // и шапка остаются на своих местах; свернул меню — карта расширилась.
-    const row = document.querySelector('.main-row') || document.body;
-    row.insertBefore(el, row.firstChild);
+    // Сразу в место карты в рамке «Планирования» (с 07.12.2026 карта не фон рабочей области).
+    const row = scope.$('[data-ip-scene-slot]') || document.body;
+    row.appendChild(el);
     const map = await createMap(gl, el);
     map.addSource('objs', { type: 'geojson', data: emptyFC() });
     // Размер точки — от масштаба: издали мелкие, вблизи крупные («при
     // приближении маркеры не меняют масштаб», 13.10.2026). Выбранная —
     // крупнее и с тёмным кольцом, отмеченные — с белой обводкой.
     const size = (cur, sel, base) => ['case', ['get', 'cur'], cur, ['get', 'sel'], sel, base];
+    // Выбранные — цветом, а не только размером (пользователь 07.12.2026: «Выделяем не только увеличением метки,
+    // но и цветовым выделением»; ореол вокруг точки — «выглядит странно»): заливка синяя, обводка белая.
+    // Цвет срока у выбранной уступает выбору — срок виден в строке списка.
+    const selBlue = tokenColor('--blue-600', '#1668c9');
     map.addLayer({ id: 'objs', type: 'circle', source: 'objs', paint: {
       'circle-radius': ['interpolate', ['exponential', 1.4], ['zoom'],
         5, size(6, 4.5, 3), 10, size(8, 6.5, 5), 14, size(11, 9, 7), 17, size(15, 12.5, 10), 19, size(20, 17, 14)],
-      'circle-color': ['get', 'color'],
+      'circle-color': ['case', ['get', 'sel'], selBlue, ['get', 'color']],
       // Досрочно направленные — фиолетовым кольцом, цвет точки по-прежнему по сроку (аудит 24.11.2026).
-      'circle-stroke-color': ['case', ['get', 'cur'], '#0f172a', ['get', 'early'], tokenColor('--violet-600', '#7c3aed'), '#ffffff'],
+      'circle-stroke-color': ['case', ['get', 'cur'], tokenColor('--blue-700', '#14508c'), ['get', 'sel'], '#ffffff', ['get', 'early'], tokenColor('--violet-600', '#7c3aed'), '#ffffff'],
       'circle-stroke-width': ['case', ['get', 'cur'], 3, ['get', 'early'], 3, ['get', 'sel'], 2.5, 1.5],
     } });
     const tip = hoverTip(gl, map);
@@ -2197,7 +2453,10 @@ export function mountInspections(host) {
     // Двойной щелчок по точке — переход к объекту (указание 13.10.2026);
     // считается по двум щелчкам одной точки (sceneClick), масштаб по
     // двойному щелчку на точке погашен.
-    map.on('click', 'objs', (e) => { const x = scene.byKey.get(e.features[0].properties.k); if (x) sceneClick(x); });
+    map.on('click', 'objs', (e) => { const x = scene.byKey.get(e.features[0].properties.k); if (x) sceneClick(x, e.originalEvent); });
+    // Ctrl+протяжка — рамка выбора в очереди (вращение карты левой кнопкой с Ctrl снято: оно занимало этот жест).
+    map.dragRotate.disable();
+    boxSelect(el, map);
     map.on('dblclick', 'objs', (e) => e.preventDefault());
     // Участки и строения Кадастра — где смотришь, под точками объектов.
     attachCadastreGL(gl, map, { beforeId: 'objs' });
@@ -2228,11 +2487,15 @@ export function mountInspections(host) {
   }
   async function drawScene(on) {
     document.body.classList.toggle('ip-sheet-open', !on);
-    if (!on && !scene.map) return;
+    // Карта — только в своём месте рамки «Планирования»; выключена — снята со страницы, фоном не остаётся.
+    if (!on) { if (scene.el && scene.el.parentNode) scene.el.remove(); return; }
     let sc;
     try { sc = await ensureScene(); } catch (e) { if (scene.dead) return; throw e; }
     if (scene.dead) return;
-    if (!sc.el.isConnected) { const row = document.querySelector('.main-row') || document.body; row.insertBefore(sc.el, row.firstChild); }
+    // Карта — только в рамке «Планирования» (место data-ip-scene-slot); место пропало, пока карта грузилась, — снять.
+    const slot = scope.$('[data-ip-scene-slot]');
+    if (!slot) { sc.el.remove(); return; }
+    if (sc.el.parentNode !== slot) slot.appendChild(sc.el);
     sc.map.resize();
     const { map } = sc;
     const every = scenePoints();
@@ -2284,7 +2547,7 @@ export function mountInspections(host) {
   // отображаться и его дом»): видно, откуда он поедет к объекту. На дату из
   // панели — с учётом командировки и временного жилья (route.js homeOf).
   function sceneHome(sc, on) {
-    const who = on && view.section === 'assign' ? draft.person : '';
+    const who = on && view.section === 'assign' ? draft.person || (byPerson() ? view.assignPerson : '') : '';
     const h = who ? homeOf(who, draft.date || new Date().toISOString().slice(0, 10)) : null;
     const obj = current && sc.byKey ? sc.byKey.get(current) : null;
     // Пунктир «дом → выбранный объект»: в панели — «от дома N км».
@@ -2311,6 +2574,7 @@ export function mountInspections(host) {
   // Видимая часть сцены — без панелей и островков: широкое окно — панели по
   // бокам, узкое — список под картой.
   function scenePadding(box) {
+    if (scene.el && scene.el.closest('[data-ip-scene-slot]')) return { top: 28, right: 28, bottom: 28, left: 28 };
     const work = scope.$('.ip-work');
     const side = work && getComputedStyle(work).position === 'absolute';
     const isles = scope.$('.ip-isles');
@@ -2376,6 +2640,8 @@ export function mountInspections(host) {
     const card = onRoute && scope.$('.ip.ip-peoplesec > .ip-card');
     // Ручка карточки — на разделе по её правому краю: карта маршрута внутри карточки отсчитывается от раздела.
     if (card) sideResize(card, { key: 'ip-route-card', edge: 'right', min: 340, max: 900, apply: v('--route-card-w'), label: 'Ширина карточки маршрута', host: card.parentElement, cls: 'ip-grip-route-card' });
+    const plist = scope.$('.plan-frame .ip-plan-body > .ip-work');
+    if (plist && scope.$('[data-ip-scene-slot]')) sideResize(plist, { key: 'ip-plan-list', edge: 'right', min: 360, max: 1000, apply: v('--list-w'), label: 'Ширина списка' });
     const det = scope.$('.ip.ip-peoplesec > .ip-detail-pane');
     if (det) sideResize(det, { key: 'ip-detail', edge: 'left', min: 300, max: 760, apply: v('--detail-w'), label: 'Ширина панели подробностей' });
     const hist = scope.$('.ip.ip-histsec > :last-child');
@@ -2399,7 +2665,71 @@ export function mountInspections(host) {
   const barObs = new ResizeObserver(onResize);
   if (document.querySelector('.topbar')) barObs.observe(document.querySelector('.topbar'));
   let lastDot = { k: '', t: 0 };
-  function sceneClick(x) {
+  // Рамка выбора: Ctrl (⌘) + протяжка по карте очереди — объекты в рамке добавляются к выбору.
+  // Рамка выбора (пользователь 07.12.2026: «Выделение через зажатие правой кнопки мыши на карте (как когда мы на
+  // рабочем столе лкм протягиваем)»): правой кнопкой или Ctrl с левой — объекты в рамке добавляются к выбору.
+  // Меню правой кнопки на карте не открывается.
+  function boxSelect(el, map) {
+    // Очередь и «Назначено» с выбранным сотрудником (там ключ точки — номер назначения, как у флажка строки).
+    const queueOn = () => view.section === 'assign' && (view.tab === 'queue' || (view.tab === 'assigned' && !!view.aPerson));
+    el.addEventListener('contextmenu', (e) => { if (queueOn()) e.preventDefault(); });
+    // События указателя и перехват до карты: MapLibre слушает pointerdown и гасит им «мышиные» события —
+    // с живой мышью mousedown до рамки не доходил (пользователь 07.12.2026: «выделение через ctrl не работает на карте»).
+    el.addEventListener('pointerdown', (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const right = e.button === 2;
+      if (!(right || (mod && e.button === 0)) || !queueOn() || e.pointerType === 'touch') return;
+      const r = el.getBoundingClientRect();
+      const p0 = [e.clientX - r.left, e.clientY - r.top];
+      const box = document.createElement('div');
+      box.className = 'ip-boxsel';
+      let p1 = p0;
+      const move = (ev) => {
+        p1 = [ev.clientX - r.left, ev.clientY - r.top];
+        if (!box.isConnected && Math.abs(p1[0] - p0[0]) + Math.abs(p1[1] - p0[1]) > 4) {
+          el.appendChild(box);
+          map.dragPan.disable();     // пока тянется рамка, карта не сдвигается
+          try { el.setPointerCapture(e.pointerId); } catch (_) { /* указатель уже отпущен */ }
+        }
+        if (!box.isConnected) return;
+        ev.preventDefault();
+        Object.assign(box.style, { left: Math.min(p0[0], p1[0]) + 'px', top: Math.min(p0[1], p1[1]) + 'px',
+          width: Math.abs(p1[0] - p0[0]) + 'px', height: Math.abs(p1[1] - p0[1]) + 'px' });
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move, true);
+        window.removeEventListener('pointerup', up, true);
+        window.removeEventListener('pointercancel', up, true);
+        if (!box.isConnected) return;   // без протяжки — обычный щелчок по точке (sceneClick)
+        box.remove();
+        map.dragPan.enable();
+        const fs = map.queryRenderedFeatures([[Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1])], [Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])]], { layers: ['objs'] });
+        const q = view.tab === 'queue';
+        fs.forEach((f) => { const k = f.properties.k; if (!checked.has(k)) checked.set(k, q ? target(k) : null); });
+        scene.fromMap = true;
+        redraw();
+      };
+      window.addEventListener('pointermove', move, true);
+      window.addEventListener('pointerup', up, true);
+      window.addEventListener('pointercancel', up, true);
+    }, true);
+  }
+  // Переход к объекту очереди по ссылке («Перейти», «Сегодня», уведомления):
+  // объект выбран и окно назначения открыто — человек пришёл назначать его.
+  function focusQueued(k) {
+    current = k;
+    checked.clear();
+    checked.set(k, target(k));
+    planPop = true;
+  }
+  // Выбор в очереди: щелчок — добавить объект к выбору, повторный — снять (пользователь 07.12.2026: «одиночный клик
+  // не должен сбрасывать выбор», «повторное нажатие убирало метку с выбора. Как в меню так и в карте»).
+  // Снять всё — «Снять выбор».
+  function pickKey(k) {
+    if (checked.has(k)) checked.delete(k);
+    else checked.set(k, target(k));
+  }
+  function sceneClick(x, ev) {
     const now = Date.now();
     if (lastDot.k === x.k && now - lastDot.t < 450) {
       lastDot = { k: '', t: 0 };
@@ -2415,8 +2745,22 @@ export function mountInspections(host) {
     // раздела», «не попап, а боковую панель под это дело»). Повторный
     // щелчок — скрыть панель, как у остальных точек.
     if (view.section === 'assign' && view.tab === 'assigned' && !view.aPerson) {
-      if (x.k === peek && !hidePane) { hidePane = true; redraw(); return; }
-      peek = x.k; hidePane = false; redraw(); return;
+      if (x.k === peek && planPop) { planPop = false; redraw(); return; }
+      peek = x.k; planPop = true; redraw(); return;
+    }
+    // «Назначено» выбранного сотрудника: точка — то же, что строка (щелчок — отметить, повторный — снять).
+    if (view.section === 'assign' && view.tab === 'assigned' && view.aPerson) {
+      if (checked.has(x.k)) checked.delete(x.k); else checked.set(x.k, null);
+      pickAnchor = x.k;
+      pickFromScene(x.k);
+      return;
+    }
+    // Очередь: точка — то же, что строка списка (щелчок — отметить, повторный — снять).
+    if (view.section === 'assign' && view.tab === 'queue') {
+      pickKey(x.k);
+      pickAnchor = x.k;
+      pickFromScene(x.k);
+      return;
     }
     // Щелчок по объекту открывает его панель назначения (даже скрытую),
     // повторный щелчок по тому же объекту — скрывает её (указание
@@ -2432,7 +2776,7 @@ export function mountInspections(host) {
     if (!a) return;
     peek = '';
     view.aPerson = a.person; view.q = ''; reassignGroup = ''; checked.clear();
-    current = a.id; hidePane = false;
+    current = a.id; hidePane = false; planPop = true;
     render();
     const row = scope.$(`[data-ip-row="${CSS.escape(a.id)}"]`);
     if (row) row.scrollIntoView({ block: 'nearest' });
@@ -2592,32 +2936,52 @@ export function mountInspections(host) {
   // «Сегодня» регионала (решение пользователя 05.11.2026 по разбору 12.10: «Сегодня» — один экран
   // утреннего обхода: горящие, просроченные, отсутствия, уведомления). Каждая строка ведёт туда,
   // где с ней работают; пустой блок говорит, что всё в порядке.
-  let todayOpen = '';   // «Сегодня»: открытый для разбора запрос ЦОД или перенос
-  function todaySection() {
-    const read = readSet();
+  // «Дела на сегодня» и «Журнал событий» (пользователь 07.12.2026: «упрощению и объединению экрана сегодня и
+  // уведомлений. они во многом друг друга сейчас дублируют»; решение — «Дела и журнал»): в делах — только то, что
+  // ждёт регионала, каждое уходит само, когда сделано; события — в журнале с пометкой «новое». Колокольчика нет.
+  const meName = () => session.state.person || '';
+  const doneOf = () => ((view.todayDoneBy && view.todayDoneBy[meName()]) || []);
+  const LONG_DAYS = 30;   // «Осмотр не состоялся», «Сдан неполным», «Передан осмотрщик» висят до «Разобрано», но не дольше месяца
+  function todayLists() {
     const mine = myPeople();
     const ofMine = (name) => personInSlice(name, mine);
     const objOf = (typeId, ocId) => all.get(typeId + '|' + ocId);
     const active = people.filter((p) => !p.fired && ofMine(p.name));
+    const inSl = (n) => noteInSlice(n, mine);
+    const kind = (k) => notes.filter((n) => n.kind === k && inSl(n));
+    const done = new Set(doneOf());
+    const long = notifications(all, people, LONG_DAYS).filter((n) => ['failed', 'handed', 'transferred'].includes(n.kind) && inSl(n) && !done.has(n.id));
+    const q0 = queueBase(all).filter(objInSlice);
+    return {
+      mine, ofMine, objOf, active,
+      // Досрочно направленные ЦОД и ещё не назначенные (аудит 24.11.2026); новые сверху.
+      earlyQ: q0.filter((s) => s.early && s.cov.state === 'none').sort((x, y) => String(y.sentAt || '').localeCompare(String(x.sentAt || ''))),
+      // Срок в ближайшие три дня — без прошедших: те — в «Срок осмотра прошёл» (было в двух разделах сразу).
+      hot: q0.filter((s) => s.deadline && s.deadline >= todayD && s.deadline <= shiftD(todayD, 3)).sort((x, y) => String(x.deadline).localeCompare(String(y.deadline))),
+      overdue: kind('overdue'), stalled: kind('stalled'), missed: kind('missed'), absence: kind('absence'),
+      noMorning: kind('noMorning').filter((n) => n.date === todayD), noEvening: kind('noEvening'), poa: kind('poa'),
+      retake: kind('retake'), cadGot: kind('cadGot'),
+      failed: long.filter((n) => n.kind === 'failed'),
+      handed: long.filter((n) => n.kind === 'handed' && / — неполный/.test(n.text)),
+      transferred: long.filter((n) => n.kind === 'transferred'),
+      away: active.map((p) => ({ p, ab: absenceOn(p.name, todayD), n: allAssignments().filter((a) => a.person === p.name && isLive(a) && a.plannedAt === todayD).length })).filter((x) => x.ab),
+      trips: active.map((p) => ({ p, r: dayReport(p.name, todayD) })).filter((x) => x.r.trips),
+      moves: moveRequests().filter((a) => ofMine(a.person) && objInSlice(objOf(a.typeId, a.ocId))),
+      dqs: docRequestsToReview().filter((r) => objInSlice(objOf(r.typeId, r.ocId)) || !objOf(r.typeId, r.ocId)),
+    };
+  }
+  // Число дел — на вкладке: всё, кроме обзора «Выезжают сегодня»; отсутствующие — только с выездами на сегодня.
+  const todayCount = (L) => ['earlyQ', 'hot', 'overdue', 'stalled', 'missed', 'absence', 'noMorning', 'noEvening', 'poa', 'retake', 'cadGot',
+    'failed', 'handed', 'transferred', 'moves', 'dqs'].reduce((n, k) => n + L[k].length, 0) + L.away.filter((x) => x.n).length;
+  let todayOpen = '';        // «Дела на сегодня»: открытый для разбора запрос ЦОД или перенос
+  let journalSince = '';     // «Журнал событий»: граница «новое» — прошлый заход
+  let journalEnter = null;   // когда открыт текущий заход в журнал; при уходе становится границей «новое»
+  function todaySection() {
+    const L = todayLists();
+    const { ofMine, objOf, earlyQ, hot, away, trips, moves, dqs, noMorning } = L;
     // Подпись покрытия (аудит 24.11.2026: проверялось несуществующее состояние «part» — всегда «не назначен»).
     const covWord = (s) => ({ assigned: 'частично назначен', inspected: 'частично осмотрен' }[s.cov && s.cov.state] || 'не назначен');
-    // Досрочно направленные ЦОД и ещё не назначенные — отдельным блоком (аудит 24.11.2026: на «Сегодня» их не было
-    // видно); новые сверху.
-    const earlyQ = queueBase(all).filter(objInSlice).filter((s) => s.early && s.cov.state === 'none')
-      .sort((a, b) => String(b.sentAt || '').localeCompare(String(a.sentAt || '')));
-    const hot = queueBase(all).filter(objInSlice).filter((s) => s.deadline && s.deadline <= shiftD(todayD, 3))
-      .sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
-    const late = notes.filter((n) => ['missed', 'overdue', 'stalled', 'noMorning', 'noEvening'].includes(n.kind) && noteInSlice(n, mine) && n.date <= todayD);
-    const away = active.map((p) => ({ p, ab: absenceOn(p.name, todayD), n: allAssignments().filter((a) => a.person === p.name && isLive(a) && a.plannedAt === todayD).length }))
-      .filter((x) => x.ab);
-    const trips = active.map((p) => ({ p, r: dayReport(p.name, todayD) })).filter((x) => x.r.trips);
-    const fresh = notes.filter((n) => !read.has(n.id) && noteInSlice(n, mine));
-    // Исходы за неделю (аудит 17.11.2026): не состоялся — с причиной; сдано «неполным» — с причиной.
-    const week = shiftD(todayD, -6);
-    const failedN = notes.filter((n) => n.kind === 'failed' && n.date >= week && noteInSlice(n, mine));
-    const handN = notes.filter((n) => n.kind === 'handed' && / — неполный/.test(n.text) && n.date >= week && noteInSlice(n, mine));
     // Запросы переноса — ответ прямо здесь (решение 06.11.2026: «Регионал должен подтвердить перенос»).
-    const moves = moveRequests().filter((a) => ofMine(a.person) && objInSlice(objOf(a.typeId, a.ocId)));
     const moveLi = (a) => `<li class="ip-today-move"><span class="ip-today-a">${esc((all.get(a.typeId + '|' + a.ocId) || {}).title || '—')}</span>
       <span class="ip-today-s">${esc(a.person)} · ${esc(a.moveReq.from ? fmtDate(a.moveReq.from) : 'без даты')} → <b>${esc(fmtDate(a.moveReq.date))}</b> · ${esc(a.moveReq.reason)}${a.moveReq.note ? ` — ${esc(a.moveReq.note)}` : ''}</span>
       <span class="ip-today-acts"><button type="button" class="btn btn-primary btn-sm" data-ip-move-ok="${esc(a.id)}">Разрешить</button>
@@ -2629,7 +2993,6 @@ export function mountInspections(host) {
         <button type="button" class="btn btn-ghost btn-sm" data-ip-move-cancel>Отмена</button></span></span>` : ''}</li>`;
     // Запросы ЦОД «Запросить документы» — проверка регионалом (пользователь 23.11.2026: «Регионал может и править и
     // менять и отклонять список»): строки правятся на месте, «Подтвердить» отправляет запрос на осмотр.
-    const dqs = docRequestsToReview().filter((r) => objInSlice(objOf(r.typeId, r.ocId)) || !objOf(r.typeId, r.ocId));
     // Каждый документ — блоком с подписями всех полей (пользователь 26.11.2026: «глянь формат документа. Надо все поля
     // видеть. И крестики уехали»); из запроса — в карточку объекта и к назначению («Нужно уметь перейти в карточку»).
     // «К назначению» — только у объекта, который стоит в очереди (иначе экран снимал отборы и открывал другой объект).
@@ -2656,6 +3019,7 @@ export function mountInspections(host) {
         ${dqField('type', 'Вид документа', x.type)}${dqField('no', '№', x.no)}${dqField('date', 'Дата', x.date)}
         ${dqField('issuer', 'Кем выдан', x.issuer)}${dqField('note', 'Примечание', x.note)}
         <button type="button" class="isearch-clear ip-dq-x" data-ip-dq-del="${i}" aria-label="Убрать документ ${esc(x.type)}" title="Убрать">×</button>
+        ${x.kind === 'page' ? `<span class="ip-dq-rh">страницы: ${esc(docReqPagesOf(x).map((p) => p.label).join(', ') || 'не отмечены')}</span>` : ''}
         ${x.party ? `<span class="ip-dq-rh" title="${esc(docReqRowLabel(x))}">участник: ${esc(x.party.name || '—')}</span>` : ''}</span>`).join('')}</span>
       <span class="ip-dq-links"><button type="button" class="btn btn-ghost btn-sm" data-ip-dq-add>+ документ</button>
         <a class="btn btn-ghost btn-sm" href="${esc(build({ typeId: r.typeId, ocId: r.ocId }))}">Карточка объекта</a>
@@ -2668,8 +3032,9 @@ export function mountInspections(host) {
     // Отметки отчётов дня: У — утренний, В — вечерний.
     const fx = (rep, miss, letter, what) => `<i class="ip-fx ${rep ? 'ok' : miss ? 'no' : 'wait'}" title="${esc(`${what}: ${rep ? 'сдан' : miss ? 'не сдан' : 'ещё не сдан'}`)}">${letter}</i>`;
     const noteRow = (n) => li(`data-ip-note="${esc(n.id)}"`, n.person || 'объект', n.text, n.date === todayD ? 'сегодня' : fmtDate(n.date));
-    const byKind = (k) => late.filter((n) => n.kind === k);
-    const noMorning = byKind('noMorning').filter((n) => n.date === todayD);
+    // Разобранное дело уходит (ответ пользователя 07.12.2026: «Надо уведомить и повесить в дела. Регионал потом сам разберет»).
+    const doneRow = (n) => noteRow(n).replace(/^<li>/, '<li class="ip-today-dn">')
+      .replace(/<\/li>$/, `<button type="button" class="btn btn-ghost btn-sm ip-today-done" data-ip-today-done="${esc(n.id)}" title="Убрать из дел; событие останется в журнале">Разобрано</button></li>`);
     const sec = (key, group, title, list, row, empty, text) => ({ key, group, title, list, row, empty, text });
     const objTitle = (x) => (objOf(x.typeId, x.ocId) || {}).title || x.title || '—';
     // В «Обзоре дня» первый запрос ЦОД или перенос раскрыт формой сразу (autoOpen), остальные — строкой.
@@ -2681,24 +3046,34 @@ export function mountInspections(host) {
     // Поиск по разделу: адрес, ЕНИ, учреждение, ФИО, текст.
     const sText = (s0) => [s0.title, s0.eniAll || s0.eni, s0.institution, s0.typeLabel].join(' ');
     const nText = (n) => [n.person, n.text].join(' ');
+    // Названия — целой фразой, понятной без контекста (пользователь 07.12.2026: «У человека НЕТ твоего контекста. мы не
+    // можем по 1 краткому, вырванному из кода слову понять что это»).
+    const G_ACT = 'Ждут вашего решения';
+    const G_DUE = 'Сроки и выезды';
+    const G_PPL = 'Осмотрщики сегодня';
     const SECS = [
-      sec('dq', 'Требует действия', 'Запросы ЦОД на проверке', dqs, dqRow, 'Запросов ЦОД на проверке нет.', (r) => [objTitle(r), r.by, r.no, ...r.rows.map((x) => x.type)].join(' ')),
-      sec('mv', 'Требует действия', 'Запрошен перенос', moves, mvRow, 'Запросов переноса нет.', (a) => [objTitle(a), a.person, a.moveReq.reason].join(' ')),
-      sec('early', 'Требует действия', 'Досрочные без назначения', earlyQ, (s) => li(`data-ip-today-q="${esc(s.typeId + '|' + s.id)}"`, s.title,
+      sec('dq', G_ACT, 'ЦОД просит получить документы на месте', dqs, dqRow, 'Запросов ЦОД на проверке нет.', (r) => [objTitle(r), r.by, r.no, ...r.rows.map((x) => x.type)].join(' ')),
+      sec('mv', G_ACT, 'Осмотрщики просят перенести выезд', moves, mvRow, 'Запросов переноса нет.', (a) => [objTitle(a), a.person, a.moveReq.reason].join(' ')),
+      sec('early', G_ACT, 'Досрочно направлены ЦОД — осмотрщик не назначен', earlyQ, (s) => li(`data-ip-today-q="${esc(s.typeId + '|' + s.id)}"`, s.title,
         [s.typeLabel, s.sentAt ? `направлен ${fmtDate(s.sentAt)}` : ''].filter(Boolean).join(' · ')), 'Досрочно направленных без назначения нет.', sText),
-      sec('hot', 'Сроки', 'Горит срок', hot, (s) => li(`data-ip-today-q="${esc(s.typeId + '|' + s.id)}"`, s.title, `${s.deadline < todayD ? 'срок прошёл' : 'срок'} ${fmtDate(s.deadline)}`, covWord(s)),
-        'Объектов со сроком в ближайшие три дня и свободными ОИ нет.', sText),
-      sec('overdue', 'Сроки', 'Срок объекта прошёл', byKind('overdue'), noteRow, 'Объектов с прошедшим сроком нет.', nText),
-      sec('stalled', 'Сроки', 'Назначение зависло', byKind('stalled'), noteRow, 'Зависших назначений нет.', nText),
-      sec('missed', 'Сроки', 'Пропущен выезд', byKind('missed'), noteRow, 'Пропущенных выездов нет.', nText),
-      sec('failed', 'Сроки', 'Осмотр не состоялся · 7 дн.', failedN, noteRow, 'За неделю все осмотры состоялись.', nText),
-      sec('handed', 'Сроки', 'Сдано неполным · 7 дн.', handN, noteRow, 'За неделю неполных сдач нет.', nText),
-      sec('trips', 'Люди сегодня', 'Выезжают', trips, ({ p, r }) => li(`data-ip-today-day="${esc(p.name)}"`, p.name, `${r.trips} ${r.trips === 1 ? 'выезд' : r.trips < 5 ? 'выезда' : 'выездов'}`,
+      sec('failed', G_ACT, 'Осмотр не состоялся', L.failed, doneRow, 'Несостоявшихся осмотров нет.', nText),
+      sec('handed', G_ACT, 'Осмотр сдан неполным', L.handed, doneRow, 'Неполных сдач нет.', nText),
+      sec('transferred', G_ACT, 'Вам передан осмотрщик', L.transferred, doneRow, 'Переданных осмотрщиков нет.', nText),
+      sec('cadGot', G_ACT, 'Пришёл ответ Кадастра', L.cadGot, noteRow, 'Неразобранных ответов Кадастра нет.', nText),
+      sec('retake', G_ACT, 'Скан вернули на пересъёмку', L.retake, noteRow, 'Сканов на пересъёмке нет.', nText),
+      sec('hot', G_DUE, 'Срок осмотра — в ближайшие 3 дня', hot, (s) => li(`data-ip-today-q="${esc(s.typeId + '|' + s.id)}"`, s.title, `срок ${fmtDate(s.deadline)}`, covWord(s)),
+        'Объектов со сроком в ближайшие три дня нет.', sText),
+      sec('overdue', G_DUE, 'Срок осмотра прошёл', L.overdue, noteRow, 'Объектов с прошедшим сроком нет.', nText),
+      sec('missed', G_DUE, 'Выезд был в плане — осмотр не начат', L.missed, noteRow, 'Пропущенных выездов нет.', nText),
+      sec('stalled', G_DUE, 'Назначено давно — осмотр не идёт', L.stalled, noteRow, 'Таких назначений нет.', nText),
+      sec('absence', G_DUE, 'Выезд назначен на день отсутствия', L.absence, noteRow, 'Выездов на дни отсутствия нет.', nText),
+      sec('trips', G_PPL, 'Выезжают сегодня', trips, ({ p, r }) => li(`data-ip-today-day="${esc(p.name)}"`, p.name, `${r.trips} ${r.trips === 1 ? 'выезд' : r.trips < 5 ? 'выезда' : 'выездов'}`,
         `<span class="ip-fxs">${fx(r.morning, r.missingMorning, 'У', 'Утренний отчёт')}${fx(r.evening, r.missingEvening, 'В', 'Вечерний отчёт')}</span>`), 'На сегодня выездов не назначено.', (x) => x.p.name),
-      sec('noMorning', 'Люди сегодня', 'Без утреннего отчёта', noMorning, noteRow, 'Утренние отчёты сданы.', nText),
-      sec('away', 'Люди сегодня', 'Отсутствуют', away, ({ p, ab, n }) => li(`data-ip-today-p="${esc(p.name)}"`, p.name, absenceLabel(ab.kind) + (ab.to && ab.to !== todayD ? ` до ${fmtDate(ab.to)}` : ''),
+      sec('noMorning', G_PPL, 'Не сдан утренний отчёт', noMorning, noteRow, 'Утренние отчёты сданы.', nText),
+      sec('noEvening', G_PPL, 'Не сдан вечерний отчёт', L.noEvening, noteRow, 'Вечерние отчёты сданы.', nText),
+      sec('away', G_PPL, 'Отсутствуют сегодня', away, ({ p, ab, n }) => li(`data-ip-today-p="${esc(p.name)}"`, p.name, absenceLabel(ab.kind) + (ab.to && ab.to !== todayD ? ` до ${fmtDate(ab.to)}` : ''),
         n ? `<b class="ip-late">выездов на сегодня ${n} — переназначить</b>` : ''), 'Все осмотрщики на месте.', (x) => x.p.name),
-      sec('fresh', 'Уведомления', 'Новые уведомления', fresh, (n) => li(`data-ip-note="${esc(n.id)}"`, noteKind(n.kind).label, `${n.person || 'объект'} · ${n.text}`), 'Непрочитанных уведомлений нет.', nText),
+      sec('poa', G_PPL, 'Доверенность истекает', L.poa, noteRow, 'Доверенностей на исходе нет.', nText),
     ];
     // Сводка разрезами, затем список (пользователь 26.11.2026: «Цель — не утопить в данных, а показать сводку, если
     // уже человек клацает по сводке, тогда уже детализацию… А оттуда уже к решению задачи»): у раздела — разрезы по
@@ -2730,40 +3105,25 @@ export function mountInspections(host) {
     const cur = SECS.find((x) => x.key === view.todaySec && x.list.length) || SECS.find((x) => x.list.length) || SECS[0];
     const fc = facetsOf(cur);
     const groups = [...new Set(SECS.map((x) => x.group))];
-    const urgent = new Set(['Требует действия', 'Сроки']);
+    const urgent = new Set([G_ACT, G_DUE]);
     // «Обзор дня» (ответ пользователя 03.12.2026: «Сегодня выглядит сейчас очень слабо» — вариант «Обзор дня»): раздел
     // не выбран или опустел — обзор: плитки групп, «Требует действия» с формами на месте, «Люди сегодня».
     const overview = !SECS.some((x) => x.key === view.todaySec && x.list.length);
-    const aside = `<aside class="ip-people" aria-label="Разделы «Сегодня»">
+    const aside = `<aside class="ip-people" aria-label="Разделы дел">
       <ul class="ip-people-list ip-note-kinds ip-today-secs">
-        <li class="ip-person ip-today-ov ${overview ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="" aria-current="${overview}"><span class="ip-person-name">Обзор дня</span></button></li>
+        <li class="ip-person ip-today-ov ${overview ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="" aria-current="${overview}"><span class="ip-person-name">Все дела</span></button></li>
         ${groups.map((g) => { const tot = SECS.filter((x) => x.group === g).reduce((s0, x) => s0 + x.list.length, 0); return `<li class="ip-today-zone" role="presentation">
           <div class="ip-today-g">${esc(g)} <b>${tot}</b></div><ul class="ip-today-zl">
           ${SECS.filter((x) => x.group === g).map((x) => `<li class="ip-person ${!overview && x === cur ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="${x.key}" ${x.list.length ? '' : 'disabled'} aria-current="${!overview && x === cur}">
             <span class="ip-person-name">${esc(x.title)}</span><span class="ip-person-load"><span><b class="${x.list.length ? '' : 'is-zero'}">${x.list.length}</b></span></span></button></li>`).join('')}</ul></li>`; }).join('')}
       </ul>
     </aside>`;
-    // Небольшой раздел (до 8) или без разрезов — сразу список; иначе — сводка, список — по строке разреза.
-    const small = cur.list.length <= 8 || !fc.dims.length || ['trips', 'away'].includes(cur.key);
     // Фильтры списка (03.12.2026 «везде добавь возможность фильтрации. Есть список — нужен поиск и фильтрация»): по
     // признакам раздела, сочетаются; строка сводки ставит тот же фильтр.
     const fl = view.todayF && view.todayF.sec === cur.key ? Object.entries(view.todayF.f).filter(([d]) => fc.f[d]) : [];
-    const isOn = (dim, v) => fl.some(([d, x]) => d === dim && x === v);
     const pick = cur.list.filter((x) => fl.every(([d, v]) => String(fc.f[d](x) || '') === v));
-    const summary = small ? '' : fc.dims.map(([dim, title]) => {
-      const m = new Map();
-      cur.list.forEach((x) => { const v = String(fc.f[dim](x) || ''); m.set(v, (m.get(v) || 0) + 1); });
-      const rows = [...m.entries()].sort((a, b) => (dim === 'day' ? String(b[0]).localeCompare(String(a[0])) : b[1] - a[1]));
-      const max = Math.max(...rows.map((r) => r[1]));
-      const top = rows.slice(0, 8);
-      return `<section class="ip-tslice" aria-label="${esc(title)}"><h3>${esc(title)}</h3><ul>${top.map(([v, n]) => {
-        const on = isOn(dim, v);
-        return `<li><button type="button" class="ip-tslice-row ${on ? 'on' : ''}" data-ip-today-slice="${esc(dim + '|' + v)}" aria-pressed="${!!on}">
-          <span class="ip-tslice-l">${esc(dim === 'day' ? dayWord(v) : v || '—')}</span><b>${n}</b>
-          <span class="ip-tslice-bar" aria-hidden="true"><i style="width:${Math.max(4, Math.round((n / max) * 100))}%"></i></span></button></li>`;
-      }).join('')}</ul>${rows.length > 8 ? `<p class="ip-hint">и ещё ${rows.length - 8} — найдите поиском в списке</p>` : ''}</section>`;
-    }).join('');
-    const showList = small || fl.length || (view.q || '').trim();
+    // Сводки полосами нет (пользователь 07.12.2026: «как будто лучше спрятать в фильтры. Графики не очень удобны»):
+    // раздел — сразу список, разрезы (осмотрщик, область, день, учреждение) — фильтрами над ним с числом записей.
     // Значения фильтра — из записей раздела, с числом записей; фильтры есть у любого списка от двух строк.
     const fv = (x) => (x ? String(x) : '');
     const selects = fc.dims.map(([dim]) => {
@@ -2788,7 +3148,7 @@ export function mountInspections(host) {
             <ul class="ip-today-list">${page.filter((x) => dayOf2(dayFn(x)) === d).map(cur.row).join('')}</ul></section>`).join('')
         : `<ul class="ip-today-list">${page.map(cur.row).join('')}</ul>`;
     const wd = WDL[new Date(todayD + 'T00:00:00').getDay()];
-    const sub = `Сегодня, ${esc(wd)}, ${esc(fmtDate(todayD))}${[view.peopleMode === 'mine' ? 'мои осмотрщики' : '', view.region, view.inst ? `учреждение «${view.inst}»` : ''].filter(Boolean).map((x) => ' · ' + esc(x)).join('')}`;
+    const sub = `Сегодня, ${esc(wd)}, ${esc(fmtDate(todayD))}${[view.peopleMode === 'mine' ? 'мои осмотрщики' : '', view.region ? zoneLabel(view.region) : '', view.inst ? `учреждение «${view.inst}»` : ''].filter(Boolean).map((x) => ' · ' + esc(x)).join('')}`;
     if (overview) {
       const secOf = (k) => SECS.find((x) => x.key === k);
       // Сводка — одной панелью, четыре группы рядом; высота — по содержимому (03.12.2026: «Разделяем на удобные разделы
@@ -2817,12 +3177,12 @@ export function mountInspections(host) {
           <span class="ip-fxs">${fx(r.morning, r.missingMorning, 'У', 'Утренний отчёт')}${fx(r.evening, r.missingEvening, 'В', 'Вечерний отчёт')}</span></button></li>`).join('')
         + awayN.map(({ p, ab, n }) => `<li><button type="button" class="ip-tov-p is-away" data-ip-today-p="${esc(p.name)}">
           <span class="ip-tov-pn">${esc(p.name)}</span><span class="ip-muted">${esc(absenceLabel(ab.kind))}</span><b class="ip-late">выездов ${n} — переназначить</b></button></li>`).join('');
-      const right = (people0 ? box('trips', 'Люди сегодня', trips.length + awayN.length, `<ul class="ip-tov-people">${people0}</ul>`, trips.length > P_N) : '')
+      const right = (people0 ? box('trips', 'Выезжают сегодня', trips.length + awayN.length, `<ul class="ip-tov-people">${people0}</ul>`, trips.length > P_N) : '')
         + ['hot', 'early'].map(secOf).filter((x) => x.list.length).map(actBox).join('');
       const cols = left && right ? `<div class="ip-tov-cols"><div class="ip-tov-col">${left}</div><div class="ip-tov-col">${right}</div></div>`
         : `<div class="ip-tov-col">${left || right || '<p class="ip-hint">Запросов ЦОД, переносов, горящих сроков и выездов на сегодня нет.</p>'}</div>`;
       const card0 = `<section class="ip-work ip-card ip-today ip-tov" aria-label="Обзор дня">
-        <header class="ip-card-head"><div class="ip-card-title"><h1>Обзор дня</h1><p class="ip-card-contacts">${sub}</p></div></header>
+        <header class="ip-card-head"><div class="ip-card-title"><h1>Дела на сегодня</h1><p class="ip-card-contacts">${sub}</p></div></header>
         <div class="ip-card-body ip-today-body">
           <div class="ip-tov-tiles">${tiles}</div>
           ${cols}
@@ -2832,16 +3192,13 @@ export function mountInspections(host) {
     const card = `<section class="ip-work ip-card ip-today" aria-label="Сегодня">
       <header class="ip-card-head">
         <div class="ip-card-title"><h1>${esc(cur.title)} <span class="ip-today-big">${cur.list.length}</span></h1><p class="ip-card-contacts">${sub}</p></div>
-        ${cur.key === 'fresh' ? '<div class="ip-head-act"><button type="button" class="btn btn-ghost btn-sm" data-ip-section="notes">Все уведомления</button></div>' : ''}
       </header>
       <div class="ip-card-body ip-today-body">
-        ${summary ? `<div class="ip-tslices" aria-label="Сводка">${summary}</div>` : ''}
         ${tools}
-        ${showList ? `<div class="ip-today-detail">
+        <div class="ip-today-detail">
           ${fl.length || q ? `<div class="ip-today-dh"><b>${fl.length ? fl.map(([d, v]) => esc(DIM_ONE[d]) + ': ' + esc(d === 'day' ? dayWord(v) : v || '—')).join(' · ') : 'Найдено'}</b> · ${found.length}
             ${fl.length ? '<button type="button" class="btn btn-ghost btn-sm" data-ip-today-slice="">Снять отбор</button>' : ''}</div>` : ''}
-          ${listHTML}${found.length ? more(page.length, found.length) : ''}</div>`
-    : `<p class="ip-hint ip-today-pick">Выберите строку сводки — откроется список этих записей.</p>`}
+          ${listHTML}${found.length ? more(page.length, found.length) : ''}</div>
       </div>
     </section>`;
     return { cls: 'ip-peoplesec ip-todaysec', html: aside + card };
@@ -2861,48 +3218,6 @@ export function mountInspections(host) {
     });
   }
 
-  function notesSection() {
-    const read = readSet();
-    const mine = myPeople();
-    const base = notes.filter((n) => noteInSlice(n, mine));
-    const nq = notesQ.trim().toLowerCase();
-    const list = base.filter((n) => (!view.notesKind || n.kind === view.notesKind) && (!view.notesUnread || !read.has(n.id))
-      && (!notesPerson || n.person === notesPerson) && (!nq || [n.person, n.text, noteKind(n.kind).label].join(' ').toLowerCase().includes(nq)));
-    const nPeople = [...new Set(base.map((n) => n.person).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
-    const notesTools = base.length ? `<div class="itoolbar ip-toolbar ip-today-q ip-notes-q"><span class="isearch">${SEARCH_ICON}<input data-ip-notes-q value="${esc(notesQ)}" placeholder="Осмотрщик, текст уведомления" aria-label="Поиск уведомления" autocomplete="off"></span>
-        <select class="select ip-filter ${notesPerson ? 'on' : ''}" data-ip-notes-person aria-label="Осмотрщик"><option value="">Все осмотрщики</option>
-          ${nPeople.map((p) => `<option value="${esc(p)}" ${notesPerson === p ? 'selected' : ''}>${esc(p)} · ${base.filter((n) => n.person === p).length}</option>`).join('')}</select></div>` : '';
-    const count = (k) => base.filter((n) => n.kind === k).length;
-    const unreadN = base.filter((n) => !read.has(n.id)).length;
-    const relDay = (iso) => (iso === todayD ? 'Сегодня' : iso === shiftD(todayD, -1) ? 'Вчера' : iso > todayD ? `${WDL[new Date(iso + 'T00:00:00').getDay()]}, ${fmtDate(iso)} — впереди` : `${WDL[new Date(iso + 'T00:00:00').getDay()]}, ${fmtDate(iso)}`);
-    const page = list.slice(0, Math.max(view.shown, STEP));
-    const days = [...new Set(page.map((n) => n.date))];
-    const aside = `<aside class="ip-people" aria-label="Отбор уведомлений">
-      <div class="ip-people-head">
-        <label class="ip-check"><input type="checkbox" data-ip-notes-unread ${view.notesUnread ? 'checked' : ''}> Только непрочитанные · ${unreadN}</label>
-      </div>
-      <ul class="ip-people-list ip-note-kinds">
-        <li class="ip-person ${view.notesKind ? '' : 'on'}"><button class="ip-person-main" data-ip-notes-kind=""><span class="ip-person-name">Все уведомления</span><span class="ip-person-load"><span><b>${base.length}</b></span></span></button></li>
-        ${NOTE_KINDS.map((k) => `<li class="ip-person ${view.notesKind === k.key ? 'on' : ''}"><button class="ip-person-main" data-ip-notes-kind="${k.key}" ${count(k.key) ? '' : 'disabled'}>
-          <span class="ip-person-name"><i class="ip-note-dot ${k.tone}"></i>${esc(k.label)}</span><span class="ip-person-load"><span><b>${count(k.key)}</b></span></span></button></li>`).join('')}
-      </ul>
-    </aside>`;
-    const card = `<section class="ip-work ip-card" aria-label="Уведомления">
-      <header class="ip-card-head">
-        <div class="ip-card-title"><h1>Уведомления</h1><p class="ip-card-contacts">${list.length} · непрочитанных ${list.filter((n) => !read.has(n.id)).length}${view.peopleMode === 'mine' ? ' · мои осмотрщики' : ''}</p></div>
-        <div class="ip-head-act">${unreadN ? `<button class="btn btn-ghost btn-sm" data-ip-notes-readall>${view.notesKind ? 'Отметить прочитанными эти' : 'Отметить все прочитанными'}</button>` : ''}</div>
-      </header>
-      <div class="ip-card-body">${notesTools}${list.length ? days.map((d) => `<section class="ip-note-day"><h3>${esc(relDay(d))}</h3><ul class="ip-notes">${page.filter((n) => n.date === d).map((n) => {
-        const k = noteKind(n.kind);
-        return `<li><button class="ip-note ${read.has(n.id) ? '' : 'unread'}" data-ip-note="${esc(n.id)}">
-          <i class="ip-note-dot ${k.tone}" aria-hidden="true"></i>
-          <span class="ip-note-k">${esc(k.label)}</span>
-          <span class="ip-note-who">${esc(n.person || 'объект')}</span>
-          <span class="ip-note-t">${esc(n.text)}</span></button></li>`;
-      }).join('')}</ul></section>`).join('') + more(page.length, list.length) : `<p class="ip-hint ip-empty">${nq || notesPerson ? 'Под отбор ничего не нашлось.' : view.notesUnread ? 'Непрочитанных уведомлений нет.' : 'Уведомлений нет.'}</p>`}</div>
-    </section>`;
-    return { cls: 'ip-peoplesec ip-notesec', html: aside + card };
-  }
   const markRead = (ids) => { const me = session.state.person || ''; view.notesReadBy = { ...view.notesReadBy, [me]: [...new Set([...ids, ...readOf()])].slice(0, 2000) }; };
 
   // --- адрес вида (разбор UI/UX, 12.10.2026) ---------------------------------
@@ -2913,6 +3228,12 @@ export function mountInspections(host) {
   // возникает и экран не перерисовывается второй раз). Практика: Microsoft
   // patterns & practices «Navigation», Sencha «Routing, Deep Linking, and the
   // Back Button» — состояние вида в адресе, адрес — источник правды.
+  // «День осмотрщика» справа: план месяца на день и причина нерабочего дня.
+  function pdayOf(name, day) {
+    const plan = planOf(name, day);
+    const w = workdayOf(name, day);
+    return { kind: 'pday', name, date: day, plan: plan ? [plan.region, plan.district].filter(Boolean).join(', ') : '', off: w.ok ? '' : w.reason };
+  }
   function urlOf() {
     const q = [['s', view.section]];
     if (view.peopleMode === 'mine') q.push(['m', 'mine']);
@@ -2921,8 +3242,16 @@ export function mountInspections(host) {
     if (view.section === 'people') {
       if (view.person) q.push(['p', view.person], ['t', view.personTab]);
       else q.push(['t', view.allTab]);
+      // «Табель»: месяц (не текущий) и выбранный день — в адресе: «Назад» из «Маршрута дня» возвращает к тому же дню.
+      if (!view.person && view.allTab === 'tabel') {
+        if (view.tabelYm) q.push(['tm', view.tabelYm]);
+        const top = detail[detail.length - 1];
+        if (top && top.kind === 'pday') q.push(['d', top.name + '|' + top.date]);
+      }
     }
     if (view.section === 'assign') q.push(['t', view.tab]);
+    // Порядок «По осмотрщику» и выбранный осмотрщик — в адресе: «Назад» возвращает к выбору, ссылка открывает его.
+    if (byPerson()) { q.push(['qm', 'person']); if (view.assignPerson) q.push(['qp', view.assignPerson]); }
     if (view.section === 'assign' && view.tab === 'assigned' && view.aPerson) q.push(['ap', view.aPerson]);
     if (view.section === 'cadastre' && view.cadSel) q.push(['c', view.cadSel]);
     return '#/inspections?' + q.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
@@ -2931,8 +3260,10 @@ export function mountInspections(host) {
     const h = urlOf();
     if (location.hash !== h) history.pushState(null, '', h);
   }
+  let routeDetail = [];   // правая панель из адреса (день «Табеля»), остальное — с чистой панелью
   function applyRoute(route) {
     const q = (route && route.query) || {};
+    routeDetail = [];
     // Пункт «Регионалы» в меню — адрес без раздела: начальный вид (как при первом входе — «Планирование»,
     // «К назначению»), а не последний открытый (пользователь 26.11.2026: «нажимаю на регионалы — открывается
     // люди → маршруты»).
@@ -2945,16 +3276,25 @@ export function mountInspections(host) {
     view.peopleMode = q.m === 'mine' ? 'mine' : 'all';
     view.region = q.r || '';
     view.inst = q.i || '';
-    // Прежние адреса «Загрузки» (s=people&t=load) — в сетку Планирования.
-    if (q.s === 'people' && !q.p && q.t === 'load') { view.section = 'assign'; view.center = 'grid'; return true; }
+    // Прежние адреса «Загрузки» (s=people&t=load) и «Сводки» (t=summary) — в «Табель» у «Всех осмотрщиков».
+    if (q.s === 'people' && !q.p && (q.t === 'load' || q.t === 'summary')) { view.section = 'people'; view.person = ''; view.allTab = 'tabel'; return true; }
     if (q.s === 'people') {
       view.person = q.p || '';
       if (q.t) { if (view.person) view.personTab = q.t; else view.allTab = q.t; }
+      if (!view.person && q.t === 'tabel') {
+        view.tabelYm = /^\d{4}-\d{2}$/.test(q.tm || '') ? q.tm : '';
+        const [dn, dd] = String(q.d || '').split('|');
+        if (dn && /^\d{4}-\d{2}-\d{2}$/.test(dd || '')) { routeDetail = [pdayOf(dn, dd)]; detail = routeDetail; }
+      }
     }
     if (q.s === 'assign' && q.t) {
       if (q.t !== view.tab) { view.qs = { ...view.qs, [view.tab]: view.q }; view.q = view.qs[q.t] || ''; }
       view.tab = q.t;
       view.aPerson = q.ap || '';
+      if (q.t === 'queue') {
+        view.qMode = q.qm === 'person' ? 'person' : 'obj';
+        if (view.qMode === 'person') view.assignPerson = q.qp || '';
+      }
     }
     if (q.s === 'cadastre' && q.c) view.cadSel = q.c;
     return true;
@@ -2977,6 +3317,7 @@ export function mountInspections(host) {
     detail = [];
     resetList();
     current = cur;
+    if (cur && view.section === 'assign' && view.tab === 'queue') focusQueued(cur);
     render();
   }
   // Строка поиска «Перейти» для объекта: каждый его ЕНИ целиком — с тире и
@@ -3000,14 +3341,13 @@ export function mountInspections(host) {
     const add = (label, sub, go, kw = '') => out.push({ label, sub, go, kw: `${label} ${sub} ${kw}`.toLowerCase() });
     add('Таблица осмотрщиков', 'Осмотрщики · все', () => nav({ section: 'people', person: '', allTab: 'table' }), 'excel эксель список ответственное');
     add('Отчёты за день', 'Осмотрщики · все', () => nav({ section: 'people', person: '', allTab: 'reports' }), 'вчера утренний вечерний пробег бензин бухгалтерия выгрузка');
-    add('Сегодня', 'утренний обход: сроки, пропуски, отсутствия', () => nav({ section: 'today' }), 'утро обход горит');
-    add('Уведомления', 'пропуски отчётов и выездов', () => nav({ section: 'notes' }), 'пропуск');
+    add('Дела на сегодня', 'что ждёт решения: запросы, переносы, сроки, отчёты', () => nav({ section: 'today' }), 'сегодня утро обход горит уведомления');
+    add('Журнал событий', 'что произошло: сдачи, переносы, несостоявшиеся осмотры', () => nav({ section: 'history' }), 'уведомления пропуск события история');
     add('К назначению', 'Назначения · очередь', () => nav({ section: 'assign', tab: 'queue' }), 'очередь назначить');
     add('Назначено', 'Назначения · действующие', () => nav({ section: 'assign', tab: 'assigned' }), 'переназначить снять');
     add('Кадастр', 'запросы документов', () => nav({ section: 'cadastre' }), 'документы на месте');
     add('Новый запрос в кадастр', 'Кадастр', () => { nav({ section: 'cadastre' }); scope.$('[data-ip-cad-new]').click(); }, 'создать');
     add('Итоги за период', 'Осмотрщики · все', () => nav({ section: 'people', person: '', allTab: 'totals' }), 'отчёт по сотрудникам xlsx');
-    add('Сводка осмотрщиков', 'по ответственным и областям', () => nav({ section: 'people', person: '', allTab: 'summary' }));
     add('Нормы осмотра', 'Осмотрщики · все', () => nav({ section: 'people', person: '', allTab: 'norms' }), 'коэффициенты время');
     add('Свои поля осмотрщиков', 'Осмотрщики · все', () => nav({ section: 'people', person: '', allTab: 'fields' }));
     add('Статистика', 'Осмотрщики · все', () => nav({ section: 'people', person: '', allTab: 'stats' }), 'графики');
@@ -3193,7 +3533,8 @@ export function mountInspections(host) {
       scope.setHTML('<div class="ip-page"><p class="ip-hint ip-denied">Экран доступен региональному менеджеру и администратору.</p></div>');
       return;
     }
-    if (view.allTab === 'load') view.allTab = 'summary';
+    ensureTodayDemo();   // демо в пустые разделы «Дел на сегодня» — после сбора сохранённого (kernel/todayDemo.js)
+    if (view.allTab === 'load' || view.allTab === 'summary') view.allTab = 'tabel';   // прежние «Загрузка» и «Сводка»
     const vkey = urlOf();
     if (shownKey) {
       memo.set(shownKey, { scroll: SCROLLERS.map((x) => (scope.$(x) ? scope.$(x).scrollTop : 0)), current, draft: draftOf() });
@@ -3208,8 +3549,21 @@ export function mountInspections(host) {
     if (view.person && !people.some((p) => p.name === view.person)) view.person = '';
     host.setCrumbs([]);
     notes = notifications(all, people);
-    const unread = notes.filter((n) => !readSet().has(n.id) && noteInSlice(n)).length;
-    const sec = view.section === 'people' ? peopleSection() : view.section === 'history' ? historySection() : view.section === 'cadastre' ? cadSection() : view.section === 'notes' ? notesSection() : view.section === 'today' ? todaySection() : assignSection();
+    // Экрана «Уведомления» больше нет: старые ссылки и сохранённый вид ведут в «Журнал событий».
+    if (view.section === 'notes') view.section = 'history';
+    // «Новое» в журнале: события после прошлого захода. Граница сдвигается при уходе из журнала — пока он открыт,
+    // новые подсвечены; без прошлого захода — новое со вчерашнего дня.
+    const me0 = meName();
+    if (view.section !== 'history' && journalEnter !== null) {
+      view.journalSeenBy = { ...view.journalSeenBy, [me0]: journalEnter };
+      journalEnter = null;
+    }
+    if (view.section === 'history' && journalEnter === null) journalEnter = new Date().toISOString();
+    const seen0 = (view.journalSeenBy && view.journalSeenBy[me0]) || shiftD(todayD, -1) + 'T00:00:00';
+    journalSince = seen0;
+    const newN = view.section === 'history' ? 0 : (() => { const mine = myPeople(); return eventsOf().filter((e) => personInSlice(e.person, mine) && String(e.at) > seen0).length; })();
+    const todayN = todayCount(todayLists());
+    const sec = view.section === 'people' ? peopleSection() : view.section === 'history' ? historySection() : view.section === 'cadastre' ? cadSection() : view.section === 'today' ? todaySection() : assignSection();
     const top = (k, label, on = view.section === k) => `<button class="itab ${on ? 'on' : ''}" role="tab" data-ip-section="${k}" aria-selected="${on}">${label}</button>`;
     // Сцена (перестройка по APCS, решение пользователя 13.10.2026 — запись
     // графа perestroyka-osmotrov-po-apcs-…): карта на всю рабочую область
@@ -3225,13 +3579,13 @@ export function mountInspections(host) {
     // «Назначений»: перенесённые в другие разделы, они прятали там
     // содержимое — пустые «Осмотрщики», «Кадастр», «История» без списка
     // (замечание пользователя 14.10.2026 «Сломана панель регионалов»).
-    scope.setHTML(`<div class="ip-page ip-scened ${onScene ? 'on-scene' : 'on-sheet'} ${onRoute ? 'on-route' : ''} ${onScene && hideList ? 'hide-list' : ''} ${onScene && hidePane ? 'hide-pane' : ''}" ${onScene ? `style="${splitStyle()}"` : ''}>
+    scope.setHTML(`<div class="ip-page ip-scened ${onScene ? 'on-scene' : 'on-sheet'} ${onRoute ? 'on-route' : ''} ${onScene ? 'plan-frame' : ''}" ${onScene ? `style="${splitStyle()}"` : ''}>
       <!-- Режимы, срез, поиск и уведомления — в верхней полосе системы на месте надписи «Осмотры» (пользователь
            24.11.2026: «Сегодня планирование и т.д. … переносим заместо плейсхолдера Осмотры. Туда же остальные
            пилюли»); узел — в странице (обработчики раздела), место — по полосе (placeTop). -->
       <div class="ip-topline">
         <nav class="ip-isl ip-sections" data-glide="sections" role="tablist" aria-label="Режимы осмотров">
-          ${top('today', 'Сегодня')}${top('assign', 'Планирование')}${top('people', 'Люди')}${top('cadastre', 'Кадастр')}${top('history', `Журнал <b class="ip-tab-n" title="Событий по срезу">${(() => { const mine = myPeople(); return eventsOf().filter((e) => personInSlice(e.person, mine)).length; })()}</b>`)}
+          ${top('today', `Дела на сегодня${todayN ? ` <b class="ip-tab-n" title="Дел, которые ждут вас">${todayN}</b>` : ''}`)}${top('assign', 'Планирование')}${top('people', 'Осмотрщики')}${top('cadastre', 'Запросы в Кадастр')}${top('history', `Журнал событий${newN ? ` <b class="ip-tab-n" title="Новых событий с прошлого захода">${newN}</b>` : ''}`)}
         </nav>
         ${sliceHTML()}
         <div class="ip-isl ip-jump" role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-owns="ip-jump-list">
@@ -3239,31 +3593,26 @@ export function mountInspections(host) {
           <kbd class="ip-kbd" aria-hidden="true">Ctrl K</kbd>
           <ul class="ip-jump-list" id="ip-jump-list" role="listbox" hidden></ul>
         </div>
-        <button class="ip-isl ip-bell ${view.section === 'notes' ? 'on' : ''}" role="tab" data-ip-section="notes" aria-selected="${view.section === 'notes'}" title="Уведомления" aria-label="Уведомления${unread ? `: непрочитанных ${unread}` : ''}">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5a5 5 0 0 0-5 5v3.2L3.6 13a.8.8 0 0 0 .7 1.2h11.4a.8.8 0 0 0 .7-1.2L15 10.7V7.5a5 5 0 0 0-5-5Zm-1.9 13a2 2 0 0 0 3.8 0Z"/></svg>${unread ? `<b class="ip-unread">${unread}</b>` : ''}</button>
+
       </div>
       <div class="ip-isles"></div>
       <div class="ip ${sec.cls}">${sec.html}</div>
-      ${onScene ? `<p class="ip-isl ip-scene-note" data-ip-scene-note role="status" hidden></p>
-        <button class="ip-edge ip-edge-l" data-ip-hide="list" aria-expanded="${!hideList}" title="${hideList ? 'Показать список' : 'Скрыть список'}" aria-label="${hideList ? 'Показать список' : 'Скрыть список'}">${hideList ? '›' : '‹'}</button>
-        <button class="ip-edge ip-edge-r" data-ip-hide="pane" aria-expanded="${!hidePane}" title="${hidePane ? 'Показать назначение' : 'Скрыть назначение'}" aria-label="${hidePane ? 'Показать назначение' : 'Скрыть назначение'}">${hidePane ? '‹' : '›'}</button>
-        ${hideList ? '' : splitHTML('list')}${hidePane ? '' : splitHTML('pane')}` : ''}
+      ${onScene ? '<p class="ip-isl ip-scene-note" data-ip-scene-note role="status" hidden></p>' : ''}
     </div>`);
     // Появление (правило движения 17.11.2026): анимируется только новое на экране — раздел или подраздел при
     // смене, панель подробностей и панель назначения при новом выборе; перерисовка того же не «вспыхивает».
     const anim = { sec: [view.section, view.tab, view.person, view.personTab === 'route', groupOf(view.allTab)[0]].join('|'),
-      det: detail.length ? JSON.stringify(detail[detail.length - 1]) : '', cur: current, center: view.center };
+      det: detail.length ? JSON.stringify(detail[detail.length - 1]) : '', cur: current, center: view.center, pop: planPop && !!scope.$('.ip-plan-pop') };
     if (anim.sec !== lastAnim.sec) {
-      if (onScene) scope.$$('.ip > .ip-work, .ip > .ip-pane').forEach((el, i) => el.classList.add(i ? 'anim-in-r' : 'anim-in-l'));
-      else if (scope.$('.ip')) scope.$('.ip').classList.add('anim-in');
+      if (scope.$('.ip')) scope.$('.ip').classList.add('anim-in');
       scope.$$('.ip-today-grid, .ip-people-list, .ip-apeople').forEach((el) => el.classList.add('anim-stagger'));
     } else {
       if (anim.det && anim.det !== lastAnim.det) scope.$$('.ip-detail-pane').forEach((el) => el.classList.add('anim-in-r'));
-      if (onScene && anim.cur !== lastAnim.cur) scope.$$('.ip > .ip-pane').forEach((el) => el.classList.add('anim-in-r'));
+      if (onScene && planPop && !lastAnim.pop) scope.$$('.ip-plan-pop').forEach((el) => el.classList.add('anim-in'));
     }
     // Сетка появилась (переключили «Сетка · Карта») — пружиной; слой или дни сменились — таблица заново.
     if (anim.sec === lastAnim.sec && anim.center !== lastAnim.center) enter(scope.$('.ip-board'));
-    if (swapAnim) { swapAnim = false; enter(scope.$('.ip-board .ip-load-wrap'), 'anim-in'); }
+    if (swapAnim) { swapAnim = false; enter(scope.$('.ip-load-wrap'), 'anim-in'); }
     lastAnim = anim;
     if (jumpTo) {
       const el = scope.$(`[data-ip-block="${jumpTo}"]`);
@@ -3285,7 +3634,7 @@ export function mountInspections(host) {
     if (back) SCROLLERS.forEach((x, i) => { if (scope.$(x) && back.scroll[i]) scope.$(x).scrollTop = back.scroll[i]; });
     shownKey = urlOf();
     if (routeMap) { routeMap.remove(); routeMap = null; }
-    drawScene(onScene).catch((e) => console.warn('Сцена не нарисована', e));
+    drawScene(onScene && !!scope.$('[data-ip-scene-slot]')).catch((e) => console.warn('Сцена не нарисована', e));
     if (view.section === 'people' && !view.person && view.allTab === 'table' && !imp) mountTable();
     if (view.section === 'people' && view.person && view.personTab === 'route') {
       mountRouteMap().catch((e) => console.warn('Карта не нарисована', e));
@@ -3352,7 +3701,7 @@ export function mountInspections(host) {
   };
   // Поиск не сбрасывается переходом: он свой у каждой вкладки «Назначений»
   // (view.qs) и возвращается вместе с ней.
-  const resetList = () => { view.shown = STEP; checked.clear(); current = ''; };
+  const resetList = () => { view.shown = STEP; checked.clear(); current = ''; planPop = false; whoQ = ''; };
   // Отсутствие на дни с назначениями (решение пользователя 05.11.2026 «Предупреждать + переназначить»):
   // живые назначения человека с плановой датой в периоде; «Переназначить» — «Назначено» этого
   // человека с ними отмеченными (массовое «Переназначить» там же).
@@ -3413,8 +3762,6 @@ export function mountInspections(host) {
   scope.on('input', '[data-ip-cad-list-q]', (e, el) => { cadQ = el.value; keepFocus('[data-ip-cad-list-q]'); });
   scope.on('change', '[data-ip-cad-st]', (e, el) => { cadSt = el.value; redraw(); });
   scope.on('change', '[data-ip-cad-kind]', (e, el) => { cadKind = el.value; redraw(); });
-  scope.on('input', '[data-ip-notes-q]', (e, el) => { notesQ = el.value; view.shown = STEP; keepFocus('[data-ip-notes-q]'); });
-  scope.on('change', '[data-ip-notes-person]', (e, el) => { notesPerson = el.value; view.shown = STEP; redraw(); });
   scope.on('change', '[data-ip-region]', (e, el) => { view.region = el.value; resetList(); redraw(); });
   // Учреждение — по «изменению» (Enter, выбор из подсказок, уход из поля): одна перерисовка, без второй на потере фокуса.
   scope.on('click', '[data-ip-inst-clear]', () => { view.inst = ''; resetList(); redraw(); });
@@ -3590,14 +3937,13 @@ export function mountInspections(host) {
   });
   scope.on('click', '[data-ip-norm-take]', (e, b) => { setNorm(b.dataset.ipNormTake, { perM2: Math.round(+b.dataset.v * 1000) / 1000 }); redraw(); });
   // Уведомления: отборы, прочитано, переход к причине.
-  scope.on('click', '[data-ip-notes-kind]', (e, b) => { view.notesKind = b.dataset.ipNotesKind; view.shown = STEP; redraw(); });
   // «Сегодня»: объект — в очередь «К назначению» на нём; осмотрщик — его выезды.
   scope.on('click', '[data-ip-today-q]', (e, b) => {
     const k = b.dataset.ipTodayQ;
     Object.assign(view, { section: 'assign', tab: 'queue' });
     resetList();
     revealQueued(k);
-    current = k;
+    focusQueued(k);
     render();
   });
   scope.on('click', '[data-ip-today-p]', (e, b) => nav({ section: 'people', person: b.dataset.ipTodayP, personTab: 'trips' }));
@@ -3624,7 +3970,7 @@ export function mountInspections(host) {
   scope.on('click', '[data-ip-dq-goto]', (e, b) => { view.section = 'today'; view.todaySec = 'dq'; view.todayF = null; view.q = ''; todayOpen = b.dataset.ipDqGoto; detail = []; resetList(); render(); });
   // Запрос ЦОД или перенос — форма разбора у открытой строки, остальные строкой.
   scope.on('click', '[data-ip-today-open]', (e, b) => { todayOpen = b.dataset.ipTodayOpen; redraw(); });
-  scope.on('click', '[data-ip-today-day]', (e, b) => { nav({ section: 'assign', center: 'grid' }); openPday(b.dataset.ipTodayDay, todayD); });
+  scope.on('click', '[data-ip-today-day]', (e, b) => { nav({ section: 'assign' }); openPday(b.dataset.ipTodayDay, todayD); });
   scope.on('click', '[data-ip-move-ok]', (e, b) => { decideMove(b.dataset.ipMoveOk, true); toast('Перенос разрешён', 'ok'); redraw(); });
   // Отказ — с обязательной причиной (пользователь 09.11.2026: «Да, обязательна»): поле прямо в строке, без окна.
   // Запросы ЦОД на проверке: строки — из полей на месте; правка сохраняется при смене поля.
@@ -3691,9 +4037,12 @@ export function mountInspections(host) {
     const inp = scope.$(`[data-ip-f-invrange="${CSS.escape(el.dataset.ipFInvpart)}"]`);
     if (inp) { inp.hidden = !el.value.startsWith('range|'); if (!inp.hidden) inp.focus(); }
   });
-  scope.on('change', '[data-ip-notes-unread]', (e, el) => { view.notesUnread = el.checked; redraw(); });
   // Только видимые: срез и выбранный вид (аудит 24.11.2026 — метились и скрытые отбором).
-  scope.on('click', '[data-ip-notes-readall]', () => { const mine = myPeople(); markRead(notes.filter((n) => noteInSlice(n, mine) && (!view.notesKind || n.kind === view.notesKind)).map((n) => n.id)); redraw(); });
+  scope.on('click', '[data-ip-today-done]', (e, b) => {
+    const me = meName();
+    view.todayDoneBy = { ...view.todayDoneBy, [me]: [...new Set([b.dataset.ipTodayDone, ...doneOf()])].slice(0, 2000) };
+    redraw();
+  });
   scope.on('click', '[data-ip-note]', (e, b) => {
     const n = notes.find((x) => x.id === b.dataset.ipNote);
     if (!n) return;
@@ -3715,7 +4064,7 @@ export function mountInspections(host) {
       Object.assign(view, { section: 'assign', tab: 'queue' });
       resetList();
       revealQueued(n.go.queue);
-      current = n.go.queue;
+      focusQueued(n.go.queue);
       render();
     } else if (n.go.person) {
       Object.assign(view, { section: 'people', person: n.person, personTab: 'trips' });
@@ -3751,10 +4100,7 @@ export function mountInspections(host) {
     const p = statPeriod();
     const period = b.dataset.ipTabelYm ? monthPeriod(b.dataset.ipTabelYm) : { from: p.from, to: p.to || p.upto };
     const one = b.dataset.ipTabel;
-    const names = one ? [one] : visiblePeople().filter((x) => {
-      const pr = profileOf(x.name);
-      return (!x.fired || !pr.firedDate || pr.firedDate > period.from) && !(pr.startDate && pr.startDate > period.to);
-    }).map((x) => x.name);
+    const names = one ? [one] : tabelNames(visiblePeople(), period);
     if (!names.length) { host.toast('Нет осмотрщиков в периоде', 'warn'); return; }
     await downloadXlsx(tabelFile(names, period), [tabelSheet(all, names, period)]);
     host.toast(one ? `Табель выгружен: ${one}` : `Табель выгружен · осмотрщиков ${names.length}`, 'ok');
@@ -3875,10 +4221,11 @@ export function mountInspections(host) {
   });
   // «Назначить объекты» — в «Назначения» с этим осмотрщиком в панели.
   scope.on('click', '[data-ip-assign-to]', (e, b) => {
-    view.section = 'assign'; view.tab = 'queue'; view.assignPerson = b.dataset.ipAssignTo; view.assignDay = ''; detail = []; resetList(); render();
+    view.section = 'assign'; view.tab = 'queue'; view.qMode = 'person'; view.assignPerson = b.dataset.ipAssignTo; view.assignDay = ''; view.assignAll = false;
+    draft = { key: '' }; detail = []; resetList(); render();
   });
   // Назначение из панели подробностей — открыть его в «Назначениях».
-  const gotoAssign = (id) => { view.section = 'assign'; view.tab = 'assigned'; view.assignPerson = ''; resetList(); current = id; render(); };
+  const gotoAssign = (id) => { view.section = 'assign'; view.tab = 'assigned'; view.assignPerson = ''; resetList(); current = id; planPop = true; render(); };
   // Отчёт по описи (Б5): листы — kernel/inventories.js.
   scope.on('click', '[data-ip-inv-report]', async (e, b) => {
     const id = b.dataset.ipInvReport;
@@ -3897,10 +4244,10 @@ export function mountInspections(host) {
   // Клетка сетки: отмечены объекты очереди — назначить на осмотрщика и день (панель справа с подставленными
   // осмотрщиком и датой); иначе — «День осмотрщика» справа (ТЗ 17.11.2026).
   const openPday = (name, day) => {
-    const plan = planOf(name, day);
-    const w = workdayOf(name, day);
-    detail = [{ kind: 'pday', name, date: day, plan: plan ? [plan.region, plan.district].filter(Boolean).join(', ') : '', off: w.ok ? '' : w.reason }];
+    detail = [pdayOf(name, day)];
     redraw();
+    // Из «Табеля» — день в адресе без новой записи истории (см. urlOf).
+    if (view.section === 'people' && !view.person) history.replaceState(null, '', urlOf());
   };
   const assignTo = (name, day) => {
     if (checked.size === 1) current = [...checked.keys()][0];
@@ -3925,15 +4272,30 @@ export function mountInspections(host) {
     setHandReasons(list);
     host.toast(`Причина убрана: ${gone}`, 'ok', { action: { label: 'Вернуть', run: () => setHandReasons([...handReasons(), gone]) } });
   });
-  scope.on('click', '[data-ip-center]', (e, b) => {
-    const to = b.dataset.ipCenter;
-    if (to === view.center) return;
-    const go = () => { view.center = to; render(); };
-    if (to === 'map') leave(scope.$('.ip-board'), go); else go();
+  // Порядок назначения: «По объектам» — как было; «По осмотрщику» — сначала осмотрщик, потом его объекты.
+  scope.on('click', '[data-ip-qmode]', (e, b) => {
+    const to = b.dataset.ipQmode;
+    if (to === (view.qMode || 'obj')) return;
+    view.qMode = to; view.assignAll = false; view.q = ''; draft = { key: '' }; detail = [];
+    collapsed.clear(); resetList(); render();
+  });
+  scope.on('click', '[data-ip-qperson]', (e, b) => {
+    view.assignPerson = b.dataset.ipQperson; view.assignDay = ''; view.assignAll = false; view.q = '';
+    draft = { key: '' }; detail = []; collapsed.clear(); resetList(); render();
+  });
+  scope.on('click', '[data-ip-qperson-clear]', () => {
+    view.assignPerson = ''; view.assignDay = ''; view.assignAll = false; view.q = '';
+    draft = { key: '' }; detail = []; resetList(); render();
   });
   scope.on('click', '[data-ip-layer]', (e, b) => { if (view.layer === b.dataset.ipLayer) return; view.layer = b.dataset.ipLayer; swapAnim = true; redraw(); });
   scope.on('change', '[data-ip-qgroup]', (e, el) => { view.qGroup = el.value; collapsed.clear(); resetList(); redraw(); });
-  scope.on('change', '[data-ip-qsort]', (e, el) => { view.qSort = el.value; resetList(); redraw(); });
+  scope.on('change', '[data-ip-qsort]', (e, el) => { view.qSort = el.value; view.qDir = 'asc'; resetList(); redraw(); });
+  // Заголовок столбца очереди — порядок по нему; повторный щелчок — обратный.
+  scope.on('click', '[data-ip-qsort-col]', (e, b) => {
+    const k = b.dataset.ipQsortCol;
+    view.qDir = view.qSort === k && view.qDir !== 'desc' ? 'desc' : 'asc';
+    view.qSort = k; resetList(); redraw();
+  });
   // Перетаскивание строки списка на клетку: из очереди — назначить (отмеченные целиком, если строка отмечена);
   // из «Назначено» — перенести на осмотрщика и день с отменой.
   let dragKeys = null;
@@ -3959,6 +4321,14 @@ export function mountInspections(host) {
       assignTo(name, day);
     } else moveWithUndo(keys, name, day, `Перенесено на ${name}, ${fmtDate(day)}`);
   });
+  // «Табель»: месяц назад, вперёд, текущий (0).
+  scope.on('click', '[data-ip-tmonth]', (e, b) => {
+    const step = Number(b.dataset.ipTmonth);
+    const [y, m] = (view.tabelYm || todayD.slice(0, 7)).split('-').map(Number);
+    const d = new Date(y, m - 1 + step, 1);
+    view.tabelYm = step ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : '';
+    detail = []; render();
+  });
   scope.on('click', '[data-ip-load-days]', (e, b) => { view.loadDays = Number(b.dataset.ipLoadDays) || 10; swapAnim = true; render(); });
   scope.on('click', '[data-ip-load-route]', (e, b) => {
     const [name, day] = b.dataset.ipLoadRoute.split('|');
@@ -3968,7 +4338,7 @@ export function mountInspections(host) {
   });
   scope.on('click', '[data-ip-load-assign]', (e, b) => {
     const [name, day] = b.dataset.ipLoadAssign.split('|');
-    view.section = 'assign'; view.tab = 'queue'; view.assignPerson = name; view.assignDay = day;
+    view.section = 'assign'; view.tab = 'queue'; view.qMode = 'person'; view.assignPerson = name; view.assignDay = day; view.assignAll = false;
     draft = { key: '' }; detail = []; resetList(); render();
   });
   scope.on('click', '[data-ip-assign-day-clear]', () => { view.assignDay = ''; view.assignAll = false; draft = { key: '' }; render(); });
@@ -3986,7 +4356,7 @@ export function mountInspections(host) {
     patch.fired = patch.fired === '1';
     patch.cadastre = patch.cadastre === '1';
     if (!patch.fired) patch.firedDate = '';
-    patch.regions = scope.$$('[data-ip-c-region]:checked').map((x) => x.value);
+    patch.regions = scope.$$('[data-ip-c-region]:checked').flatMap((x) => zoneMembers(x.value));
     const time = (k) => { const el = scope.$(`[data-ip-c-time="${k}"]`); return el ? el.value : ''; };
     patch.schedule = { days: scope.$$('[data-ip-c-day]:checked').map((x) => +x.value), from: time('from') || '09:00', to: time('to') || '18:00' };
     const custom = { ...profileOf(view.person).custom };
@@ -4345,10 +4715,25 @@ export function mountInspections(host) {
     if (!draft.date && b.dataset.ipPickDay) draft.date = b.dataset.ipPickDay;
     redraw();
   });
+  // Поиск осмотрщика в окне назначения: список перестраивается, поле остаётся в фокусе с тем же курсором.
+  scope.on('input', '[data-ip-who-q]', (e, el) => {
+    whoQ = el.value;
+    const at = el.selectionStart;
+    redraw('[data-ip-who-q]');
+    const f = scope.$('[data-ip-who-q]');
+    if (f) { f.focus(); f.setSelectionRange(at, at); }
+  });
+  scope.on('click', '[data-ip-who-q-clear]', () => { whoQ = ''; redraw('[data-ip-who-q]'); });
   scope.on('click', '[data-ip-avail-day]', (e, b) => { draft.date = b.dataset.ipAvailDay; redraw(); });
   scope.on('change', '[data-ip-f-person]', (e, el) => { draft.person = el.value; draft.co = (draft.co || []).filter((p) => p !== el.value); redraw('.ip-pane [data-ip-f-person]'); });
   // «Вместе с» — совместный осмотр (assignPane.js, coHTML).
   scope.on('change', '[data-ip-co-add]', (e, el) => { if (el.value) draft.co = [...new Set([...(draft.co || []), el.value])]; redraw('.ip-pane [data-ip-co-add]'); });
+  scope.on('click', '[data-ip-co-toggle]', (e, b) => {
+    const n = b.dataset.ipCoToggle;
+    const co = draft.co || [];
+    draft.co = co.includes(n) ? co.filter((p) => p !== n) : [...co, n];
+    redraw('.ip-pane [data-ip-who-q]');
+  });
   scope.on('click', '[data-ip-co-x]', (e, b) => { draft.co = (draft.co || []).filter((p) => p !== b.dataset.ipCoX); redraw('.ip-pane [data-ip-co-add]'); });
   scope.on('change', '[data-ip-f-date]', (e, el) => { draft.date = el.value; redraw('.ip-pane [data-ip-f-date]'); });
   scope.on('change', '[data-ip-lay]', (e, el) => { if (draft.lay) draft.lay[el.dataset.ipLay] = el.value; });
@@ -4360,13 +4745,30 @@ export function mountInspections(host) {
   scope.on('change', '[data-ip-f-deadline]', (e, el) => { draft.deadline = el.value; });
   scope.on('change', '[data-ip-hperson]', (e, el) => { view.histPerson = el.value; view.shown = STEP; render(); });
   scope.on('change', '[data-ip-kind]', (e, el) => { view.histKind = el.value; view.shown = STEP; render(); });
+  scope.on('change', '[data-ip-hist-new]', (e, el) => { view.histNew = el.checked; view.shown = STEP; render(); });
   scope.on('click', '[data-ip-day-clear]', () => { view.histDay = ''; render(); });
   scope.on('click', '[data-ip-more]', () => { view.shown = Math.max(view.shown, STEP) + STEP; redraw(); });
 
   // --- строки: щелчок — в панель, флажок — в отметки ---
+  // Shift+щелчок по строке не выделяет текст страницы.
+  scope.on('mousedown', '[data-ip-row]', (e) => { if (e.shiftKey) e.preventDefault(); });
   scope.on('click', '[data-ip-row]', (e, tr) => {
-    if (e.target.closest('.c-check')) return;
+    if (e.target.closest('.c-check, [data-ip-expand]')) return;
     current = tr.dataset.ipRow;
+    // Очередь: щелчок — выбрать только эту строку, Ctrl+щелчок — добавить к выбору или снять (как точки карты),
+    // Shift+щелчок — диапазон от прошлого щелчка (пользователь 07.12.2026: «Клик не только по чекбоксу для
+    // множественного выбора»). «Назначено» выбранного осмотрщика — так же: щелчок отмечает, повторный снимает.
+    const q = view.section === 'assign' && view.tab === 'queue';
+    const aq = view.section === 'assign' && view.tab === 'assigned' && !!view.aPerson;
+    if ((q || aq) && e.shiftKey && pickAnchor) {
+      const ks = scope.$$('tr[data-ip-row]').map((r) => r.dataset.ipRow);
+      const i = ks.indexOf(pickAnchor);
+      const j = ks.indexOf(current);
+      if (i >= 0 && j >= 0) {
+        ks.slice(Math.min(i, j), Math.max(i, j) + 1).forEach((x) => checked.set(x, q ? target(x) : null));
+      }
+    } else if (q) { pickKey(current); pickAnchor = current; }
+    else if (aq) { if (checked.has(current)) checked.delete(current); else checked.set(current, null); pickAnchor = current; }
    
     if (view.section === 'assign') detail = [];
     redraw();
@@ -4377,7 +4779,13 @@ export function mountInspections(host) {
     if (checked.size) detail = [];   // отмечают — чтобы назначить: справа панель назначения
     redraw();
   });
-  scope.on('click', '[data-ip-bulk-clear]', () => { checked.clear(); redraw(); });
+  scope.on('click', '[data-ip-bulk-clear]', () => { checked.clear(); planPop = false; redraw(); });
+  // Рамка «Планирования»: попап назначения, карта, подробности строки.
+  scope.on('click', '[data-ip-plan-pop]', () => { planPop = !planPop; redraw(); });
+  scope.on('click', '[data-ip-pick-clear]', () => { checked.clear(); pickAnchor = ''; planPop = false; redraw(); });
+  scope.on('click', '[data-ip-maptoggle]', () => { view.planMap = !view.planMap; render(); });
+  scope.on('click', '[data-ip-expand]', (e, b) => { const k = b.dataset.ipExpand; if (opened.has(k)) opened.delete(k); else opened.add(k); redraw(); });
+  scope.onDocument('keydown', (e) => { if (e.key === 'Escape' && planPop) { planPop = false; redraw(); } });
   scope.on('click', '[data-ip-unpick]', (e, b) => { checked.delete(b.dataset.ipUnpick); redraw(); });
 
   // --- панель назначения ---
@@ -4396,7 +4804,7 @@ export function mountInspections(host) {
     const paneEl = scope.$('.ip-pane');
     const prev = paneAssign();
     const targets = prev ? [target(prev.typeId + '|' + prev.ocId)]
-      : checked.size > 1 ? [...checked.values()] : [target(current)];
+      : checked.size > 1 ? [...checked.values()] : [target(oneKey())];
     // Срок и его объекты — до назначения: assign перерисовывает экран и сбрасывает черновик панели.
     const dl = draft.deadline;
     const dlKeys = deadlineKeys();
@@ -4408,6 +4816,7 @@ export function mountInspections(host) {
     }
     if (dl !== undefined) { setDeadline(dlKeys, dl); delete draft.deadline; }
     checked.clear();
+    planPop = false;
     draft.co = [];
     redraw();
     const co = res.co && res.co.length ? res.co : [];
@@ -4417,7 +4826,7 @@ export function mountInspections(host) {
   scope.on('click', '[data-ip-remove]', () => {
     const id = current;
     const was = unassignMany([id]);
-    current = ''; redraw();
+    current = ''; planPop = false; redraw();
     undoToast('Назначение снято', () => restoreMany(was), 'Назначение возвращено');
   });
   // ТС — другому осмотрщику (assignPane.js, tsPassHTML).
@@ -4450,7 +4859,7 @@ export function mountInspections(host) {
   let roleWas = session.state.role;
   const offRole = session.subscribe(() => { if (session.state.role !== roleWas) { roleWas = session.state.role; render(); } });
   return {
-    onRoute(next) { if (applyRoute(next)) { detail = []; cadDraft = null; resetList(); } render(); },
+    onRoute(next) { if (applyRoute(next)) { detail = routeDetail; cadDraft = null; resetList(); } render(); },
     destroy() {
       scene.dead = true;
       destroyStats();

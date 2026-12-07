@@ -10,6 +10,8 @@
   * при «Мои» в выборе нет самого регионала;
   * при «Все» чужих нет (переключатель сужает навсегда).
 """
+from ip_plan import open_pane
+
 NAME = '«Мои / Все» в назначении'
 
 TOUCHES = ('app/pages/inspections/inspections.js', 'app/pages/inspections/assignPane.js', 'app/kernel/inspections.js')
@@ -30,6 +32,7 @@ def run(t):
     pg.click('[data-ip-section="assign"]'); pg.click('[data-ip-team="queue"]')
     t.wait_for('tr[data-ip-row]')
     pg.locator('tr[data-ip-row] td:nth-child(3)').first.click()
+    open_pane(t, pg)
     t.wait_for('.ip-pane [data-ip-f-person]')
     opts = pg.evaluate(OPTS)
     picks = pg.evaluate(PICKS)
@@ -41,6 +44,7 @@ def run(t):
     pg.click('[data-ip-section="assign"]'); pg.click('[data-ip-team="queue"]')
     t.wait_for('tr[data-ip-row]')
     pg.locator('tr[data-ip-row] td:nth-child(3)').first.click()
+    open_pane(t, pg)
     t.wait_for('.ip-pane [data-ip-f-person]')
     t.ck(t.wait_until("() => [...document.querySelectorAll('.ip-pane [data-ip-f-person] option')].filter((o) => o.value).length > %d" % len(opts)),
          'при «Все» в выборе осмотрщика не больше людей, чем при «Мои»')

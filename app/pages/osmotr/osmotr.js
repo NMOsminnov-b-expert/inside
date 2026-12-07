@@ -42,6 +42,7 @@ import { loadTask, ownOis, photoCatsOf, addPhoto, removePhoto, movePhoto, foundO
 import { myObjects, docsOf, findObject, fillGeo, onGeoDone, isoDay, inventoryOf, titleOf, tsLine, INV_TYPE } from './data.js';
 import { notesOf, markRead } from './feed.js';
 import { pwaSections, pwaDefaults, OBJ_KIND } from './params.js';
+import { sampleKey, loadSamples, samplesOf, pageOf } from '../../kernel/docPages.js';
 import { instrIndex, instrDoc, instrUrl, sectionsOf, searchInstr, allDocs, instrForItem, instrForPlace } from './instructions.js';
 
 const HREF = '#/osmotr';
@@ -596,7 +597,7 @@ function taskBlock(o, rec, ui = {}) {
       <div class="om-place-act">${routeBtn(o, true)}</div>
       ${contactsBlock(o, ui)}
     </section>
-    ${askBlock(o)}
+    ${askBlock(o, ui)}
     ${scanBlock(o, '', ui)}
     ${compBlock(o, facade, ui)}
     ${foundBlock(o)}
@@ -629,7 +630,37 @@ function askOnSite(o) {
 const askCount = (o) => askOnSite(o).filter(({ x }) => !cadGot(x) && x.result !== 'missing').length;
 // В строке — документ и ЕНИ; вид и номер запроса и чей он не показываются (пользователь 20.11.2026: «здесь убери
 // запрос кадастра, и имя, оставь только ЕНИ код»).
-function askBlock(o) {
+// Образец страницы (пользователь 05.12.2026: «Осмотрщики не факт что все знают, какой страницы не хватает. Нужны
+// примеры»): у строки, где ЦОД указал страницу техпаспорта, госакта или УВ (kernel/docPages.js), — «Образец страницы»;
+// раскрывается под строкой: виды документа пилюлями (техпаспорт Госрегистра, 2021, 1-БТ…), снимок страницы,
+// по нажатию — во весь размер. Образцы — локальные (data/local/obrazcy-stranic), нет их — «Образцов нет».
+// Строка «страница документа» (kind 'page') может нести несколько страниц — пилюли страниц над видами документа;
+// документ целиком — образец только у документа из одной страницы (кадастровый план).
+const keysOfRow = (x) => {
+  const s = x.spec;
+  if (!s) return [];
+  const keys = s.kind === 'page' ? (s.pages || []).map((p) => sampleKey(s.type, p)) : [sampleKey(s.type, '')];
+  return keys.filter(Boolean);
+};
+function sampleHTML(x, ui) {
+  const keys = keysOfRow(x);
+  if (!keys.length) return '';
+  const open = ui.sample && ui.sample.row === x.id;
+  const many = keys.length > 1;
+  const btn = `<button type="button" class="om-btn om-sample-btn" data-ask-sample="${esc(x.id)}" aria-expanded="${open}">${ico('docs', 18)}${open ? (many ? 'Скрыть образцы' : 'Скрыть образец') : many ? `Образцы страниц · ${keys.length}` : 'Образец страницы'}</button>`;
+  if (!open) return btn;
+  const pi = Math.min(ui.sample.p || 0, keys.length - 1);
+  const pageTabs = many ? `<div class="om-segs om-segs-line" role="tablist" aria-label="Страница">${keys.map((k, n) => `<button type="button" role="tab" class="om-seg${n === pi ? ' on' : ''}" aria-selected="${n === pi}" data-ask-sample-p="${n}">${esc((pageOf(x.spec.type, k.page) || {}).label || k.page)}</button>`).join('')}</div>` : '';
+  const list = samplesOf(keys[pi]);
+  if (!list.length) return btn + pageTabs + `<p class="om-sample-none">${ui.sample.loaded ? 'Образцов нет' : 'Загрузка…'}</p>`;
+  const i = Math.min(ui.sample.i || 0, list.length - 1);
+  const cur = list[i];
+  return btn + `<div class="om-sample">${pageTabs}
+    ${list.length > 1 ? `<div class="om-segs om-segs-line" role="tablist" aria-label="Вид документа">${list.map((v, k) => `<button type="button" role="tab" class="om-seg${k === i ? ' on' : ''}" aria-selected="${k === i}" data-ask-sample-v="${k}">${esc(v.variant)}</button>`).join('')}</div>` : `<p class="om-sample-v">${esc(cur.variant)}</p>`}
+    <a class="om-sample-img" href="${esc(cur.src)}" target="_blank" rel="noopener" aria-label="Образец во весь размер"><img src="${esc(cur.src)}" alt="Образец: ${esc(cur.variant)}" loading="lazy"></a></div>`;
+}
+
+function askBlock(o, ui = {}) {
   const list = askOnSite(o);
   if (!list.length) return '';
   const ro = o.state === 'done' || o.removed;
@@ -641,6 +672,7 @@ function askBlock(o) {
     return `<div class="om-site-row" data-ask-row="${esc(x.id)}"><div class="om-oi"><span class="om-sq om-t-violet">${ico('docs', 18)}</span>
       <span class="om-row-tx"><b>${esc(x.doc || 'Документ')}</b>${x.eni ? `<small>${esc(fmtEni(x.eni) || x.eni)}</small>` : ''}${x.answer && !got ? `<small class="om-site-note">${esc(x.answer)}</small>` : ''}</span>
       <span class="om-chip om-t-${state[1]}">${esc(state[0])}</span></div>
+      ${got ? '' : sampleHTML(x, ui)}
       ${got || ro ? '' : `<label class="om-btn om-site-btn">${ico('camera', 18)}Получен — скан или фото<input type="file" accept="image/*,application/pdf" capture="environment" hidden data-ask-file="${esc(r.id)}|${esc(x.id)}"></label>`}</div>`;
   }).join('')}</section>`;
 }
@@ -1741,7 +1773,7 @@ export function mountOsmotr(host) {
   let mapKey = '';
   let savedAt = '';
   // Состояние экрана объекта: подтверждение «Осмотр закончен» (по объекту).
-  const ui = { tripFilters: false, heads: new Map(), asking: false, askFor: '', filters: false, cadRow: '', contactOpen: false, take: '', takeDay: '', detachAsk: '', literOpen: false, literErr: '', literDraft: {}, carLeave: '', carErr: '', carFor: '', scanDel: '' };
+  const ui = { tripFilters: false, heads: new Map(), asking: false, askFor: '', filters: false, cadRow: '', contactOpen: false, take: '', takeDay: '', detachAsk: '', literOpen: false, literErr: '', literDraft: {}, carLeave: '', carErr: '', carFor: '', scanDel: '', sample: null };
   // Оглавление инструкций — сразу: подсказки «Инструкция: …» у ОИ и позиций описи.
   instrIndex(() => { const v = q.v || 'today'; if (v === 'oi' || v === 'item' || v === 'instr') render(); });
   // Выбранные позиции описи (в одну карточку) — по описи; сменилась опись — выбор снимается.
@@ -2227,6 +2259,17 @@ export function mountOsmotr(host) {
     host.toast('Скан убран', 'ok');
     render();
   });
+  // «Запросить документы»: образец страницы — раскрыть под строкой, страницы и виды документа — пилюлями.
+  scope.on('click', '[data-ask-sample]', (e, b) => {
+    const row = b.dataset.askSample;
+    if (ui.sample && ui.sample.row === row) { ui.sample = null; render(); return; }
+    ui.sample = { row, p: 0, i: 0, loaded: false };
+    render();
+    loadSamples().then(() => { if (ui.sample && ui.sample.row === row) { ui.sample.loaded = true; render(); } });
+  });
+  scope.on('click', '[data-ask-sample-v]', (e, b) => { if (ui.sample) { ui.sample.i = +b.dataset.askSampleV; render(); } });
+  // Страница строки сменилась — виды документа с первого.
+  scope.on('click', '[data-ask-sample-p]', (e, b) => { if (ui.sample) { ui.sample.p = +b.dataset.askSampleP; ui.sample.i = 0; render(); } });
   // «Запросить документы»: скан или снимок — ответ «Получен» по строке запроса.
   scope.on('change', '[data-ask-file]', async (e, input) => {
     const file = input.files && input.files[0];

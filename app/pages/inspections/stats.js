@@ -325,7 +325,7 @@ function dayTitle(day) {
   return `${wd(day)}, ${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
 }
 
-function eventText(e) {
+export function eventText(e) {
   const base = EVENT_LABELS[e.kind] || e.kind;
   if (e.kind === 'photos') return `${base}: ${e.count}`;
   // Приёмка ЦОД (вкладка «Результаты осмотра»): причина возврата, принятый ОИ,
@@ -342,9 +342,11 @@ function eventText(e) {
 const rowKey = (e) => e.assignId || `${e.typeId}|${e.ocId}`;
 
 export function historyHTML(all, f, current, limit) {
-  const rows = historyRows(all, f);
+  // «Новое» — событие после прошлого захода в журнал (f.newSince); «Только новые» — f.onlyNew (07.12.2026).
+  const isNew = (e) => !!f.newSince && String(e.at) > f.newSince;
+  const rows = historyRows(all, f).filter((r) => !f.onlyNew || isNew(r.e));
   if (!rows.length) {
-    return { html: `<p class="ip-hint ip-empty">${f.q || f.kind || f.day ? 'Под условия событий нет — смягчите поиск или фильтр.' : 'Событий пока нет.'}</p>`, total: 0, keys: [] };
+    return { html: `<p class="ip-hint ip-empty">${f.q || f.kind || f.day || f.onlyNew ? 'Под условия событий нет — смягчите поиск или фильтр.' : 'Событий пока нет.'}</p>`, total: 0, keys: [] };
   }
   const shown = rows.slice(0, limit);
   const groups = new Map();
@@ -352,7 +354,7 @@ export function historyHTML(all, f, current, limit) {
   const html = `<div class="icols ip-cols"><div class="ip-scroll ipc-hist">
     ${[...groups.entries()].map(([day, list]) => `<section class="ipc-day">
       <h3 class="ipc-day-h">${esc(dayTitle(day))} <span>${list.length}</span></h3>
-      <ul>${list.map(({ e, s }) => `<li class="ipc-ev ${current === rowKey(e) ? 'cur' : ''}" data-ip-row="${esc(rowKey(e))}">
+      <ul>${list.map(({ e, s }) => `<li class="ipc-ev ${current === rowKey(e) ? 'cur' : ''} ${isNew(e) ? 'is-new' : ''}" data-ip-row="${esc(rowKey(e))}">
         <time datetime="${esc(e.at)}" title="${esc(new Date(e.at).toLocaleString('ru-RU'))}">${fmtTime(e.at)}</time>
         <span class="ipc-ev-who">${esc(e.person)}</span>
         <span class="ipc-ev-what k-${esc(e.kind)}">${esc(eventText(e))}${e.who && e.who !== e.person ? `<i class="ipc-ev-by" title="Кто сделал"> · ${esc(e.who)}</i>` : ''}</span>

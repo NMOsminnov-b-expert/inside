@@ -15,6 +15,8 @@
     переживают перезагрузку;
   * страница вбок прокручивается или в консоли ошибки.
 """
+from ip_plan import open_pane
+
 NAME = 'панель осмотров'
 
 TOUCHES = ('app/pages/inspections/*', 'app/kernel/inspections.js', 'app/shell/shell.js',
@@ -36,17 +38,21 @@ def run(t):
     pg = t.page
     t.open('', wait='.reg-tr')
     pg.click('[data-nav="insp"]')
-    if not t.ck(t.wait_for('.ip-pane'), '«Осмотры» не открыли панель осмотров: %s' % pg.evaluate('location.hash')):
+    if not t.ck(t.wait_for('.ip-plan-foot'), '«Осмотры» не открыли панель осмотров: %s' % pg.evaluate('location.hash')):
         return
     t.ck(pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'страница панели прокручивается вбок')
 
     before = pg.locator('[data-ip-row]').count()
     if not t.ck(before > 0, 'в «К назначению» нет объектов'):
         return
-    # Экран не пустой: первая строка выбрана и разобрана в панели сразу.
+    # Ничего не выбрано заранее (05.12.2026): выбор — щелчком по строке, панель — по «Назначить».
     first = pg.locator('[data-ip-row]').first.get_attribute('data-ip-row')
-    t.ck(pg.locator('tr.cur[data-ip-row="%s"]' % first).count() == 1 and pg.locator('.ip-pane [data-ip-f-ok]').count() == 1,
-         'при открытии не выбрана первая строка или панель назначения пуста')
+    t.ck(pg.locator('tr.cur[data-ip-row]').count() == 0 and pg.locator('[data-ip-plan-pop]').is_disabled(),
+         'при открытии очереди строка уже выбрана или «Назначить» доступно без выбора')
+    pg.locator('tr[data-ip-row="%s"] td:nth-child(3)' % first).click()
+    t.wait_for('tr.cur[data-ip-row="%s"]' % first)
+    t.ck(open_pane(t, pg) and pg.locator('.ip-pane [data-ip-f-ok]').count() == 1,
+         'выбранная строка не дала панель назначения по «Назначить»')
 
     # --- частично осмотренные остаются в очереди ---------------------------------------
     # Слова пользователя 12.10.2026: «А где частично осмотренные? Фильтрация при
@@ -60,6 +66,7 @@ def run(t):
     if t.ck(t.wait_until("() => document.querySelectorAll('tr[data-ip-row]').length > 0 && [...document.querySelectorAll('tr[data-ip-row]')].every((r) => r.dataset.cov === 'inspected')"),
             'фильтр «Частично осмотрены» не нашёл частично осмотренных объектов'):
         pg.locator('tr[data-cov="inspected"] td:nth-child(3)').first.click()
+        open_pane(t, pg)
         t.wait_for('.ip-pane [data-ip-f-oi]')
         st = pg.evaluate("() => ({ taken: document.querySelectorAll('.ip-pane .ip-check.taken input:disabled').length, free: document.querySelectorAll('.ip-pane [data-ip-f-oi]:not(:disabled):checked').length, whole: document.querySelector('[data-ip-f-whole]').checked })")
         t.ck(st['taken'] >= 1 and st['free'] >= 1 and not st['whole'],
@@ -71,6 +78,7 @@ def run(t):
     key = pg.locator('tr[data-cov="none"]').first.get_attribute('data-ip-row')
     pg.locator('tr[data-ip-row="%s"] td:nth-child(3)' % key).click()
     t.wait_for('tr.cur[data-ip-row="%s"]' % key)
+    open_pane(t, pg)
     t.ck(pg.locator('.modal-back').count() == 0, 'панель назначения открыта модальным окном')
 
     # --- панель назначения ---------------------------------------------------------------
@@ -116,6 +124,7 @@ def run(t):
         pg.locator('[data-ip-check]').nth(0).check()
         t.wait_for('[data-ip-check]')
         pg.locator('[data-ip-check]').nth(1).check()
+        open_pane(t, pg)
         t.ck(t.wait_until("() => /Выбрано объектов: 2/.test(document.querySelector('.ip-pane').innerText)"),
              'две отметки не дали панель на несколько объектов')
         pg.click('[data-ip-bulk-clear]')
@@ -146,6 +155,7 @@ def run(t):
     t.ck(pg.locator('[data-ip-row="%s"]' % mine).count() == 1, 'назначение не видно во вкладке «Назначено»')
     pg.locator('[data-ip-row="%s"] td:nth-child(2)' % mine).click()
     t.wait_for('tr.cur[data-ip-row="%s"]' % mine)
+    open_pane(t, pg)
     t.ck(pg.input_value('[data-ip-f-person]') == person, 'панель назначения не показала действующее назначение')
     # Одиночное «Снять назначение» — тоже сразу, с «Отменить» (аудит экрана регионала 24.11.2026).
     pg.click('[data-ip-remove]')
@@ -165,6 +175,7 @@ def run(t):
     t.ck(pg.locator('.ip-grouped tr.ip-grp').count() >= 1, '«К назначению» не сгруппировано по месту выезда')
     # «Кого назначить»: щелчок подставляет человека, отмеченное в панели не сбрасывается
     pg.locator('tr[data-ip-row] td:nth-child(3)').first.click()
+    open_pane(t, pg)
     t.wait_for('.ip-rank-b')
     if pg.locator('[data-ip-f-whole]').count() and not pg.locator('[data-ip-f-whole]').is_disabled():
         pg.uncheck('[data-ip-f-whole]')
@@ -273,7 +284,9 @@ def run(t):
     # скругление поля даты и комментария не совпадали со списком рядом.
     # Панель назначения очереди: «Назначено» могло остаться на сотруднике без
     # назначений (выше всё переназначено) — там панели нет вовсе.
-    t.open('#/inspections?s=assign&t=queue', wait='.ip-page')
+    t.open('#/inspections?s=assign&t=queue', wait='[data-ip-row]')
+    pg.locator('tr[data-ip-row] td:nth-child(3)').first.click()
+    open_pane(t, pg)
     # Ждать все три поля разом: переход перерисовывает раздел, и одно поле
     # успевало найтись в прежней отрисовке (сценарий падал через раз).
     t.wait_until("() => ['.ip-pane .pick-btn', '.ip-pane [data-ip-f-date]', '.ip-pane [data-ip-f-note]'].every((s) => document.querySelector(s))")
@@ -294,16 +307,7 @@ def run(t):
     pg.click('[data-ip-section="people"]')
     t.wait_for('.ip-people')
     pg.click('.ip-person-main[data-ip-person=""]')
-    # «Все осмотрщики» — подразделами «Сводка · Статистика» (ответ «Карточка —
-    # подразделами» 12.10.2026); строка сводки открывает краткую карточку справа.
-    # Первая вкладка с 29.10.2026 — «Загрузка» (check_inspection_load.py).
-    pg.click('[data-ip-atab="summary"]')
-    t.wait_for('.ip-ptable tr[data-ip-dp-open]')
-    pg.locator('.ip-ptable tr[data-ip-dp-open]').first.click()
-    t.ck(t.wait_for('.ip-detail-pane [data-ip-assign-to]'), 'строка сводки не открыла краткую карточку осмотрщика в панели справа')
-    t.ck(pg.locator('.modal-back').count() == 0, 'подробности открыты модальным окном, а не панелью')
-    pg.keyboard.press('Escape')
-    t.ck(t.wait_until("() => !document.querySelector('.ip-detail-pane')"), 'Escape не закрыл панель подробностей')
+    # «Сводка» с краткой карточкой справа снята 07.12.2026 («Сводку убираем»).
     pg.click('[data-ip-atab="stats"]')
     t.ck(t.wait_until("() => document.querySelectorAll('.ipc-stats .uplot').length === 2", timeout=15000),
          'в «Статистике» всех осмотрщиков нет двух графиков (uPlot)')

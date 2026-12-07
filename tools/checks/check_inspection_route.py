@@ -109,9 +109,24 @@ def run(t):
     # Предложения на день скрыты по умолчанию (29.10.2026 «По умолчанию пускай
     # будет скрыто») — вкладка «Предложено» под маршрутом (24.11.2026: «Вкладкой, на карте — при открытой»).
     t.wait_for('.ip-stop.home')
+    # Щелчок проверил сохранение дома; точка щелчка зависит от того, во что вписана карта, и уводила дом
+    # за 240 км (Токтогул, 05.12.2026) — предложений с возвращением тогда честно нет. Дальше — дом в Бишкеке.
+    pg.evaluate("async (w) => { const K = await %s; K.saveProfile(w, { ...K.profileOf(w), homeGps: '42.874600, 74.569800' }); }" % K, WHO)
+    # День без назначений: ближайший рабочий бывал занят демо-выездом в другую область, и день переполнен —
+    # предлагать нечего (выходной 05.12.2026 → понедельник с выездом в Джалал-Абад).
+    free = pg.evaluate("""async (w) => { const R = await import('./app/pages/inspections/route.js'); const M = await import('./app/pages/inspections/model.js');
+      const K = await %s; const all = M.summaries(); const d = new Date();
+      for (let i = 0; i < 30; i++, d.setDate(d.getDate() + 1)) { const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        if (!K.workdayOf(w, iso).ok) continue; const r = R.dayRoute(all, w, iso); if (!r.stops.some((x) => x.fixed)) return iso; } return ''; }""" % K, WHO)
+    if free and pg.input_value('[data-ip-route-set]') != free:
+        pg.fill('[data-ip-route-set]', free)
+        pg.dispatch_event('[data-ip-route-set]', 'change')
+        t.wait_until("([d]) => (document.querySelector('[data-ip-route-set]') || {}).value === d", [free])
+        t.wait_for('.ip-stop.home')
     t.ck(pg.locator('.ip-stop.cand.prop').count() == 0, 'предложения на день видны по умолчанию')
     pg.click('[data-ip-route-add="prop"]')
-    t.ck(t.wait_until("() => document.querySelectorAll('.ip-stop.cand.prop').length > 0"), 'вкладка «Предложено» не показала предложения на день')
+    t.ck(t.wait_until("() => document.querySelectorAll('.ip-stop.cand.prop').length > 0"), 'вкладка «Предложено» не показала предложения на день: дом %s, %s' % (pg.evaluate("async (w) => (await %s).profileOf(w).homeGps" % K, WHO),
+         pg.evaluate("async ([w, d]) => { const R = await import('./app/pages/inspections/route.js'); const M = await import('./app/pages/inspections/model.js'); const r = R.dayRoute(M.summaries(), w, d); const all = M.summaries(); const c = M.queueBase(all).filter((s) => M.regionFits(r.regions, M.regionOf(s))); return { far: r.far && r.far.km, prop: r.proposed.length, work: r.work.ok, regions: r.regions, day: d, stops: r.stops.length, over: r.over, end: r.end, cand: c.length, gps: c.filter((s) => R.gpsOfObject && R.gpsOfObject(s.typeId, s.id)).length }; }", [WHO, pg.input_value('[data-ip-route-set]')])))
     # Список прокручивается колесом (замечание 29.10.2026), шапка на месте.
     lst = pg.locator('.ip-route-side')
     if pg.viewport_size['width'] > 1100 and pg.evaluate("() => { const l = document.querySelector('.ip-route-side'); return l.scrollHeight > l.clientHeight; }"):
@@ -199,7 +214,8 @@ def run(t):
     # «К назначению»: выбор осмотрщика ставит на карту его дом (29.10.2026).
     t.open('#/inspections?s=assign&t=queue', wait='[data-ip-pick-person]')
     t.ck(pg.locator('.ip-pin-home').count() == 0, 'дом на карте до выбора осмотрщика')
-    for i in (0, 1):
+    # В «Кого назначить» — только осмотрщики с областью объекта (05.12.2026): их может быть и один.
+    for i in range(min(2, pg.locator('[data-ip-pick-person]').count())):
         b = pg.locator('[data-ip-pick-person]').nth(i)
         who = b.get_attribute('data-ip-pick-person')
         b.click()

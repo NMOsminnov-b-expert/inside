@@ -27,6 +27,8 @@
   * экран «Регионалы» (с личными данными осмотрщиков) открыт ролям, кроме регионального менеджера и администратора,
     или виден их пункт меню; регионалу экран не открывается (ответ пользователя 26.11.2026).
 """
+from ip_plan import open_pane
+
 NAME = 'экран регионала: аудит 24.11 (досрочные, сортировка, уведомления, срок)'
 
 TOUCHES = ('app/pages/inspections/inspections.js', 'app/pages/inspections/model.js', 'app/pages/inspections/notify.js',
@@ -242,6 +244,7 @@ def run(t):
     row = pg.locator('tr[data-ip-row="%s"]' % drift['aid'])
     t.ck(t.wait_until("(k) => !!document.querySelector('tr[data-ip-row=\"' + k + '\"] .ip-flag.drift')", drift['aid']), 'у назначения нет пометки «состав изменён»')
     row.click()
+    open_pane(t, pg)
     t.wait_for('[data-ip-early-sync]')
     txt = pg.inner_text('.ip-early')
     t.ck('добавлены' in txt and 'убраны' in txt, 'в панели не сказано, что добавлено и что убрано: %r' % txt[:300])

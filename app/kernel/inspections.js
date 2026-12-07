@@ -1396,3 +1396,7 @@ export function setPlan(person, date, patch) {
 export function setDayOrder(person, date, keys) {
   return setPlan(person, date, { order: [...(keys || [])] });
 }
+
+// Исходные массивы — только для досева демо «Дел на сегодня» (kernel/todayDemo.js): он дописывает демо-строки после
+// сбора сохранённого. ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: досева нет — уходит вместе с демо.
+export const demoRows = () => ({ assignments, events, profiles, reports, deadlines, cadRequests });

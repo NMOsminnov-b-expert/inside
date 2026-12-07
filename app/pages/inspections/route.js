@@ -24,7 +24,7 @@ import {
   allAssignments, isLive, eventsOf, profileOf, planOf, workdayOf, activitiesOn, profileNames, deadlineOf, activityKind,
 } from '../../kernel/inspections.js';
 import { registerPersisted, scheduleSave } from '../../kernel/persist.js';
-import { queueBase, regionOf } from './model.js';
+import { queueBase, regionOf, regionFits, sameZone } from './model.js';
 
 // --- нормы осмотра ----------------------------------------------------------
 
@@ -215,7 +215,7 @@ export function dayRoute(all, person, date, skip = new Set(), { propose = true }
   // Кандидаты — очередь «К назначению» с координатами, в области плана.
   const cand = (propose ? queueBase(all) : [])
     .filter((s) => !fixed.has(s.typeId + '|' + s.id) && !skip.has(s.typeId + '|' + s.id))
-    .filter((s) => !regions.size || regions.has(regionOf(s)))
+    .filter((s) => regionFits([...regions], regionOf(s)))
     .map((s) => ({ key: s.typeId + '|' + s.id, s, gps: gpsOfObject(s.typeId, s.id), fixed: false, cov: s.cov }))
     .filter((x) => x.gps);
 
@@ -314,7 +314,8 @@ function closerPeople(person, date, cand, fact) {
 //
 // Решения пользователя 15.10.2026 (запись графа rekomendacii-naznacheniy-i-
 // marshruta-…): рекомендовать регионалу осмотрщика и день; при споре
-// соображений — сначала равномерная загрузка, затем срок и дорога.
+// соображений — сначала равномерная загрузка, затем срок и дорога. С 05.12.2026 загрузка в подборе не участвует
+// (пользователь: «Процент их загрузки мы не можем рассчитывать») — сначала срок, затем дорога.
 //
 // Время дня — по настоящим данным: дорога от дома (временного жилья) через
 // назначенные объекты и обратно плюс осмотры по действующим нормам (по факту,
@@ -394,7 +395,6 @@ export function layoutBatch(all, person, targets, { from = '', days = 30 } = {})
 // people — строки осмотрщиков ({ name, live, fired }), targets — объекты
 // ({ typeId, ocId }), date — плановая дата, если её уже выбрали.
 export function recommendAssign(all, people, targets, date = '', { days = 10 } = {}) {
-  const fact = factNorms(all);
   const keys = new Set(targets.map((t) => t.typeId + '|' + t.ocId));
   const insts = new Set(targets.map((t) => (all.get(t.typeId + '|' + t.ocId) || {}).institution).filter(Boolean));
   const deadline = targets.map((t) => deadlineOf(t.typeId, t.ocId)).filter(Boolean).sort()[0] || '';
@@ -409,24 +409,20 @@ export function recommendAssign(all, people, targets, date = '', { days = 10 } =
       if (workdayOf(p.name, k).ok) window.push(k);
       if (d - new Date(today + 'T00:00:00') > 60 * 864e5) break;
     }
-    let used = 0;
-    let avail = 0;
-    window.forEach((k) => { const l = dayLoad(all, p.name, k, [], fact); used += l.total; avail += l.avail; });
-    const util = avail ? used / avail : 1;
     const free = (k) => !activitiesOn(p.name, k).some((a) => a.kind !== 'trip');
-    const tries = (date ? [date] : window).filter((k) => workdayOf(p.name, k).ok && free(k)).map((k) => {
-      const base = dayLoad(all, p.name, k, [], fact);
-      const withT = dayLoad(all, p.name, k, targets, fact);
-      return { day: k, add: withT.drive - base.drive, fits: withT.total <= withT.avail, meets: !deadline || k <= deadline };
-    }).filter((x) => x.fits);
-    tries.sort((a, b) => (b.meets - a.meets) || (a.add - b.add) || a.day.localeCompare(b.day));
+    // День — ближайший рабочий без отпуска, обучения и т. п., лучше в срок. Поместится ли объект по времени дня,
+    // не считается (пользователь 07.12.2026: модель времени дня «пока что убираем» вслед за загрузкой).
+    const tries = (date ? [date] : window).filter((k) => workdayOf(p.name, k).ok && free(k))
+      .map((k) => ({ day: k, meets: !deadline || k <= deadline }));
+    tries.sort((a, b) => (b.meets - a.meets) || a.day.localeCompare(b.day));
     const best = tries[0] || null;
     const mine = allAssignments().filter((a) => a.person === p.name);
     const beenHere = mine.some((a) => keys.has(a.typeId + '|' + a.ocId));
     const beenInst = !beenHere && mine.some((a) => insts.has((all.get(a.typeId + '|' + a.ocId) || {}).institution));
-    const reasons = [{ ok: util < 0.8, text: `загрузка ${Math.round(util * 100)}%`, tip: `загрузка ${Math.round(util * 100)}% на ${window.length} раб. дн.` }];
-    // Расстояние от дома до ближайшего из объектов — видно, почему не
-    // помещается: объект в другой области.
+    // Процент загрузки и минуты дороги не показываются и подбор по ним не упорядочивается (пользователь 05.12.2026:
+    // «Процент их загрузки мы не можем рассчитывать. Схема ломается. Так же вырезаем что связано с kpi»).
+    const reasons = [];
+    // Расстояние от дома до ближайшего из объектов — видно, что объект в другой области.
     const home = homeOf(p.name, date || today).gps;
     const pts = targets.map((t) => gpsOfObject(t.typeId, t.ocId)).filter(Boolean);
     const km = home && pts.length ? Math.round(Math.min(...pts.map((g) => roadKm(home, g)))) : null;
@@ -436,26 +432,26 @@ export function recommendAssign(all, people, targets, date = '', { days = 10 } =
     const busyAct = date ? activitiesOn(p.name, date).filter((a) => a.kind !== 'trip') : [];
     if (!off.ok) reasons.push({ ok: false, text: off.reason });
     else if (busyAct.length) reasons.push({ ok: false, text: busyAct.map((a) => activityKind(a.kind).short + (a.region ? ` (${a.region})` : '')).join(', ') });
-    else if (best) reasons.push({ ok: true, text: `${date ? 'в этот день' : ddmm(best.day)} · +${best.add} мин дороги` });
-    else reasons.push({ ok: false, text: date ? 'в этот день не помещается' : 'не помещается', tip: date ? '' : `в ближайшие ${window.length} раб. дн. не помещается` });
+    else if (best) reasons.push({ ok: true, text: date ? 'в этот день' : `день ${ddmm(best.day)}` });
+    else reasons.push({ ok: false, text: 'нет свободного дня', tip: `в ближайшие ${window.length} раб. дн.` });
     if (km !== null) reasons.push({ ok: km <= 45, text: `от дома ${km} км` });
     // Область: командировка туда на выбранный день — плюс; область профиля не та — «другая область».
-    const tripHere = date && activitiesOn(p.name, date).some((a) => a.kind === 'trip' && regions.has(a.region));
-    const regionOk = !regions.size || !(p.regions || []).length || [...regions].some((r) => p.regions.includes(r));
+    // Бишкек и Чуйская область — одна зона подбора (model.js zoneOf).
+    const tripHere = date && activitiesOn(p.name, date).some((a) => a.kind === 'trip' && [...regions].some((r) => sameZone(r, a.region)));
+    const regionOk = !regions.size || [...regions].some((r) => regionFits(p.regions, r));
     if (tripHere) reasons.push({ ok: true, text: `командировка: ${[...regions].join(', ')}` });
     else if (!regionOk) reasons.push({ ok: false, text: 'другая область', tip: `области осмотрщика: ${p.regions.join(', ')}` });
     // Уже назначено на этот день — сколько.
     const sameDay = date ? mine.filter((a) => isLive(a) && a.plannedAt === date).length : 0;
     if (sameDay) reasons.push({ ok: true, text: `уже ${sameDay} на ${ddmm(date)}` });
     if (deadline && deadline < today) reasons.push({ ok: false, text: `срок ${ddmm(deadline)} прошёл` });
-    // «Не успевает к сроку» при «не помещается» — повтор: не пишется.
+    // «Не успевает к сроку» при «нет свободного дня» — повтор: не пишется.
     else if (deadline && best) reasons.push({ ok: best.meets, text: best.meets ? `успевает к ${ddmm(deadline)}` : `не успевает к ${ddmm(deadline)}` });
     if (beenHere) reasons.push({ ok: true, text: 'был на объекте' });
     else if (beenInst) reasons.push({ ok: true, text: 'был в учреждении' });
-    return { ...p, reasons, util, best, bestDay: best ? best.day : '' };
+    return { ...p, reasons, best, bestDay: best ? best.day : '', regionOk: regionOk || !!tripHere };
   }).sort((a, b) => (!!b.best - !!a.best)
-    || (Math.floor(a.util * 10) - Math.floor(b.util * 10))
     || ((b.best && b.best.meets) - (a.best && a.best.meets))
-    || ((a.best ? a.best.add : 1e9) - (b.best ? b.best.add : 1e9))
+    || (a.bestDay || '9').localeCompare(b.bestDay || '9')
     || a.name.localeCompare(b.name, 'ru'));
 }

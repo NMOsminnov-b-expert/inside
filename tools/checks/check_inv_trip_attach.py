@@ -18,6 +18,8 @@
   * «Принять осмотр» проходит при неразобранном выявленном; отклонение проходит без причины; подтверждённое здание
     не становится ОИ состава (без буквы литеры, origin 'found') или отклонённое не уходит из черновиков.
 """
+from ip_plan import open_pane
+
 NAME = 'опись без объекта, прикрепление к ОЦ, приёмка ждёт сканов и выявленного'
 
 TOUCHES = ('app/pages/inspections/*', 'app/pages/osmotr/data.js', 'app/pages/osmotr/osmotr.js', 'app/modules/mechanisms/attach.js',
@@ -53,6 +55,7 @@ def run(t):
     heads = pg.evaluate("() => [...document.querySelectorAll('.ip-grp')].map((x) => x.textContent).join(' | ')")
     t.ck('свободных ОИ' not in heads, 'в заголовке группы описей — «свободных ОИ»: %r' % heads[:200])
     pg.click(row + ' td:nth-child(3)')
+    open_pane(t, pg)
     t.ck(t.wait_for('[data-ip-f-inv="%s"]:checked' % inv['id']), 'окно назначения описи не отмечает опись')
     pg.select_option('[data-ip-f-person]', ME)
     pg.click('[data-ip-f-ok]')

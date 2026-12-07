@@ -100,7 +100,10 @@ export function notifications(all, people, days = 7) {
   // Снятие, которое осмотрщик сам отменил, — не пропуск.
   const undone = (e) => evs.some((u) => u.kind === 'unskipped' && u.assignId === e.assignId && u.date === e.date && u.at >= e.at);
   evs.forEach((e) => {
-    if (!e.date || e.date < from) return;
+    // Исход «не состоялся» приложение «Осмотр» пишет без даты дня — день берётся из времени события (07.12.2026: такие
+    // уведомления не доходили до регионала).
+    const eDay = e.date || String(e.at || '').slice(0, 10);
+    if (!eDay || eDay < from) return;
     if (e.kind === 'skipped' && !undone(e)) push({ kind: 'skipped', person: e.person, date: e.date, ref: e.id, text: `${titleOf(e)} — ${e.text}`, go: { assign: e.assignId } }, e);
     if (e.kind === 'carried' && e.failed) push({ kind: 'failed', person: e.person, date: e.at ? String(e.at).slice(0, 10) : e.date, ref: e.id, text: `${titleOf(e)} — ${e.text}`, go: { assign: e.assignId } }, e);
     // С датой переноса — запрос регионалу (moveReq) и сам исход: уведомление без повтора, если выезд уже перенесён сам.
@@ -176,7 +179,8 @@ export function notifications(all, people, days = 7) {
       text: `${titleOf(a)} — ${a.moveReq.from ? ddmm(a.moveReq.from) : 'без даты'} → ${ddmm(a.moveReq.date)}: ${a.moveReq.reason}`, go: { assign: a.id } }, a);
   });
   allAssignments().forEach((a) => {
-    if (a.state !== 'done' || a.demo || day(a.doneAt) < from) return;
+    // Демо-осмотров сданных — сотни; в ленту — только демо, сданный неполным (дела регионала, 07.12.2026).
+    if (a.state !== 'done' || (a.demo && !a.incomplete) || day(a.doneAt) < from) return;
     push({ kind: 'handed', person: a.person, date: day(a.doneAt), ref: a.id, text: titleOf(a) + (a.incomplete ? ` — неполный${a.incompleteReason ? ': ' + a.incompleteReason : ''}` : ''),
       go: { href: `#/oc/${a.typeId}/${a.ocId}?tab=inspection` } }, a);
   });

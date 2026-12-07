@@ -19,9 +19,9 @@ NAME = 'срез экрана регионалов'
 TOUCHES = ('app/pages/inspections/inspections.js', 'app/pages/inspections/inspections.css', 'app/kernel/motion.css')
 
 COUNTS = """async ([inst, region]) => { const M = await import('./app/pages/inspections/model.js'); const all = M.summaries();
-  const hit = (s) => (!inst || String(s.institution || '').toLowerCase().includes(inst.toLowerCase())) && (!region || M.regionOf(s) === region);
+  const hit = (s) => (!inst || String(s.institution || '').toLowerCase().includes(inst.toLowerCase())) && (!region || M.sameZone(M.regionOf(s), region));
   return { queue: M.queueBase(all).filter(hit).length, live: M.assignedRows(all, { q: '' }).filter(({ s }) => hit(s)).length,
-    all: M.queueBase(all).length, regions: [...new Set(M.queueBase(all).map(M.regionOf))].filter(Boolean),
+    all: M.queueBase(all).length, regions: M.zoneNames(M.queueBase(all).map(M.regionOf)).filter(Boolean),
     insts: [...new Set(M.queueBase(all).map((s) => s.institution))].filter(Boolean) }; }"""
 SW = "() => [...document.querySelectorAll('.ip-qswitch [data-ip-team] b')].map((b) => +b.textContent)"
 
@@ -45,11 +45,10 @@ def run(t):
     shown = pg.eval_on_selector_all('[data-ip-row]', 'els => els.length')
     t.ck(shown == min(want['queue'], 200) or pg.locator('.ip-grp-t[aria-expanded="false"]').count() > 0, 'строк очереди не по срезу: %d из %d' % (shown, want['queue']))
     t.ck(t.wait_until("(i) => decodeURIComponent(location.hash).includes('i=' + i)", inst), 'учреждение не в адресе: %s' % pg.evaluate('location.hash'))
-    # Карта: объектов среза (data-n у скрытой подписи; видимой подписи нет с 04.12.2026) — по срезу.
-    pg.click('[data-ip-center="map"]')
+    # Карта (центр Планирования всегда; сетка снята 05.12.2026): объектов среза (data-n у скрытой подписи;
+    # видимой подписи нет с 04.12.2026) — по срезу.
     t.ck(t.wait_until("([n]) => { const e = document.querySelector('[data-ip-scene-note]'); return !!e && e.dataset.n === String(n); }", [want['queue']]),
          'карта не по срезу (ждали %s): %s' % (want['queue'], pg.evaluate("() => (document.querySelector('[data-ip-scene-note]') || {dataset: {}}).dataset.n")))
-    pg.click('[data-ip-center="grid"]')
 
     # Переход и возврат — срез держится; перезагрузка — из адреса.
     pg.click('[data-ip-section="people"]')

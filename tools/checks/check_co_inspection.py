@@ -14,6 +14,8 @@
   * после приёмки у всех и выбора значения ОИ не принят или в сводке не выбранное значение;
   * осмотрщик, ничего не внёсший по ОИ, держит его приёмку.
 """
+from ip_plan import open_pane
+
 NAME = 'совместный осмотр: несколько осмотрщиков на ОЦ'
 
 TOUCHES = ('app/kernel/inspectionResults.js', 'app/kernel/inspections.js', 'app/pages/inspections/assignPane.js',
@@ -38,7 +40,9 @@ def run(t):
     pg.evaluate(SESSION, ['Осминнов Н.'])
 
     # --- Регионал: «Вместе с» — два назначения на один объект ---
-    t.open('#/inspections', wait='[data-ip-f-person]')
+    t.open('#/inspections?s=assign&t=queue', wait='tr[data-ip-row]')
+    pg.locator('tr[data-ip-row] td:nth-child(3)').first.click()
+    open_pane(t, pg)
     href = pg.evaluate("() => { const a = document.querySelector('.ip-pane-sub a[href^=\"#/oc/\"]'); return a && a.getAttribute('href'); }")
     if not t.ck(href, 'в панели назначения нет объекта'):
         return

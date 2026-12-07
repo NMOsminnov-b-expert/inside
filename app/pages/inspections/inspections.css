@@ -61,15 +61,8 @@ body[data-page="inspections"] .ip-detail .ip-head{margin-bottom:0}
 body[data-page="inspections"] .ip-detail .ip-contacts{margin:0}
 body[data-page="inspections"] .ip-head-act{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 body[data-page="inspections"] .ip-detail-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;align-items:start}
-body[data-page="inspections"] .ip-ptable .ip-scroll{max-height:none}
-/* Сводная таблица: ФИО — главная колонка, при нехватке ширины таблица
-   прокручивается внутри, а не сжимает ФИО до нуля. */
-body[data-page="inspections"] .ip-ptable .ip-tbl{min-width:620px}
-body[data-page="inspections"] .ip-ptable col.c-k{width:92px}
-body[data-page="inspections"] .ip-ptable col.c-region{width:20%}
 body[data-page="inspections"] .ip-tbl col.c-k{width:96px}
 body[data-page="inspections"] .ip-tbl col.c-region{width:22%}
-body[data-page="inspections"] .ip-ptable tbody tr{cursor:pointer}
 body[data-page="inspections"] .ip-mine-list{list-style:none;margin:0;padding:0}
 body[data-page="inspections"] .ip-mine-list li{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:8px;align-items:baseline;
   padding:6px 4px;border-top:1px solid var(--line-soft);font-size:12.5px;cursor:pointer;border-radius:6px}
@@ -685,7 +678,6 @@ body[data-page="inspections"] .ip-profile4 .ip-ab-add{padding-top:0;border-top:0
 body[data-page="inspections"] .ip-profile4 .ip-absences li{padding:6px 8px}
 body[data-page="inspections"] .ip-prow3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 body[data-page="inspections"] .ip-fields .ip-pcol{grid-column:span 2}
-body[data-page="inspections"] .ip-byregion .ip-tile{flex:0 1 auto}
 /* Подвал сохранения — только при несохранённых правках (contextual save
    bar, Shopify Polaris), вне прокрутки. */
 body[data-page="inspections"] .ip-profile-bar{flex:none;display:flex;align-items:center;gap:8px;
@@ -944,7 +936,6 @@ body[data-page="inspections"] .ip-imp-next{font-weight:600}
 body[data-page="inspections"] .ip-imp-grp th{background:var(--slate-50);text-align:left;font-size:11.5px;color:var(--ink-label)}
 body[data-page="inspections"] .ip-req{color:var(--danger)}
 body[data-page="inspections"] [data-ip-cf-optsbox][hidden]{display:none}
-body[data-page="inspections"] .ip-bysum{display:flex;flex-direction:column;gap:4px}
 
 /* Пустая очередь — одна колонка, объяснение и выход по центру. */
 body[data-page="inspections"] .ip.ip-assign.ip-bare{grid-template-columns:minmax(0,1fr)}
@@ -1145,44 +1136,44 @@ body[data-page="inspections"] .on-scene .ip-work > .itabs .itab{justify-content:
 body[data-page="inspections"] .on-scene .ip-work > .itabs .itab::after{display:none}
 body[data-page="inspections"] .on-scene .ip-work > .itabs .itab.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.14)}
 body[data-page="inspections"] .on-scene .ip-cols{border:0;border-radius:0;background:transparent}
-body[data-page="inspections"] .on-scene .ip-tbl thead,
-body[data-page="inspections"] .on-scene .ip-tbl colgroup{display:none}
-body[data-page="inspections"] .on-scene .ip-tbl,
-body[data-page="inspections"] .on-scene .ip-tbl tbody{display:block}
-body[data-page="inspections"] .on-scene .ip-tbl tr.ip-grp{display:flex;align-items:flex-start;gap:10px;padding:10px 8px 6px;background:transparent;
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) thead,
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) colgroup{display:none}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide),
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tbody{display:block}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr.ip-grp{display:flex;align-items:flex-start;gap:10px;padding:10px 8px 6px;background:transparent;
   position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line-soft)}
-body[data-page="inspections"] .on-scene .ip-tbl tr.ip-grp td{display:block;padding:0;border:0;background:transparent}
-body[data-page="inspections"] .on-scene .ip-tbl tr.ip-grp td + td{flex:1 1 auto;min-width:0}
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row]{display:grid;grid-template-columns:20px minmax(0,1fr) auto;column-gap:10px;row-gap:3px;
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr.ip-grp td{display:block;padding:0;border:0;background:transparent}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr.ip-grp td + td{flex:1 1 auto;min-width:0}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row]{display:grid;grid-template-columns:20px minmax(0,1fr) auto;column-gap:10px;row-gap:3px;
   align-items:start;padding:9px 8px;border-bottom:1px solid var(--line-soft);border-radius:8px;cursor:pointer}
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row]:hover{background:var(--fill-hover)}
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row].sel{background:var(--blue-50)}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row]:hover{background:var(--fill-hover)}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row].sel{background:var(--blue-50)}
 /* Выбранная строка — обводкой по контуру, а не полосой слева: полоса — у заголовков групп. */
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row].cur{background:var(--blue-50);box-shadow:inset 0 0 0 1.5px var(--blue-600)}
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row] td{display:block;padding:0;border:0;background:transparent !important;box-shadow:none !important;min-width:0}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row].cur{background:var(--blue-50);box-shadow:inset 0 0 0 1.5px var(--blue-600)}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row] td{display:block;padding:0;border:0;background:transparent !important;box-shadow:none !important;min-width:0}
 /* «Док.» (число выданных документов и описей) — только в табличном виде; в карточках строки не считается. */
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row] td.ip-td-docs{display:none}
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row] td:nth-child(1 of :not(.ip-td-docs)){grid-column:1;grid-row:1 / span 3;padding-top:2px}
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row] td:nth-child(2 of :not(.ip-td-docs)){grid-column:3;grid-row:1;text-align:right;white-space:nowrap}
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row] td:nth-child(3 of :not(.ip-td-docs)){grid-column:2;grid-row:1 / span 3}
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row] td:nth-child(4 of :not(.ip-td-docs)){grid-column:3;grid-row:2;text-align:right;white-space:nowrap;font-size:12px;color:var(--muted)}
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)){grid-column:3;grid-row:3;text-align:right}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row] td.ip-td-docs{display:none}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row] td:nth-child(1 of :not(.ip-td-docs)){grid-column:1;grid-row:1 / span 3;padding-top:2px}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row] td:nth-child(2 of :not(.ip-td-docs)){grid-column:3;grid-row:1;text-align:right;white-space:nowrap}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row] td:nth-child(3 of :not(.ip-td-docs)){grid-column:2;grid-row:1 / span 3}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row] td:nth-child(4 of :not(.ip-td-docs)){grid-column:3;grid-row:2;text-align:right;white-space:nowrap;font-size:12px;color:var(--muted)}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)){grid-column:3;grid-row:3;text-align:right}
 /* «Назначено»: справа план, под ним состояние, ниже — сколько ОИ. */
-body[data-page="inspections"] .on-scene .ip-tbl:has(col.c-state) tr[data-ip-row] td:nth-child(4 of :not(.ip-td-docs)){grid-row:3}
-body[data-page="inspections"] .on-scene .ip-tbl:has(col.c-state) tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)){grid-row:2}
-body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)) .ip-flag{display:block;margin:2px 0 0}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-state) tr[data-ip-row] td:nth-child(4 of :not(.ip-td-docs)){grid-row:3}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-state) tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)){grid-row:2}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)) .ip-flag{display:block;margin:2px 0 0}
 /* «Назначено» в панели (разбор удобства 29.10.2026): карточка в три строки — справа дата и
    «N из M ОИ», состояние и пометки — строкой под адресом, а не столбиком справа. */
-body[data-page="inspections"] .on-scene .ip-tbl:has(col.c-state) tr[data-ip-row] td:nth-child(3 of :not(.ip-td-docs)){grid-row:1 / span 2}
-body[data-page="inspections"] .on-scene .ip-tbl:has(col.c-state) tr[data-ip-row] td:nth-child(4 of :not(.ip-td-docs)){grid-row:2}
-body[data-page="inspections"] .on-scene .ip-tbl:has(col.c-state) tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)){grid-column:2 / span 2;grid-row:3;
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-state) tr[data-ip-row] td:nth-child(3 of :not(.ip-td-docs)){grid-row:1 / span 2}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-state) tr[data-ip-row] td:nth-child(4 of :not(.ip-td-docs)){grid-row:2}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-state) tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)){grid-column:2 / span 2;grid-row:3;
   display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;text-align:left}
-body[data-page="inspections"] .on-scene .ip-tbl:has(col.c-state) tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)) .ip-flag{display:inline-block;margin:0}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-state) tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)) .ip-flag{display:inline-block;margin:0}
 body[data-page="inspections"] .on-scene .ip-oi-all{display:none}
 body[data-page="inspections"] .ip-oi-all{color:var(--muted)}
-body[data-page="inspections"] .on-scene .ip-tbl .ip-obj-t{font-size:13px;font-weight:500;line-height:1.35}
-body[data-page="inspections"] .on-scene .ip-tbl .ip-obj-s{margin-top:2px}
-body[data-page="inspections"] .on-scene .ip-tbl .ip-cov{justify-content:flex-end}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) .ip-obj-t{font-size:13px;font-weight:500;line-height:1.35}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) .ip-obj-s{margin-top:2px}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) .ip-cov{justify-content:flex-end}
 
 /* Назначение: подписи разделов — словами, без заглавных; «Кто поедет» —
    строки подбора, у выбранного дни прямо в строке; документы, описи и
@@ -1536,7 +1527,7 @@ body[data-page="inspections"] .ip-load-objs button{width:100%;text-align:left;pa
 body[data-page="inspections"] .ip-load-objs button:hover{background:var(--fill-hover,#eef2f7)}
 /* Назначение на выбранный день — отметка над очередью. */
 body[data-page="inspections"] .ip-assign-day{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:6px 10px;border-radius:8px;background:var(--blue-50);font-size:12.5px}
-body[data-page="inspections"] .ip-assign-day .isearch-clear{margin-left:auto}
+body[data-page="inspections"] .ip-assign-day .isearch-clear{position:static;flex:none;margin-left:auto}
 
 /* --- Маршрут дня: переработка 29.10.2026 («Выглядит максимально топорно») ---
    Практики планировщиков маршрутов (запись графа marshrut-dnya-…): номер в
@@ -1776,6 +1767,78 @@ body[data-page="inspections"] .ip-qswitch{height:36px;margin:0 0 10px;border-rad
 body[data-page="inspections"] .ip-qswitch button{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px}
 body[data-page="inspections"] .ip-qswitch b{padding:0 7px;border-radius:999px;background:var(--slate-50);color:var(--ink-ctl);font-size:11px;margin:0}
 body[data-page="inspections"] .ip-qswitch button[aria-pressed="true"] b{background:var(--blue-600);color:#fff}
+/* Порядок назначения «По объектам | По осмотрщику» (05.12.2026) — под переключателем очереди, ниже ростом. */
+body[data-page="inspections"] .ip-qmode{height:30px;margin:0 0 10px;border-radius:var(--radius-md);overflow:hidden;flex:none}
+body[data-page="inspections"] .ip-qmode button{font-size:12.5px}
+body[data-page="inspections"] .ip-assign-who{flex-wrap:wrap}
+body[data-page="inspections"] .ip-assign-who > span{flex:1 1 200px;min-width:0}
+body[data-page="inspections"] .ip-assign-who > .btn,body[data-page="inspections"] .ip-assign-who > .isearch-clear{flex:none;margin-left:0}
+body[data-page="inspections"] .ip-qpeople{overflow:auto;min-height:0}
+/* «Табель» у «Всех осмотрщиков» — та же сетка, что была в Планировании, на всю высоту блока. */
+body[data-page="inspections"] .ip-tabel-board .ip-load-wrap{max-height:none;background:var(--panel)}
+/* «Табель» в «Люди → Все осмотрщики» — как лист «Сводка по дням» выгрузки xlsx (tabel.js; пользователь 05.12.2026).
+   Шапка и столбцы «№», «Осмотрщик» закреплены; цвета отметок — те же, что в xlsx (MARKS). */
+body[data-page="inspections"] .ip-tabel{display:flex;flex-direction:column;gap:10px;min-width:0}
+body[data-page="inspections"] .ip-tabel-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+body[data-page="inspections"] .ip-tabel-bar .ip-tabel-xlsx{margin-left:auto}
+body[data-page="inspections"] .ip-tabel-wrap{overflow:auto;max-width:100%;max-height:calc(100vh - 260px);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--panel)}
+body[data-page="inspections"] .ip-tabel-tbl{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:12px}
+body[data-page="inspections"] .ip-tabel-tbl th,.ip-tabel-tbl td{border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);padding:0;text-align:center;vertical-align:middle}
+body[data-page="inspections"] .ip-tabel-tbl thead th{position:sticky;z-index:2;background:var(--fill-head);color:var(--ink-label);font-weight:600}
+body[data-page="inspections"] .ip-tabel-tbl thead tr:nth-child(1) th{top:0;height:24px}
+body[data-page="inspections"] .ip-tabel-tbl thead tr:nth-child(2) th{top:24px;height:20px}
+body[data-page="inspections"] .ip-tabel-tbl thead tr:nth-child(3) th{top:44px;height:18px;font-weight:400;font-size:11px}
+body[data-page="inspections"] .ip-tabel-tbl .tb-month{font-size:12px}
+body[data-page="inspections"] .ip-tabel-tbl .tb-d{min-width:28px;width:28px}
+body[data-page="inspections"] .ip-tabel-tbl thead .tb-d.is-wk{background:var(--slate-50);color:var(--muted)}
+body[data-page="inspections"] .ip-tabel-tbl thead .tb-d.is-today{background:var(--blue-50);color:var(--blue-700)}
+body[data-page="inspections"] .ip-tabel-tbl thead tr:nth-child(3) .tb-d.is-today{box-shadow:inset 0 -3px 0 var(--blue-600)}
+body[data-page="inspections"] .ip-tabel-tbl .tb-tot{min-width:74px;max-width:96px;padding:4px 6px;font-size:11px;line-height:1.25;text-align:right;color:var(--ink)}
+body[data-page="inspections"] .ip-tabel-tbl thead .tb-tot{text-align:center;font-weight:500;color:var(--ink-label);white-space:normal}
+body[data-page="inspections"] .ip-tabel-tbl tbody .tb-tot{font-size:12px}
+body[data-page="inspections"] .ip-tabel-tbl .tb-tot.is-main{font-weight:700}
+body[data-page="inspections"] .ip-tabel-tbl .tb-n{position:sticky;left:0;z-index:1;width:32px;min-width:32px;background:var(--panel);color:var(--muted)}
+body[data-page="inspections"] .ip-tabel-tbl .tb-who{position:sticky;left:32px;z-index:1;min-width:200px;max-width:260px;padding:4px 10px;text-align:left;background:var(--panel);border-right:1px solid var(--line)}
+body[data-page="inspections"] .ip-tabel-tbl thead .tb-n,.ip-tabel-tbl thead .tb-who{z-index:3;background:var(--fill-head)}
+body[data-page="inspections"] .ip-tabel-tbl tbody tr.is-zebra td:not(.tb-c),.ip-tabel-tbl tbody tr.is-zebra th{background:var(--slate-50)}
+body[data-page="inspections"] .ip-tabel-tbl tbody tr.tb-mark td,.ip-tabel-tbl tbody tr.tb-mark th{border-bottom-color:transparent}
+body[data-page="inspections"] .ip-tabel-tbl tbody tr.tb-mark td[rowspan],.ip-tabel-tbl tbody tr.tb-mark th[rowspan]{border-bottom-color:var(--line-soft)}
+body[data-page="inspections"] .ip-tabel-tbl tbody tr.tb-trips td{border-bottom-color:var(--line)}
+body[data-page="inspections"] .ip-tabel-tbl .tb-c{height:20px}
+body[data-page="inspections"] .ip-tabel-tbl .tb-c.is-today{box-shadow:inset 2px 0 0 var(--blue-200),inset -2px 0 0 var(--blue-200)}
+body[data-page="inspections"] .ip-tabel-tbl .tb-b{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:20px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;transition:background var(--dur-fast),box-shadow var(--dur-fast)}
+body[data-page="inspections"] .ip-tabel-tbl .tb-b:hover{background:var(--fill-hover)}
+body[data-page="inspections"] .ip-tabel-tbl .tb-b:active{transform:scale(.94)}
+body[data-page="inspections"] .ip-tabel-tbl .tb-b:focus-visible{outline:2px solid var(--blue-600);outline-offset:-2px}
+body[data-page="inspections"] .ip-tabel-tbl .tb-c.on .tb-b{box-shadow:inset 0 0 0 2px var(--blue-600)}
+/* Выбранный день — отметка и выезды одной рамкой (пользователь 07.12.2026: «выделяем не обе ячейки по
+   отдельности, а общей огранкой»): у верхней ячейки нет нижнего края, у нижней — верхнего. */
+body[data-page="inspections"] .ip-tabel-tbl tr.tb-mark .tb-c.on .tb-b{box-shadow:inset 2px 2px 0 0 var(--blue-600),inset -2px 0 0 0 var(--blue-600)}
+body[data-page="inspections"] .ip-tabel-tbl tr.tb-trips .tb-c.on .tb-b{box-shadow:inset 2px -2px 0 0 var(--blue-600),inset -2px 0 0 0 var(--blue-600)}
+body[data-page="inspections"] .ip-tabel-tbl tr.tb-mark .tb-c{font-weight:600;font-size:11px}
+body[data-page="inspections"] .ip-tabel-tbl tr.tb-trips .tb-c{font-weight:700;font-size:11.5px}
+body[data-page="inspections"] .ip-tabel-tbl .tb-c.is-ahead{font-style:italic}
+body[data-page="inspections"] .ip-tabel-tbl tr.tb-mark .tb-c.is-ahead{font-weight:400;color:var(--ink-faint)}
+body[data-page="inspections"] .ip-tabel-tbl .tb-total td,.ip-tabel-tbl .tb-total th{position:sticky;bottom:0;z-index:1;background:var(--fill-head);font-weight:700;color:var(--ink);height:24px;border-top:1px solid var(--line)}
+body[data-page="inspections"] .ip-tabel-tbl .tb-total .tb-n,.ip-tabel-tbl .tb-total .tb-who{z-index:2}
+/* отметки дня и цвета выездов — как MARKS и TRIP в tabel.js */
+body[data-page="inspections"] .ip-tabel .m-work{color:var(--ink)}
+body[data-page="inspections"] .ip-tabel .m-home{background:var(--blue-50);color:var(--blue-700)}
+body[data-page="inspections"] .ip-tabel .m-trip{background:var(--violet-50);color:var(--violet-700)}
+body[data-page="inspections"] .ip-tabel .m-partner{background:var(--blue-100);color:var(--blue-700)}
+body[data-page="inspections"] .ip-tabel .m-off{background:var(--slate-50);color:var(--muted)}
+body[data-page="inspections"] .ip-tabel .m-vacation{background:var(--teal-50);color:var(--teal-700)}
+body[data-page="inspections"] .ip-tabel .m-unpaid{background:var(--slate-50);color:var(--teal-700)}
+body[data-page="inspections"] .ip-tabel .m-sick{background:var(--red-50);color:var(--red-600)}
+body[data-page="inspections"] .ip-tabel .m-other{background:var(--amber-50);color:var(--amber-700)}
+body[data-page="inspections"] .ip-tabel .m-none{color:var(--ink-faint)}
+body[data-page="inspections"] .ip-tabel .t-done{color:var(--teal-700)}
+body[data-page="inspections"] .ip-tabel .t-plan{color:var(--blue-700)}
+body[data-page="inspections"] .ip-tabel .t-late{color:var(--red-600)}
+body[data-page="inspections"] .ip-tabel-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0;font-size:12px;color:var(--muted)}
+body[data-page="inspections"] .ip-tabel-legend b{color:var(--ink-label);font-weight:600}
+body[data-page="inspections"] .ip-tabel-legend span{display:inline-flex;align-items:center;gap:6px}
+body[data-page="inspections"] .ip-tabel-legend .tb-lg{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:18px;padding:0 4px;border:1px solid var(--line-soft);border-radius:4px;font-style:normal;font-weight:700;font-size:11px}
 
 /* Широкие элементы (строки списков, людей, подбора, групп) — без увеличения при наведении: во всю ширину
    прокручиваемого списка увеличенная строка выходила за край, появлялась полоса и экран перестраивался (замечание
@@ -2043,3 +2106,135 @@ body[data-page="inspections"] .ip-tov-p:hover{background:var(--fill-hover)}
 body[data-page="inspections"] .ip-tov-p .ip-fxs{margin-left:auto}
 body[data-page="inspections"] .ip-tov-pn{font-weight:600}
 @media (max-width:1100px){body[data-page="inspections"] .ip-tov-cols{grid-template-columns:minmax(0,1fr)}}
+
+/* --- «Планирование» — одна рамка (вариант 8 канвы, пользователь 05.12.2026: «Вариант 8 будто лучше всего»):
+   слева список, справа карта в рамке (скрывается), внизу строка выбора и «Назначить» — попап над ней. Панели
+   над картой во всю область сняты. */
+body[data-page="inspections"] .on-scene.plan-frame{--list-w:clamp(420px,44%,760px)}
+body[data-page="inspections"] .on-scene.plan-frame .ip.ip-assign{position:absolute;top:var(--scene-top);left:var(--isle-gap);right:var(--isle-gap);bottom:var(--isle-gap);
+  display:flex;flex-direction:column;background:var(--panel);border-radius:12px;box-shadow:var(--lift);pointer-events:auto;overflow:hidden}
+body[data-page="inspections"] .on-scene.plan-frame .ip-plan-body{flex:1;min-height:0;display:flex;gap:12px;padding:12px 12px 0}
+body[data-page="inspections"] .on-scene.plan-frame .ip-assign .ip-work{position:relative;left:auto;top:auto;bottom:auto;width:var(--list-w);flex:none;
+  padding:0 0 12px;box-shadow:none;border-radius:0;display:flex;flex-direction:column;min-height:0;min-width:0;z-index:auto}
+body[data-page="inspections"] .on-scene.plan-frame .ip-assign.no-map .ip-work{width:auto;flex:1 1 auto}
+body[data-page="inspections"] .on-scene.plan-frame .ip-work .ip-cols{flex:1 1 auto;min-height:0}
+body[data-page="inspections"] .on-scene.plan-frame .ip-plan-map{flex:1 1 auto;position:relative;min-width:220px;margin-bottom:12px;border-radius:10px;overflow:hidden;background:#e8edf2}
+body[data-page="inspections"] .on-scene.plan-frame .ip-plan-map > .ip-scene{position:absolute;inset:0}
+body[data-page="inspections"] .on-scene.plan-frame .ip-assign .ip-facets.open{position:relative;top:auto;left:auto;bottom:auto;flex:none;width:260px;margin-bottom:12px;
+  box-shadow:none;background:var(--fill-head)}
+body[data-page="inspections"] .on-scene.plan-frame .ip-maptoggle{margin-left:auto}
+/* Строка выбора — фоном, без черты-разделителя (правило bez-podcherkivaniy-i-chert-razdeliteley). */
+body[data-page="inspections"] .on-scene.plan-frame .ip-plan-foot{flex:none;display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;
+  background:var(--fill-head);font-size:13px}
+body[data-page="inspections"] .on-scene.plan-frame .ip-plan-info{flex:1 1 auto;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-page="inspections"] .on-scene.plan-frame .ip-plan-go{flex:none}
+body[data-page="inspections"] .on-scene.plan-frame .ip-plan-pop{position:absolute;right:14px;bottom:60px;z-index:30;display:flex;width:min(420px,calc(100% - 28px));
+  max-height:calc(100% - 76px);background:var(--panel);border-radius:14px;box-shadow:0 18px 44px rgba(19,41,62,.22);overflow:hidden}
+body[data-page="inspections"] .on-scene.plan-frame .ip-assign .ip-plan-pop > .ip-pane,
+body[data-page="inspections"] .on-scene.plan-frame .ip-assign .ip-plan-pop > .ip-detail-pane{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:auto;
+  flex:1 1 auto;min-height:0;box-shadow:none;border-radius:0;display:flex;flex-direction:column}
+body[data-page="inspections"] .on-scene.plan-frame .ip-plan-pop .ip-pane-body{flex:1 1 auto;min-height:0;overflow-y:auto}
+/* Подробности строки — раскрытием под ней. */
+body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row] td.ip-td-x{text-align:right}
+body[data-page="inspections"] .ip-xbtn{width:24px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--ink-dim);font-size:12px;cursor:pointer}
+body[data-page="inspections"] .ip-xbtn:hover{background:var(--fill-hover);color:var(--ink)}
+body[data-page="inspections"] .ip-xbtn[aria-expanded="true"]{background:var(--slate-50);color:var(--ink)}
+body[data-page="inspections"] .on-scene .ip-tbl tr.ip-xrow{display:block;margin:-4px 0 6px;padding:8px 12px 10px 38px;background:var(--fill-pick);border-radius:0 0 10px 10px}
+body[data-page="inspections"] .on-scene .ip-tbl tr.ip-xrow td{display:block;padding:0;border:0;background:transparent}
+body[data-page="inspections"] .on-scene .ip-tbl tr.ip-xrow td:first-child{display:none}
+body[data-page="inspections"] .ip-xfacts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0;font-size:12.5px}
+body[data-page="inspections"] .ip-xfacts dt{color:var(--muted)}
+body[data-page="inspections"] .ip-xfacts dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
+body[data-page="inspections"] .ip-xlinks{margin:6px 0 0;font-size:12.5px}
+body[data-page="inspections"] .ip-xlinks a{color:var(--blue-600);font-weight:600}
+/* Рамка выбора на карте (Ctrl + протяжка). */
+.ip-boxsel{position:absolute;z-index:5;border:1.5px dashed var(--blue-600);background:rgba(22,104,201,.08);border-radius:4px;pointer-events:none}
+@media (max-width:1100px){
+  body[data-page="inspections"] .content:has(.on-scene.plan-frame){overflow:hidden}
+  body[data-page="inspections"] .ip-page.ip-scened.on-scene.plan-frame{height:100%;padding:0}
+  body[data-page="inspections"] .on-scene.plan-frame .ip.ip-assign{display:flex}
+  body[data-page="inspections"] .on-scene.plan-frame{--list-w:clamp(380px,52%,560px)}
+}
+/* «К назначению | Назначено» — островком над рамкой. */
+body[data-page="inspections"] .ip-isles .ip-qswitch{gap:2px;padding:0 5px;border:0}
+body[data-page="inspections"] .ip-isles .ip-qswitch button{height:34px;padding:0 14px;border:0;border-radius:8px;font-size:13px;font-weight:500;color:var(--ink-ctl);background:transparent;white-space:nowrap}
+body[data-page="inspections"] .ip-isles .ip-qswitch button + button{border-left:0}
+body[data-page="inspections"] .ip-isles .ip-qswitch button[aria-pressed="true"]{background:var(--blue-600);color:#fff}
+body[data-page="inspections"] .ip-isles .ip-qswitch button b{margin-left:4px}
+
+/* Без карты (07.12.2026: «Карта теперь не фон - а опция») — обычная таблица: шапка закреплена, заголовок —
+   порядок по столбцу; вид, учреждение и ЕНИ — своими столбцами. */
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide{min-width:0;table-layout:fixed;width:100%}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide th{background:var(--fill-head)}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide col.c-check{width:40px}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide col.c-date{width:104px}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide col.c-kind{width:15%}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide col.c-inst{width:20%}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide col.c-eni{width:17%}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide col.c-docs{width:60px}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide col.c-cov{width:120px}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide col.c-x{width:36px}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide td{vertical-align:top}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide .ip-td-kind,
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide .ip-td-inst{white-space:normal;color:var(--ink-2,var(--ink))}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide .ip-td-eni{white-space:normal;overflow-wrap:anywhere;font-size:12px;color:var(--muted)}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide tr[data-ip-row]{cursor:pointer}
+body[data-page="inspections"] .plan-frame .ip-tbl.ip-wide tr[data-ip-row].cur td{background:var(--blue-50)}
+body[data-page="inspections"] .ip-sortb{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:transparent;font:inherit;color:inherit;cursor:pointer}
+body[data-page="inspections"] .ip-sortb:hover,
+body[data-page="inspections"] .ip-sortb.on{color:var(--blue-700)}
+body[data-page="inspections"] .ip-sortb span{font-size:9px}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) th .ip-sortb{pointer-events:none}
+
+/* «Кто поедет» — поиск и список со сводкой «сколько и где» (07.12.2026). */
+body[data-page="inspections"] .ip-who-q{display:flex;margin:0 0 8px}
+body[data-page="inspections"] .ip-who-list{max-height:300px;overflow-y:auto}
+body[data-page="inspections"] .ip-rank-where{display:block;font-size:12px;color:var(--ink);opacity:.8}
+body[data-page="inspections"] .ip-aperson-home{display:block;font-size:12px;color:var(--muted)}
+body[data-page="inspections"] .ip-maptoggle{display:inline-flex;align-items:center;gap:6px}
+body[data-page="inspections"] .ip-maptoggle.on{background:var(--blue-50);color:var(--blue-700)}
+
+/* «+ вместе» в строке «Кто поедет» — совместный осмотр (07.12.2026). */
+body[data-page="inspections"] .ip-co-tg{display:block;margin:2px 8px 8px auto;padding:2px 10px;border:1px solid var(--line);border-radius:999px;
+  background:var(--panel);font:inherit;font-size:11.5px;color:var(--blue-700);cursor:pointer}
+body[data-page="inspections"] .ip-co-tg:hover{background:var(--fill-hover)}
+body[data-page="inspections"] .ip-co-tg.on{background:var(--blue-50);border-color:var(--blue-600)}
+
+/* Карта окошком (07.12.2026): кнопки карты — у своего края; сдвиг под боковую панель был для карты фоном. */
+body:has(.ip-page.on-scene) .ip-plan-map .ip-scene .maplibregl-ctrl-bottom-right{margin-right:0;margin-bottom:0}
+
+/* «Дела на сегодня»: «Разобрано» — рядом со строкой дела; «Журнал событий»: новое с прошлого захода (07.12.2026). */
+body[data-page="inspections"] .ip-today-dn{display:flex;align-items:center;gap:8px}
+body[data-page="inspections"] .ip-today-dn > .ip-today-row{flex:1 1 auto;min-width:0}
+body[data-page="inspections"] .ip-today-done{flex:none}
+body[data-page="inspections"] .ipc-ev{grid-template-columns:56px minmax(0,1.1fr) minmax(0,1.4fr) minmax(0,1.6fr)}
+body[data-page="inspections"] .ipc-ev.is-new time{color:var(--blue-700);font-weight:600}
+body[data-page="inspections"] .ipc-ev.is-new time::before{content:"";display:inline-block;width:6px;height:6px;margin:0 5px 1px 0;border-radius:50%;background:var(--blue-600)}
+
+/* Список дел слева: названия — целой фразой, переносятся, число не наезжает (07.12.2026). */
+body[data-page="inspections"] .ip-todaysec .ip-today-secs .ip-person-main{align-items:flex-start;gap:8px}
+body[data-page="inspections"] .ip-todaysec .ip-today-secs .ip-person-name{white-space:normal;overflow:visible;font-weight:500;line-height:1.3;min-width:0;flex:1 1 auto}
+body[data-page="inspections"] .ip-todaysec .ip-today-secs .ip-person-load{flex:none}
+body[data-page="inspections"] .ip-tov-sec span{white-space:normal}
+
+/* Панель журнала — только чтение: события по объекту (07.12.2026). */
+body[data-page="inspections"] .ip-jpane-evs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+body[data-page="inspections"] .ip-jpane-evs li{display:grid;grid-template-columns:auto 1fr;gap:10px;font-size:13px;line-height:1.35}
+body[data-page="inspections"] .ip-jpane-evs time{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Экран дел (07.12.2026 «минимальную ширину как ограничение. Размеры не влезают»): группы слева не сжимаются — список
+   прокручивается целиком; у списка и экрана — наименьшая ширина, уже — прокрутка вбок. */
+body[data-page="inspections"] .ip.ip-peoplesec.ip-todaysec{min-width:900px;grid-template-columns:max(300px,var(--side-w,300px)) minmax(600px,1fr);grid-template-rows:minmax(0,1fr)}
+body[data-page="inspections"] .ip-today-secs{overflow-y:auto}
+body[data-page="inspections"] .ip-today-secs > li{flex:none}
+/* Верхняя строка: поиск сужается до значка, а не наезжает на имя пользователя. */
+body[data-page="inspections"] .ip-topline .ip-jump{min-width:40px;width:auto;flex:0 1 300px;overflow:hidden}
+body[data-page="inspections"] .ip-topline .ip-sections .itab{white-space:nowrap}
+/* Экран дел на узком окне — не перестраивается в полосу (07.12.2026 «минимальную ширину как ограничение»): список
+   разделов остаётся колонкой слева во всю высоту, уже 900px — прокрутка вбок. */
+@media (max-width:1100px){
+  body[data-page="inspections"] .ip-page:has(.ip-todaysec){height:100%}
+  body[data-page="inspections"] .ip-todaysec > .ip-people{border-bottom:0}
+  body[data-page="inspections"] .ip-todaysec .ip-people-list{display:flex;flex-direction:column;max-height:none}
+  body[data-page="inspections"] .ip-todaysec .ip-people-list > li{width:100%}
+}

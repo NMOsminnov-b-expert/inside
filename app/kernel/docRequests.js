@@ -19,7 +19,8 @@ import { session } from './session.js';
 import { getType } from './registry.js';
 import { esc } from './dom.js';
 import { assignmentsOf, createCadRequest, cadRequest, allCadRequests, cadResultLabel, changed } from './inspections.js';
-import { pendingDocsOf, setDocRequestCard } from './partyDocs.js';
+import { cardDocs, pendingDocsOf, setDocRequestCard } from './partyDocs.js';
+import { DOC_PAGES, pagesOf, pageOf } from './docPages.js';
 
 export const DOC_REQ_STATES = [
   { key: 'review', label: 'На проверке у регионала', tone: 'amber' },
@@ -36,13 +37,33 @@ const me = () => session.state.person || '';
 const recOf = (typeId, ocId) => { const t = getType(typeId); return t ? t.records.loadRecord(ocId) : null; };
 
 // Строка запроса: вид документа и реквизиты; party — участник и его строка «Не подтверждён документом».
-const rowOf = (x) => ({
-  id: x.id || nextId('dq'), type: String(x.type || '').trim(), no: x.no || '', date: x.date || '', issuer: x.issuer || '', note: x.note || '',
-  ...(x.party ? { party: { kind: x.party.kind, i: x.party.i, uid: x.party.uid, name: x.party.name || '' } } : {}),
-});
+// Два случая (пользователь 05.12.2026: «Мы можем запросить документ. Мы можем запросить страницу документа… Страница
+// документа это часть документа а не весь док»): kind 'doc' — документ целиком; kind 'page' — страницы документа
+// (техпаспорт, госакт, УВ — kernel/docPages.js): pages — ключи страниц, их может быть несколько; ref — документ
+// карточки, чьих страниц не хватает (ключ cardDocs), refName — его название; документа в карточке нет — вид вписывается.
+// Страницы, которых нет у вида документа (вид поменяли), отбрасываются.
+const rowOf = (x) => {
+  const type = String(x.type || '').trim();
+  const page = x.kind === 'page';
+  return {
+    id: x.id || nextId('dq'), kind: page ? 'page' : 'doc', type, no: x.no || '', date: x.date || '', issuer: x.issuer || '', note: x.note || '',
+    ...(page ? { pages: [...new Set((x.pages || []).filter((k) => pageOf(type, k)))], ...(x.ref ? { ref: x.ref, refName: x.refName || '' } : {}) } : {}),
+    ...(x.party ? { party: { kind: x.party.kind, i: x.party.i, uid: x.party.uid, name: x.party.name || '' } } : {}),
+  };
+};
 // Подпись строки — для осмотрщика и Кадастра: «Постановление № 123-т от 19.06.2025».
 const dateRu = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '')); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(v || ''); };
-export const docReqRowLabel = (x) => [x.type || 'Документ', x.no ? `№ ${x.no}` : '', x.date ? `от ${dateRu(x.date)}` : ''].filter(Boolean).join(' ');
+// Страницы документа: «Техпаспорт (Документ №101) от 12.05.2024 — Экспликация к плану строений, Поэтажный план».
+export const docReqPagesOf = (x) => (x.kind === 'page' ? (x.pages || []).map((k) => pageOf(x.type, k)).filter(Boolean) : []);
+export const docReqRowLabel = (x) => {
+  const ps = docReqPagesOf(x);
+  const doc = [x.type || 'Документ', x.refName ? `(${x.refName})` : '', x.no ? `№ ${x.no}` : '', x.date ? `от ${dateRu(x.date)}` : ''].filter(Boolean).join(' ');
+  return ps.length ? `${doc} — ${ps.map((p) => p.label).join(', ')}` : doc;
+};
+// Строка страниц без отмеченных страниц — запрос не уходит.
+const pageRowBad = (x) => x.kind === 'page' && !docReqPagesOf(x).length;
+// Документы карточки, у которых есть страницы для выбора (техпаспорт, госакт, УВ).
+export const pageDocsOf = (rec) => cardDocs(rec).filter((d) => pagesOf(d.doc.type).length);
 
 export const allDocRequests = () => reqs;
 export const docRequest = (id) => reqs.find((r) => r.id === id) || null;
@@ -61,7 +82,7 @@ export function defaultDocReqRows(rec, typeId = '') {
 
 export function createDocRequest({ typeId, ocId, rows = [], note = '' }) {
   const list = rows.map(rowOf).filter((x) => x.type);
-  if (!typeId || !ocId || !list.length) return null;
+  if (!typeId || !ocId || !list.length || list.some(pageRowBad)) return null;
   const rec = recOf(typeId, ocId);
   const r = {
     id: nextId('dr'), no: reqs.reduce((m, x) => Math.max(m, x.no || 0), 0) + 1, typeId, ocId,
@@ -94,7 +115,7 @@ export function approveDocRequest(id) {
   const cad = createCadRequest({
     person: people[0] || '', kind: 'site', note: r.note, from: r.id,
     rows: r.rows.map((x) => ({ typeId: r.typeId, ocId: r.ocId, inst: r.inst, eni: r.eni, doc: docReqRowLabel(x),
-      note: [x.issuer, x.note].filter(Boolean).join(' · '), party: x.party, spec: { type: x.type, no: x.no, date: x.date, issuer: x.issuer } })),
+      note: [x.issuer, x.note].filter(Boolean).join(' · '), party: x.party, spec: { kind: x.kind, type: x.type, no: x.no, date: x.date, issuer: x.issuer, ...(x.kind === 'page' ? { pages: [...x.pages], ...(x.ref ? { ref: x.ref } : {}) } : {}) } })),
   });
   if (cad && people.length > 1) cad.people = people;
   Object.assign(r, { state: 'approved', decidedAt: now(), decidedBy: me(), cadId: cad ? cad.id : '' });
@@ -173,7 +194,7 @@ function seedDemo() {
   const pick = ['oc-cv-1', ...rows.filter((id) => id !== 'oc-cv-1' && assignmentsOf('civil', id).length)].slice(0, 3);
   const plan = [
     { state: 'approved', unc: [{ id: 'u-demo-1', type: 'Постановление', no: '123-т', date: '2025-06-19', issuer: 'мэрия г. Бишкек' }],
-      extra: [{ type: 'Техпаспорт', note: 'последней инвентаризации' }, { type: 'Договор аренды', note: 'на часть помещений' }], missing: 2 },
+      extra: [{ kind: 'page', type: 'Техпаспорт', pages: ['eksplikaciya', 'poetazh'], note: 'последней инвентаризации' }, { type: 'Договор аренды', note: 'на часть помещений' }], missing: 2 },
     { state: 'review', unc: [{ id: 'u-demo-2', type: 'Решение', no: '47', date: '2019-03-11', issuer: 'районный акимиат' }], extra: [{ type: 'Генплан' }] },
     { state: 'rejected', unc: [], extra: [{ type: 'Свидетельство о праве собственности' }], reason: 'Свидетельство уже лежит в документах учреждения — запрос не нужен' },
   ];
@@ -195,7 +216,7 @@ function seedDemo() {
       id, no: k + 1, typeId: 'civil', ocId, eni: rec.eni || '', inst: rec.institution || '', title: rec.address || ocId,
       state: 'review', note: k === 1 ? 'без постановления не сверить долю' : '', at, by: (rec.resp && rec.resp.cod) || 'Оператор ЦОД (демо)', demo: true,
       rows: [...p.unc.map((u) => rowOf({ id: `${id}-${u.id}`, type: u.type, no: u.no, date: u.date, issuer: u.issuer, party: { kind: 'owner', i: 0, uid: u.id, name: rec.owners[0].name } })),
-        ...p.extra.map((e, j) => rowOf({ id: `${id}-x${j}`, type: e.type, note: e.note || '' }))],
+        ...p.extra.map((e, j) => rowOf({ id: `${id}-x${j}`, kind: e.kind, type: e.type, pages: e.pages, note: e.note || '' }))],
       log: [{ at, by: 'Оператор ЦОД (демо)', kind: 'create' }],
     };
     reqs.push(r);
@@ -210,7 +231,7 @@ function seedDemo() {
           rows: r.rows.map((x, j) => ({ id: `${cadId}-${j}`, typeId: 'civil', ocId, inst: r.inst, eni: r.eni, doc: docReqRowLabel(x),
             note: [x.issuer, x.note].filter(Boolean).join(' · '), result: j === p.missing ? 'missing' : '',
             ...(j === p.missing ? { answer: 'в учреждении договора нет', answeredAt: at, answeredBy: live ? live.person : '' } : {}),
-            ...(x.party ? { party: { ...x.party } } : {}), spec: { type: x.type, no: x.no, date: x.date, issuer: x.issuer } })),
+            ...(x.party ? { party: { ...x.party } } : {}), spec: { kind: x.kind, type: x.type, no: x.no, date: x.date, issuer: x.issuer, ...(x.kind === 'page' ? { pages: [...x.pages], ...(x.ref ? { ref: x.ref } : {}) } : {}) } })),
         });
       }
       Object.assign(r, { state: 'approved', decidedAt: at, decidedBy: 'Региональный менеджер (демо)', cadId });
@@ -225,11 +246,31 @@ try { seedDemo(); } catch (e) { console.warn('Демо запросов доку
 const ui = new Map();   // ocId → { open, rows, note }
 
 // Под собственниками и пользователями: запросы этой карточки и составление нового.
+// Строка «Страница документа»: документ карточки (или «Нет в карточке» — вид вписывается), страницы флажками (несколько),
+// пояснение. Страницы — у техпаспорта, госакта и УВ; у документа без страниц — строка об этом.
+function pageRowHTML(x, i, docs) {
+  const pages = pagesOf(x.type);
+  const on = new Set(x.pages || []);
+  const docLabel = (d) => [d.doc.type, d.doc.name, d.doc.date ? `от ${dateRu(d.doc.date)}` : '', d.where].filter(Boolean).join(' · ');
+  const pgs = pages.length
+    ? `<div class="dq-pgs" role="group" aria-label="Страницы">${pages.map((p) => `<label class="dq-pg"><input type="checkbox" data-dq-pg value="${esc(p.key)}"${on.has(p.key) ? ' checked' : ''}>${esc(p.label)}</label>`).join('')}</div>`
+    : x.type ? '<p class="dq-pgs-none">У этого вида документа нет выбора страниц</p>' : '';
+  return `<div class="dq-frow dq-frow-pg" data-dq-row="${i}" data-dq-kind="page">
+    <select class="select" data-dq-k="ref" aria-label="Документ">
+      ${docs.map((d) => `<option value="${esc(d.key)}"${x.ref === d.key ? ' selected' : ''}>${esc(docLabel(d))}</option>`).join('')}
+      <option value=""${x.ref ? '' : ' selected'}>Нет в карточке</option></select>
+    ${x.ref ? '' : `<input class="input" data-dq-k="type" value="${esc(x.type)}" placeholder="Вид документа" aria-label="Вид документа" list="dq-pg-types">`}
+    <input class="input" data-dq-k="note" value="${esc(x.note || '')}" placeholder="Пояснение" aria-label="Пояснение">
+    <button type="button" class="pd-x" data-dq-del="${i}" aria-label="Убрать строку" title="Убрать">×</button>
+    ${pgs}</div>`;
+}
+
 export function docRequestCardHTML(typeId, rec) {
   if (!rec || !rec.id) return '';
   const list = docRequestsOf(typeId, rec.id);
   const u = ui.get(rec.id);
   const pend = defaultDocReqRows(rec, typeId).length;
+  const docs = pageDocsOf(rec);
   const reqHTML = (r) => {
     const st = docReqStateOf(r.state);
     const rows = r.state === 'approved' ? docReqRowsState(r) : r.rows.map((x) => ({ row: x, label: '' }));
@@ -242,13 +283,15 @@ export function docRequestCardHTML(typeId, rec) {
   };
   const form = u && u.open ? `<div class="dq-form" data-dq-form>
       <p class="dq-hint">По умолчанию — документы, отмеченные «Документа нет в системе». Запрос уйдёт регионалу на проверку.</p>
-      ${u.rows.map((x, i) => `<div class="dq-frow" data-dq-row="${i}">
+      ${u.rows.map((x, i) => (x.kind === 'page' ? pageRowHTML(x, i, docs) : `<div class="dq-frow" data-dq-row="${i}" data-dq-kind="doc">
         <input class="input" data-dq-k="type" value="${esc(x.type)}" placeholder="Вид документа" aria-label="Вид документа" list="pd-types">
         <input class="input" data-dq-k="note" value="${esc(x.note || (x.party ? x.party.name : ''))}" placeholder="Пояснение" aria-label="Пояснение"${x.party ? ' readonly' : ''}>
-        <button type="button" class="pd-x" data-dq-del="${i}" aria-label="Убрать строку" title="Убрать">×</button></div>`).join('')}
-      <button type="button" class="pd-act" data-dq-add>+ документ</button>
+        <button type="button" class="pd-x" data-dq-del="${i}" aria-label="Убрать строку" title="Убрать">×</button></div>`)).join('')}
+      <datalist id="dq-pg-types">${DOC_PAGES.filter((d) => d.pages.length > 1).map((d) => `<option value="${esc(d.label)}"></option>`).join('')}</datalist>
+      <div class="dq-adds"><button type="button" class="pd-act" data-dq-add>+ документ</button>
+        <button type="button" class="pd-act" data-dq-add-page>+ страница документа</button></div>
       <textarea class="input dq-note" data-dq-note rows="2" placeholder="Комментарий регионалу" aria-label="Комментарий регионалу">${esc(u.note || '')}</textarea>
-      <p class="dq-err" data-dq-err hidden>Добавьте хотя бы один документ</p>
+      <p class="dq-err" data-dq-err hidden></p>
       <div class="dq-acts"><button type="button" class="btn btn-ghost btn-sm" data-dq-cancel>Отмена</button>
         <button type="button" class="btn btn-primary btn-sm" data-dq-send>Отправить регионалу</button></div></div>` : '';
   return `<div class="dq" data-dq="${esc(typeId)}|${esc(rec.id)}"><div class="sec-h dq-h"><span>Запросить документы</span>
@@ -267,22 +310,48 @@ export function bindDocRequestCard(ctx, typeId, rec) {
     box.querySelectorAll('[data-dq-row]').forEach((row) => {
       const x = st.rows[+row.dataset.dqRow];
       if (!x) return;
-      x.type = row.querySelector('[data-dq-k="type"]').value;
+      if (row.dataset.dqKind === 'page') {
+        const ref = row.querySelector('[data-dq-k="ref"]').value;
+        const d = ref ? cardDocs(rec).find((c) => c.key === ref) : null;
+        if (d) Object.assign(x, { ref, refName: d.doc.name || '', type: d.doc.type || '', date: d.doc.date || '' });
+        else {
+          if (x.ref) Object.assign(x, { type: '', date: '' });
+          delete x.ref; delete x.refName;
+          const t = row.querySelector('[data-dq-k="type"]');
+          if (t) x.type = t.value;
+        }
+        x.pages = [...row.querySelectorAll('[data-dq-pg]:checked')].map((c) => c.value).filter((k) => pageOf(x.type, k));
+      } else x.type = row.querySelector('[data-dq-k="type"]').value;
       if (!x.party) x.note = row.querySelector('[data-dq-k="note"]').value;
     });
     const n = box.querySelector('[data-dq-note]');
     if (n) st.note = n.value;
   };
   const on = (sel, fn) => box.querySelectorAll(sel).forEach((b) => { b.onclick = (e) => fn(b, e); });
+  // Строка страниц: сменили документ или вписанный вид — перечень страниц другой.
+  box.querySelectorAll('[data-dq-kind="page"] [data-dq-k="ref"], [data-dq-kind="page"] [data-dq-k="type"]').forEach((el) => {
+    el.onchange = () => { read(); ctx.render(); };
+  });
   on('[data-dq-new]', () => { ui.set(rec.id, { open: true, rows: defaultDocReqRows(rec, typeId).map((x) => ({ ...x })), note: '' }); ctx.render(); });
   on('[data-dq-cancel]', () => { ui.delete(rec.id); ctx.render(); });
   on('[data-dq-add]', () => { read(); u().rows.push(rowOf({ type: '' })); ctx.render(); });
+  // Страница документа: по умолчанию — первый документ карточки со страницами.
+  on('[data-dq-add-page]', () => {
+    read();
+    const d = pageDocsOf(rec)[0];
+    u().rows.push(rowOf(d ? { kind: 'page', ref: d.key, refName: d.doc.name || '', type: d.doc.type, date: d.doc.date || '' } : { kind: 'page', type: '' }));
+    ctx.render();
+  });
   on('[data-dq-del]', (b) => { read(); u().rows.splice(+b.dataset.dqDel, 1); ctx.render(); });
   on('[data-dq-send]', () => {
     read();
-    const r = createDocRequest({ typeId, ocId: rec.id, rows: u().rows, note: u().note });
     const err = box.querySelector('[data-dq-err]');
-    if (!r) { if (err) err.hidden = false; return; }
+    const bad = u().rows.map(rowOf).filter((x) => x.type).find(pageRowBad);
+    const r = bad ? null : createDocRequest({ typeId, ocId: rec.id, rows: u().rows, note: u().note });
+    if (!r) {
+      if (err) { err.textContent = bad ? `Не отмечены страницы: ${docReqRowLabel(bad)}` : 'Добавьте хотя бы один документ'; err.hidden = false; }
+      return;
+    }
     ui.delete(rec.id);
     if (ctx.toast) ctx.toast(`Запрос № ${r.no} отправлен регионалу`, 'ok');
     ctx.render();

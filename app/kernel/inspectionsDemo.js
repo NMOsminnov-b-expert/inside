@@ -1084,3 +1084,6 @@ function toneWav(hz) {
   return 'data:audio/wav;base64,' + (typeof btoa === 'function' ? btoa(String.fromCharCode(...head) + body) : '');
 }
 function le(v, bytes) { return Array.from({ length: bytes }, (_, i) => (v >> (8 * i)) & 255); }
+
+// Страница демо-скана — для досева дел регионала (kernel/todayDemo.js).
+export const demoScanPage = (label, n, total) => scanPage(label, n, total);

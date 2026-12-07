@@ -49,12 +49,15 @@ function dateWarnings(person, date, targets) {
 // «Вместе с» — совместный осмотр (запись графа sovmestnyy-osmotr-odin-oc-ili-literu-naznachayut-neskolkim-osmotrschik;
 // ответ пользователя 04.12.2026 «Несколько в одном окне»; «добавить на обьект осмотрщика уже после назначения»): ещё
 // осмотрщики на тот же состав ОИ, каждому — своё назначение. У действующего назначения — добавить осмотрщика к нему.
-function coHTML(people, person, co) {
+// С подбором (plan) выпадающего списка нет: осмотрщик добавляется кнопкой «+ вместе» в строке «Кто поедет»
+// (пользователь 07.12.2026: «возможность назначить отсюда же нескольких осмотрщиков»), здесь — кто добавлен.
+function coHTML(people, person, co, listed = false) {
   const rest = people.filter((p) => p.name !== person && !co.includes(p.name));
+  if (listed && !co.length) return '';
   return `<div class="field ip-f-co"><label for="ip-f-co">Вместе с</label>
     ${co.length ? `<div class="ip-co">${co.map((p) => `<span class="ip-co-chip" data-ip-co="${esc(p)}">${esc(p)}<button type="button" class="ip-x" data-ip-co-x="${esc(p)}" aria-label="Убрать: ${esc(p)}" title="Убрать">×</button></span>`).join('')}</div>` : ''}
-    <select class="select" id="ip-f-co" data-ip-co-add><option value="">+ осмотрщик</option>
-      ${rest.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}${p.live ? ` · в работе ${p.live}` : ''}</option>`).join('')}</select>
+    ${listed ? '' : `<select class="select" id="ip-f-co" data-ip-co-add><option value="">+ осмотрщик</option>
+      ${rest.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}${p.live ? ` · в работе ${p.live}` : ''}</option>`).join('')}</select>`}
     ${co.length ? '<p class="ip-hint">Каждому — своё назначение с тем же составом ОИ.</p>' : ''}</div>`;
 }
 
@@ -62,8 +65,9 @@ function whoWhen(people, person, date, plan, targets = [], co = null) {
   const warns = dateWarnings(person, date, targets);
   return `<section class="ip-sec ip-sec-who"><h3>Кто поедет</h3>
     ${plan ? plan.top : ''}
-    <div class="field ip-f-other"><label for="ip-f-person">${plan ? 'Или другой осмотрщик' : 'Осмотрщик'}<span class="req">*</span></label>${personSelect(people, person)}</div>
-    ${co ? coHTML(people, person, co) : ''}
+    ${plan ? `<input type="hidden" id="ip-f-person" data-ip-f-person value="${esc(person || '')}">`
+    : `<div class="field ip-f-other"><label for="ip-f-person">Осмотрщик<span class="req">*</span></label>${personSelect(people, person)}</div>`}
+    ${co ? coHTML(people, person, co, !!plan) : ''}
   </section>
   <section class="ip-sec"><h3>Когда</h3>
     <div class="ip-f-row">
@@ -180,7 +184,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
       <header class="ip-pane-head"><h2>Выбрано объектов: ${targets.length}</h2>
         <p class="ip-pane-sub">Документы у каждого — по умолчанию: технический паспорт, кадастровый и ситуационный планы.</p></header>
       <div class="ip-pane-body">
-        ${whoWhen(people, person, date, plan, targets)}
+        ${whoWhen(people, person, date, plan, targets, co)}
         <section class="ip-sec"><h3>Объекты${layout ? ' по дням' : ''}</h3>
           ${layout ? `<p class="ip-hint">День каждому объекту — по норме, дороге от дома и уже назначенному; правится в строке. Пустая дата — общая плановая дата выше.
             <button type="button" class="btn btn-ghost btn-sm" data-ip-relayout>Разложить заново</button></p>` : ''}
@@ -308,8 +312,8 @@ export function submitPane(root, { targets, prev }) {
     plannedAt: $('[data-ip-f-date]') ? $('[data-ip-f-date]').value : '',
     note: $('[data-ip-f-note]') ? $('[data-ip-f-note]').value.trim() : '',
   };
-  // Совместный осмотр: ещё осмотрщики — свои назначения с тем же составом (только один объект).
-  const co = single ? [...root.querySelectorAll('[data-ip-co]')].map((x) => x.dataset.ipCo).filter((p) => p && p !== person) : [];
+  // Совместный осмотр: ещё осмотрщики — свои назначения с тем же составом; при нескольких объектах — у каждого.
+  const co = [...root.querySelectorAll('[data-ip-co]')].map((x) => x.dataset.ipCo).filter((p) => p && p !== person);
   const made = targets.map((t) => assign({
     ...common,
     // День из раскладки по дням (пачка): своя дата строки, пустая — общая плановая дата.
@@ -324,11 +328,10 @@ export function submitPane(root, { targets, prev }) {
     invParts: single ? invPartsOf(root) : {},
     prevId: prev ? prev.id : '',
   })).filter(Boolean);
-  if (co.length && made[0]) {
-    const a = made[0];
+  [...made].forEach((a) => {
     co.forEach((p) => { const b = assign({ typeId: a.typeId, ocId: a.ocId, person: p, oiIds: [...(a.oiIds || [])], docs: [...(a.docs || [])], inventories: [...(a.inventories || [])],
       invParts: { ...(a.invParts || {}) }, plannedAt: a.plannedAt || '', note: a.note || '' }); if (b) made.push(b); });
-  }
+  });
   return { made, person, co };
 }
 

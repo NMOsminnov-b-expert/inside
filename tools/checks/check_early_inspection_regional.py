@@ -16,6 +16,8 @@
 """
 import base64
 
+from ip_plan import open_pane
+
 NAME = 'досрочный осмотр: регионал'
 
 TOUCHES = ('app/kernel/inspections.js', 'app/kernel/earlyInspection.js', 'app/pages/inspection/tasks.js',
@@ -75,6 +77,7 @@ def run(t):
     rows = pg.eval_on_selector_all('tr[data-ip-row]', 'els => els.map((e) => [e.dataset.ipRow, !!e.querySelector(".ip-flag.early")])')
     t.ck(rows and all(e for _, e in rows), 'фильтр «Досрочно» пропустил объекты без пометки: %s' % [k for k, e in rows if not e][:5])
     pg.locator('[data-ip-row="civil|%s"] td:nth-child(3)' % rid).click()
+    open_pane(t, pg)
     t.wait_for('.ip-pane .ip-early')
     info = pg.inner_text('.ip-pane .ip-early')
     t.ck('Досрочно направлен' in info and 'Осминнов Н.' in info and 'до пятницы' in info, 'в окне назначения нет сведений о направлении: %r' % info)

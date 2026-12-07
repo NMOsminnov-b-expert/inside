@@ -251,6 +251,14 @@ textarea.om-input{resize:vertical;line-height:1.4}
 .om-site-row+.om-site-row{border-top:1px solid #e3eaf2}
 .om-site-row .om-row-tx small{white-space:normal}
 .om-site-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 16px 12px}
+/* Образец страницы под строкой запроса: виды документа пилюлями, снимок страницы во всю ширину блока. */
+.om-sample-btn{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 16px 8px;width:calc(100% - 32px)}
+.om-sample{margin:0 16px 12px}
+.om-sample .om-segs{margin:0 0 8px}
+.om-sample-v,.om-sample-none{margin:0 16px 8px;font-size:13px;color:var(--om-muted)}
+.om-sample .om-sample-v{margin:0 0 8px}
+.om-sample-img{display:block;border:1px solid var(--om-line);border-radius:var(--radius);overflow:hidden;background:#fff}
+.om-sample-img img{display:block;width:100%;height:auto}
 .om-site-n{color:var(--t);font-weight:600}
 .om-found-add{display:flex;flex-direction:column;gap:8px;padding:12px 16px 12px;border-top:1px solid #e3eaf2}
 .om-found-add .om-flabel{margin:0}

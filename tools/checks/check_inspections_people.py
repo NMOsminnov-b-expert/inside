@@ -2,10 +2,12 @@
 """«Люди» без вкладок второго уровня и движение экрана регионалов.
 
 ТЗ tz-ekran-regionalov-odna-stroka-menyu-obschiy-srez-planirovanie-den-os, этап 4 (17.11.2026):
-у «Всех осмотрщиков» — четыре вида в шапке карточки (Сводка, Таблица, Аналитика, Настройки),
+у «Всех осмотрщиков» — пять видов в шапке карточки (Сводка, Таблица, Табель, Аналитика, Настройки),
 внутри вида — блоки одной прокруткой; карточка осмотрщика — блоки одной прокруткой с
 оглавлением. Правило interfeys-kak-v-mobilnom-vide-u-kazhdogo-interaktivnogo-elementa-svoya
-и замечание пользователя «"Сетка" открывается и закрывается без анимаций... нарушение».
+и замечание пользователя «"Сетка" открывается и закрывается без анимаций... нарушение» (переключатель
+«Сетка | Карта» снят 05.12.2026 вместе с сеткой Планирования — «Сетку на главной вырезаем полностью»;
+сетка — «Табель» у «Всех осмотрщиков», check_inspection_load).
 
 Что ловит сценарий:
   * над карточкой снова ряд вкладок (островок .ip-subisle или .ip-subtabs);
@@ -13,7 +15,6 @@
     статистика, профиль, авто; оглавление не прокручивает тело карточки или сдвигает страницу;
   * в «Аналитике» выбор периода не один; нет блоков статистики, итогов, отчётов дня;
   * правка «Авто» показала полосу сохранения профиля; «Отменить» у «Авто» сняло черновик профиля;
-  * сетка Планирования уходит без анимации ухода и появляется без анимации появления;
   * поля ввода и выбора увеличиваются при наведении (23.11.2026), кнопки — нет;
   * «В работе» у осмотрщика считает назначения, а не объекты (04.12.2026: «Считаем обьекты»);
   * ошибки консоли.
@@ -82,10 +83,10 @@ def run(t):
     t.ck(t.wait_until("() => !document.querySelector('[data-ip-block=\"profile\"] [data-ip-c-bar]').hidden"), 'правка «Личной карточки» не показала полосу сохранения')
     pg.click('[data-ip-block="profile"] [data-ip-c-cancel]')
 
-    # «Все осмотрщики»: четыре вида, «Аналитика» — блоки и один выбор периода.
-    t.open('#/inspections?s=people&t=summary', wait='.ip-allview')
+    # «Все осмотрщики»: виды без «Сводки» (снята 07.12.2026), «Аналитика» — блоки и один выбор периода.
+    t.open('#/inspections?s=people&t=tabel', wait='.ip-allview')
     views = pg.eval_on_selector_all('.ip-allview [data-ip-atab]', 'els => els.map((e) => e.textContent.trim())')
-    t.ck(views == ['Сводка', 'Таблица', 'Аналитика', 'Настройки'], 'виды «Всех осмотрщиков» не те: %s' % views)
+    t.ck(views == ['Табель', 'Таблица', 'Аналитика', 'Настройки'], 'виды «Всех осмотрщиков» не те: %s' % views)
     pg.click('.ip-allview [data-ip-atab="stats"]')
     t.wait_for('[data-ip-block="totals"]')
     got = pg.eval_on_selector_all('[data-ip-block]', 'els => els.map((e) => e.dataset.ipBlock)')
@@ -94,19 +95,6 @@ def run(t):
     pg.click('.ip-allview [data-ip-atab="norms"]')
     t.wait_for('[data-ip-block="fields"]')
     t.ck(pg.eval_on_selector_all('[data-ip-block]', 'els => els.map((e) => e.dataset.ipBlock)') == ['norms', 'fields', 'reasons'], 'блоки «Настроек» не те')
-
-    # Сетка: уход — анимацией (.anim-out), появление — анимацией (.anim-in).
-    t.open('#/inspections?s=assign&t=queue', wait='.ip-board .ip-ld-b')
-    if pg.locator('[data-ip-center="grid"][aria-pressed="false"]').count():
-        pg.click('[data-ip-center="grid"]')
-        t.wait_for('.ip-board')
-    pg.evaluate("() => { window.__out = false; new MutationObserver(() => { const b = document.querySelector('.ip-board'); if (b && b.classList.contains('anim-out')) window.__out = true; })"
-                ".observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] }); }")
-    pg.click('[data-ip-center="map"]')
-    t.ck(t.wait_until("() => window.__out === true"), 'сетка ушла без анимации ухода')
-    t.ck(t.wait_until("() => !document.querySelector('.ip-board')"), 'сетка не ушла')
-    pg.click('[data-ip-center="grid"]')
-    t.ck(t.wait_until("() => { const b = document.querySelector('.ip-board'); return !!b && b.classList.contains('anim-in'); }"), 'сетка появилась без анимации появления')
 
     # Поля ввода и выбора при наведении не увеличиваются, кнопки — увеличиваются (пользователь 23.11.2026:
     # «Поля для ввода при наведении не увеличиваем»).

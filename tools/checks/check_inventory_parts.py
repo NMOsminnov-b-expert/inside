@@ -12,6 +12,8 @@
   * разные отметки двух осмотрщиков не дают расхождения, нет журнала отметок;
   * в подробностях назначения не видно части и числа расхождений; в отчёте нет столбцов.
 """
+from ip_plan import open_pane
+
 NAME = 'опись: части и расхождения'
 
 TOUCHES = ('app/kernel/inventories.js', 'app/kernel/inspections.js', 'app/pages/inspections/assignPane.js',
@@ -40,6 +42,7 @@ def run(t):
     t.open('#/inspections?s=assign&t=queue', wait='[data-ip-row]')
     pg.locator('tr[data-ip-row="%s"] td:nth-child(3)' % key).click()
     t.wait_for('tr.cur[data-ip-row="%s"]' % key)
+    open_pane(t, pg)
     t.wait_for('.ip-pane [data-ip-f-inv="%s"]' % inv)
     pg.evaluate("() => document.querySelectorAll('.ip-pane details.ip-fold').forEach((d) => { d.open = true; })")
     box = '[data-ip-invpart-box="%s"]' % inv

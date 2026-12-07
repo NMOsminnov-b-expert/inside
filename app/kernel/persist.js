@@ -288,6 +288,8 @@ function editsFor(name) {
 // реестра на 20 000 собираются при открытии). Без этого запись, которую только
 // открыли, считалась своей правкой и уходила в общий файл, а её удаление —
 // не считалось удалением, и она возвращалась в реестр (код-ревью 09.10.2026).
+// Правил ли строку части кто-то (пользователь или сотрудник): досев демо такие строки не трогает (kernel/todayDemo.js).
+export const editedRow = (name, id) => editsFor(name).has(String(id));
 export function adoptBaseline(name, item) {
   const base = baseline.get(name);
   if (!base || !item || item.id == null) return;

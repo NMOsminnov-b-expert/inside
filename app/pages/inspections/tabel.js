@@ -23,8 +23,8 @@ const pad2 = (n) => String(n).padStart(2, '0');
 const isoOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const ddmm = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
 const ddmmyyyy = (iso) => iso.split('-').reverse().join('.');
-const weekday = (iso) => { const d = new Date(iso + 'T00:00:00').getDay(); return d === 0 ? 7 : d; };
-const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+export const weekday = (iso) => { const d = new Date(iso + 'T00:00:00').getDay(); return d === 0 ? 7 : d; };
+export const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const daysBetween = (from, to) => {
   const out = [];
   for (const d = new Date(from + 'T00:00:00'); isoOf(d) <= to; d.setDate(d.getDate() + 1)) out.push(isoOf(d));
@@ -46,7 +46,7 @@ export const MARKS = {
 };
 const ABSENCE_MARK = { vacation: 'vacation', unpaid: 'unpaid', dayoff: 'off', sick: 'sick', other: 'other' };
 // Выезды дня — цвета календаря «Выезды»: осмотрено, назначено, просрочено.
-const TRIP = { done: { label: 'осмотрено', color: XC.teal700 }, plan: { label: 'назначено', color: XC.blue700 }, late: { label: 'просрочено', color: XC.red600 } };
+export const TRIP = { done: { label: 'осмотрено', color: XC.teal700 }, plan: { label: 'назначено', color: XC.blue700 }, late: { label: 'просрочено', color: XC.red600 } };
 
 // Отметка дня осмотрщика: не в штате → отсутствие → работа вне выездов → график.
 export function dayMark(name, iso) {
@@ -87,7 +87,7 @@ function dayRow(all, name, iso, today) {
 }
 
 // Итоги строки сетки — по дням до сегодняшнего включительно.
-const TOTALS = [
+export const TOTALS = [
   ['Отработано дней', (t) => t.work], ['из них вне выездов', (t) => t.out], ['Выходных', (t) => t.off], ['Отпуск оплачиваемый', (t) => t.vacation], ['Отпуск без сохранения', (t) => t.unpaid],
   ['Больничный', (t) => t.sick], ['Другое отсутствие', (t) => t.other], ['Осмотрено объектов', (t) => t.done], ['ОИ', (t) => t.oi],
   ['Снимков', (t) => t.photos], ['Просрочено выездов', (t) => t.late], ['Пробег, км', (t) => t.km], ['Отчётов не сдано', (t) => t.missed],
@@ -111,16 +111,30 @@ function totalsOf(rows) {
   return t;
 }
 
+// Данные табеля — общие для листа xlsx и табеля на экране («Люди → Все осмотрщики → Табель»; пользователь 05.12.2026:
+// «табель оформить как в excel отчет»): дни периода, по осмотрщику — строки дней и итоги.
+export function tabelData(all, names, period, today = isoOf(new Date())) {
+  const days = daysBetween(period.from, period.to);
+  const data = names.map((name) => ({ name, rows: days.map((iso) => dayRow(all, name, iso, today)) }));
+  data.forEach((p) => { p.t = totalsOf(p.rows); });
+  return { days, data };
+}
+
+// Число в строке выездов: осмотренные; нет — просроченные; нет — назначенные (как в календаре «Выезды»).
+export const tripCell = (x) => {
+  const n = x.by.done.length || x.by.late.length || x.by.plan.length;
+  const kind = x.by.done.length ? 'done' : x.by.late.length ? 'late' : 'plan';
+  return [n || null, kind];
+};
+
 // Лист табеля. names — осмотрщики (один — табель осмотрщика); period — { from, to }.
 export function tabelSheet(all, names, period, today = isoOf(new Date())) {
   const one = names.length === 1;
   const sh = new XSheet(one ? 'Табель' : 'Табель осмотрщиков');
-  const days = daysBetween(period.from, period.to);
+  const { days, data } = tabelData(all, names, period, today);
   const D0 = 2;                       // первый столбец дней
   const T0 = D0 + days.length;        // первый столбец итогов
   const last = T0 + TOTALS.length - 1;
-  const data = names.map((name) => ({ name, rows: days.map((iso) => dayRow(all, name, iso, today)) }));
-  data.forEach((p) => { p.t = totalsOf(p.rows); });
 
   // Ширины: имя — по самому длинному; столбец итога — по самому длинному слову подписи (слово не рвётся посередине).
   const longWord = (s) => Math.max(...s.split(/[\s,]+/).map((w) => w.length));
@@ -163,11 +177,6 @@ export function tabelSheet(all, names, period, today = isoOf(new Date())) {
   r = h0 + 3;
   const markStyle = (key, fill, future) => xs({ b: key !== 'work', sz: 9, h: 'center', v: 'center', bd: BD.grid },
     { fill: key === 'work' ? fill : MARKS[key].fill, color: MARKS[key].color }, future ? { i: true, b: false, color: XC.dim } : {});
-  const tripCell = (x) => {
-    const n = x.by.done.length || x.by.late.length || x.by.plan.length;
-    const kind = x.by.done.length ? 'done' : x.by.late.length ? 'late' : 'plan';
-    return [n || null, kind];
-  };
   data.forEach((p, k) => {
     const fill = k % 2 ? XC.zebra : XC.white;
     const zf = { fill };

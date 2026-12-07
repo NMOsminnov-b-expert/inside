@@ -78,18 +78,18 @@ def _(p):
     p.eq('прокрутка и выбор на месте', pick(p.state(), 'подраздел', 'прокрутка', 'выбрано'), pick(s1, 'подраздел', 'прокрутка', 'выбрано'))
 
 
-@path('load-route-back', '«Загрузка»: клетка дня → «Маршрут дня» → «Назад» → та же клетка выбрана, дней столько же', 'Р-загрузка')
+@path('load-route-back', '«Табель»: клетка дня → «Маршрут дня» → «Назад» → та же клетка выбрана, дней столько же', 'Р-загрузка')
 def _(p):
-    p.open('#/inspections?s=people&t=load', '.ip-load-tbl')
-    p.click('.ip-ld.is-some [data-ip-load]')
-    sel1 = p.page.evaluate("() => (document.querySelector('.ip-ld.on [data-ip-load]') || {}).dataset?.ipLoad || ''")
-    days1 = p.page.locator('.ip-load-tbl thead .ip-ld-day').count()
+    p.open('#/inspections?s=people&t=load', '.ip-tabel-tbl')
+    p.click('.ip-tabel tr.tb-trips .tb-c.t-plan.is-ahead [data-ip-load]')
+    sel1 = p.page.evaluate("() => (document.querySelector('.tb-c.on [data-ip-load]') || {}).dataset?.ipLoad || ''")
+    days1 = p.page.locator('.ip-tabel-tbl thead .tb-dnum th').count()
     p.ck('клетка выбрана', bool(sel1), sel1, 'ФИО|день')
     p.click('[data-ip-load-route]')
     p.back()
-    p.page.wait_for_selector('.ip-load-tbl', timeout=9000)
-    sel2 = p.page.evaluate("() => (document.querySelector('.ip-ld.on [data-ip-load]') || {}).dataset?.ipLoad || ''")
-    p.eq('клетка и дни те же', {'клетка': sel2, 'дней': p.page.locator('.ip-load-tbl thead .ip-ld-day').count()}, {'клетка': sel1, 'дней': days1})
+    p.page.wait_for_selector('.ip-tabel-tbl', timeout=9000)
+    sel2 = p.page.evaluate("() => (document.querySelector('.tb-c.on [data-ip-load]') || {}).dataset?.ipLoad || ''")
+    p.eq('клетка и дни те же', {'клетка': sel2, 'дней': p.page.locator('.ip-tabel-tbl thead .tb-dnum th').count()}, {'клетка': sel1, 'дней': days1})
 
 
 @path('table-filter-jump-back', 'Таблица: фильтр «ФИО» → «Перейти» к осмотрщику → «Назад» → фильтр и строки те же', 'Р10')
@@ -153,12 +153,12 @@ def _(p):
 
 @path('jump-eni-back', '«Перейти» по ЕНИ → объект в «Назначено» → «Назад» → прежний вид', 'Р4')
 def _(p):
-    p.open('#/inspections?s=people&t=summary', '[data-ip-jump]')
+    p.open('#/inspections?s=people&t=tabel', '[data-ip-jump]')
     s1 = p.state()
     eni = p.page.evaluate("async () => { const m = await import('./app/kernel/inspections.js'); const a = m.allAssignments().find((x) => x.state === 'assigned'); return a ? a.ocId : ''; }")
     p.open('#/inspections?s=assign&t=assigned&ap=*', '[data-ip-row]')
     text = p.page.evaluate("() => { const re = /\\d[\\d-]{6,}\\d/; const r = [...document.querySelectorAll('[data-ip-row]')].find((x) => re.test(x.innerText)); return r ? r.innerText.match(re)[0] : ''; }")
-    p.open('#/inspections?s=people&t=summary', '[data-ip-jump]')
+    p.open('#/inspections?s=people&t=tabel', '[data-ip-jump]')
     p.ck('есть ЕНИ для поиска', bool(text), text or eni, 'ЕНИ назначенного объекта')
     if not text:
         return

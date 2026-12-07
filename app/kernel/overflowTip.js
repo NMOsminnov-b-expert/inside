@@ -64,6 +64,9 @@ const MAX_KIDS = 4;     // больше вложенных элементов �
 
 function isValueLike(el) {
   if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return true;
+  // Переключатель с едущей пилюлей (kernel/glide.js) — группа кнопок, а не значение: на время поездки
+  // заливка выходит за край, и группа выглядела «обрезанной» — всплывали подписи всех кнопок (05.12.2026).
+  if (el.matches && el.matches('[data-glide]')) return false;
   if (el.clientHeight > MAX_H) return false;
   if (el.children.length > MAX_KIDS) return false;
   return textOf(el).length <= MAX_LEN;
