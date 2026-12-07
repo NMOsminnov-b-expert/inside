@@ -2443,3 +2443,9 @@ body[data-page="inspections"] .ip-ahead-t b .ip-badge{margin-left:6px;vertical-a
 /* Табель: дни с даты увольнения — красным, выезды на них тоже (07.12.2026). */
 body[data-page="inspections"] .ip-tabel .tb-c.is-fired,body[data-page="inspections"] .ip-tabel-legend .tb-lg.is-fired{background:var(--red-50);color:var(--red-600)}
 body[data-page="inspections"] .ip-tabel .tb-c.is-fired .tb-b{color:var(--red-600)}
+
+/* Участки объекта в панели назначения (assignPane.js parcelsHTML): пилюли, адрес, код, сведения Кадастра. */
+body[data-page="inspections"] .ip-parcels .ip-seg{margin:2px 0 8px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+body[data-page="inspections"] .ip-parcel-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:6px 0 0;font-size:12.5px}
+body[data-page="inspections"] .ip-parcel-dl dt{color:var(--muted)}
+body[data-page="inspections"] .ip-parcel-dl dd{margin:0;color:var(--ink)}

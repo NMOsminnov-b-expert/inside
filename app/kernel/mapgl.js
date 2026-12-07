@@ -129,7 +129,9 @@ function wheelZoom(map) {
     goal -= (dy / NOTCH) * levelsAt(goal) * boost;
     goal = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), goal));
     idle = now;
-    const r = el.getBoundingClientRect();
+    // Точка — от холста, а не от его контейнера: раскладка страницы (place-items у слота карты) сжимала контейнер
+    // в точку посередине, и масштаб шёл не туда (07.12.2026, экран осмотрщика).
+    const r = map.getCanvas().getBoundingClientRect();
     const around = map.unproject([e.clientX - r.left, e.clientY - r.top]);
     map.easeTo({ zoom: goal, around, duration: pad || reduce ? 0 : EASE_MS, easing: easeOut, easeId }, { originalEvent: e });
   }, { passive: false });

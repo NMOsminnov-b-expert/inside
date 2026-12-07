@@ -134,7 +134,9 @@ a.om-row:hover{background:#f7f9fb}
 .om-place{margin-bottom:12px;display:flex;flex-direction:column;gap:10px}
 .om-place-addr{margin:0;font-weight:600}
 .om-map{height:220px;border-radius:12px;overflow:hidden;background:#e4ebf1;display:grid;place-items:center}
-.om-map.maplibregl-map{display:block}
+/* Карта пришла — раскладка ожидания (place-items) снимается: иначе контейнер холста сжимался в точку посередине,
+   и масштаб колесом и пальцами шёл не к точке под курсором (07.12.2026). */
+.om-map.maplibregl-map{display:block;place-items:normal}
 .om-map-wait{font-size:14px;color:var(--om-muted)}
 .om-parcel{border-top:1px solid #e3eaf2;padding-top:8px}
 .om-parcel summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--om-blue-700);min-height:32px;display:flex;align-items:center;gap:8px}
@@ -431,6 +433,8 @@ textarea.om-input{resize:vertical;line-height:1.4}
 .om-iimgs:has(> .om-ifig:only-child){grid-template-columns:1fr}
 .om-itoc{margin:4px 0 10px}
 .om-itoc .om-seg{border:0;font:inherit;cursor:pointer}
+/* Участки объекта (несколько кодов ЕНИ на разных участках) — переключатель над адресом. */
+.om-parcels .om-seg{font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .om-instr .om-btn{align-self:flex-start}
 .om-instr-hint{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 0 10px;font-size:14px;color:var(--om-muted)}
 .om-instr-hint a{color:var(--om-blue-700);font-weight:600}

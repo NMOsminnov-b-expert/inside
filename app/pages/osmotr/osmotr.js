@@ -587,10 +587,11 @@ function taskBlock(o, rec, ui = {}) {
       ${codFact(o.cod)}
       ${o.note ? `<div><small>Задание</small><b class="om-pre">${esc(o.note)}</b></div>` : ''}</section>` : ''}
     <section class="om-card om-place">
+      ${parcelSegs(o)}
       ${o.address && o.address !== o.title ? `<p class="om-place-addr">${esc(o.address)}</p>` : ''}
-      ${(rec.geo && rec.geo.extent) || o.lat != null || o.eni
+      ${(o.geo && o.geo.extent) || o.lat != null || o.eni
     // Есть ЕНИ — место под карту сразу: участок подтягивается по ЕНИ позже, экран не сдвигается.
-    ? `<div class="om-map" data-map>${(rec.geo && rec.geo.extent) || o.lat != null ? '' : '<span class="om-map-wait">Участок подтягивается по ЕНИ…</span>'}</div>`
+    ? `<div class="om-map" data-map>${(o.geo && o.geo.extent) || o.lat != null ? '' : '<span class="om-map-wait">Участок подтягивается по ЕНИ…</span>'}</div>`
     // Поездка по описи без объекта (data.js taskRec) — места нет по смыслу, строка о нём не нужна.
     : o.typeId === INV_TYPE ? '' : '<p class="om-muted">Места на карте нет: у объекта нет ЕНИ участка и координат.</p>'}
       ${parcelBlock(o)}
@@ -755,6 +756,25 @@ function contactsBlock(o, ui = {}) {
         <button class="om-btn om-btn-primary" type="submit">Сохранить контакт</button>
       </form></details>`}
   </div>`;
+}
+
+// Участки объекта — переключатель над адресом, если их несколько (коды ЕНИ карточки на разных участках, data.js
+// parcelsOf): адрес, карта и сведения Кадастра — выбранного. Подпись — улица участка, иначе номер; в числе — хвост кода.
+function parcelSegs(o) {
+  const ps = o.parcels || [];
+  if (ps.length < 2) return '';
+  return `<div class="om-segs om-segs-line om-parcels" data-glide="om-parcels" role="radiogroup" aria-label="Участок">${ps.map((p, i) => {
+    const on = p.code === o.parcelCode;
+    return `<button type="button" role="radio" class="om-seg${on ? ' on' : ''}" aria-checked="${on}" data-parcel="${esc(p.code)}" title="${esc(p.label)}">${esc(p.place || 'Участок ' + (i + 1))}<b>${esc(p.code.slice(-4))}</b></button>`;
+  }).join('')}</div>`;
+}
+
+// Объект с выбранным участком (ui.parcel[id]; не выбран — первый): адрес, точка, контур, сведения Кадастра — его.
+function atParcel(o, ui) {
+  const ps = (o && o.parcels) || [];
+  if (ps.length < 2) return o;
+  const p = ps.find((x) => x.code === (ui.parcel || {})[o.id]) || ps[0];
+  return { ...o, parcelCode: p.code, address: p.address || o.address, lat: p.lat, lon: p.lon, contour: p.contour, geoSrc: p.geoSrc, parcel: p.parcel, geo: p.geo };
 }
 
 // Сведения участка по Кадастру — свёрнутым блоком: строка на месте сразу, сведения
@@ -1801,7 +1821,7 @@ export function mountOsmotr(host) {
     const unread = notes.filter((n) => n.unread).length;
     const todayN = all.filter((o) => o.plannedAt === isoDay() && o.state !== 'done' && !o.removed).length;
     const inObj = ['obj', 'doc', 'oi', 'sec', 'ph', 'inv', 'item', 'car'].includes(v) || (v === 'file' && q.src === 'inv');
-    const o = inObj ? all.find((x) => x.id === q.id) : null;
+    const o = inObj ? atParcel(all.find((x) => x.id === q.id), ui) : null;
     cur = o || null;
     if (ui.askFor !== q.id) ui.asking = false;
     if (ui.carFor !== (v === 'car' ? q.id + '|' + q.car : '')) { ui.carFor = v === 'car' ? q.id + '|' + q.car : ''; ui.carLeave = ''; ui.carErr = ''; }
@@ -1814,7 +1834,7 @@ export function mountOsmotr(host) {
     const openParcel = !!(scope.$('.om-parcel') && scope.$('.om-parcel').open);
     const asBar = session.state.role !== 'insp'
       ? `<div class="om-asbar" role="status"><span>Вы смотрите как: осмотрщик</span><a href="#/">Вернуться</a></div>` : '';
-    const geoAt = o ? ((loadTask(o.typeId, o.ocId) || {}).geo || {}).at || '' : '';
+    const geoAt = o ? (o.parcelCode || '') + '|' + ((o.geo || {}).at || '') : '';
     const keepMap = v === 'obj' && map && mapKey === q.id + '|' + geoAt && (q.tab || 'task') === 'task';
     const mapEl = keepMap ? map.getContainer() : null;
     // Перерисовка по событию (назначение, участок, своя правка) не сбивает ввод и прокрутку.
@@ -1842,14 +1862,14 @@ export function mountOsmotr(host) {
   }
 
   async function drawMap(slot, o) {
-    const rec = loadTask(o.typeId, o.ocId) || {};
-    if (!(rec.geo && rec.geo.extent) && o.lat == null) return; // ждёт участка по ЕНИ — перерисуется, когда придёт
+    const geo = o.geo && o.geo.extent ? o.geo : null;
+    if (!geo && o.lat == null) return; // ждёт участка по ЕНИ — перерисуется, когда придёт
     const gl = await loadMapLibre(host.ensureStyle).catch(() => null);
     if (!gl || !slot.isConnected) return;
     const m = await createMap(gl, slot, o.lat != null ? { center: [o.lon, o.lat], zoom: 16, cooperativeGestures: true } : { cooperativeGestures: true });
     if (!slot.isConnected) { m.remove(); return; }
-    map = m; mapKey = o.id + '|' + ((rec.geo || {}).at || '');
-    const box = rec.geo && rec.geo.extent ? ownParcelsGL(m, [rec.geo]) : null;
+    map = m; mapKey = o.id + '|' + (o.parcelCode || '') + '|' + ((o.geo || {}).at || '');
+    const box = geo ? ownParcelsGL(m, [geo]) : null;
     if (box) m.fitBounds(box, { padding: 28, maxZoom: 18, animate: false });
     else if (o.lat != null) new gl.Marker({ color: '#1668c9' }).setLngLat([o.lon, o.lat]).addTo(m);
   }
@@ -1865,6 +1885,12 @@ export function mountOsmotr(host) {
       if (!input.isConnected || (q.v || '') !== 'trips') return;
       q = { ...q, v: 'trips', q: input.value.trim() }; history.replaceState(null, '', href(q)); renderKeepFocus();
     }, 250);
+  });
+  // Участок объекта — адрес, карта и сведения Кадастра выбранного (parcelSegs).
+  scope.on('click', '[data-parcel]', (e, b) => {
+    if (!cur) return;
+    ui.parcel = { ...(ui.parcel || {}), [cur.id]: b.dataset.parcel };
+    render();
   });
   scope.on('click', '[data-copy]', (e, b) => {
     navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy).then(() => { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 1200); }, () => {});

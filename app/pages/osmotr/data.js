@@ -7,12 +7,13 @@
 //
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: эту сборку делает сервер (API назначений осмотрщика).
 import { foldEniList } from '../../kernel/eniFold.js';
+import { recParcels, putParcelGeo, parcelFacts as geoRows } from '../../kernel/eniParcels.js';
 import { getType } from '../../kernel/registry.js';
 import { assignmentsOfPerson, coversOi, deadlineOf, inventoryHolders } from '../../kernel/inspections.js';
 import { reviewOf, resultsOf } from '../../kernel/inspectionResults.js';
 import { inventoryById, inPart, partLabel } from '../../kernel/inventories.js';
 import { geoByEni, centerOf, featuresInBox, dashed } from '../../kernel/cadastreGeo.js';
-import { PARCEL_FIELDS, BUILD_FIELDS, buildsOfParcel, parcelRows } from '../../kernel/cadastreTip.js';
+import { PARCEL_FIELDS, BUILD_FIELDS, buildsOfParcel } from '../../kernel/cadastreTip.js';
 import { scheduleSave } from '../../kernel/persist.js';
 import { institutionChain } from '../../kernel/contacts.js';
 import { staffProfile } from '../../kernel/staffProfiles.js';
@@ -156,17 +157,35 @@ let geoRunning = false;
 const geoDone = new Set();
 export const onGeoDone = (fn) => { geoDone.add(fn); return () => geoDone.delete(fn); };
 
+// Участки объекта для экрана: у карточки один участок — пусто (всё как было); несколько — участки назначенных ОИ
+// (объект целиком — все), у каждого адрес, точка, контур и сведения Кадастра. Первый в списке — показанный сразу.
+function parcelsOf(rec, ois, whole) {
+  const all = recParcels(rec);
+  if (all.length < 2) return [];
+  const ids = new Set(ois.map((x) => x.id));
+  const mine = whole ? all : all.filter((p) => p.oiIds.some((id) => ids.has(id)));
+  return (mine.length ? mine : all).map((p) => {
+    const g = p.geo && p.geo.extent ? p.geo : null;
+    const c = g ? [(g.extent[1] + g.extent[3]) / 2, (g.extent[0] + g.extent[2]) / 2] : null;
+    return { code: p.code, label: p.label, address: p.address, place: p.place, lat: c ? c[0] : null, lon: c ? c[1] : null,
+      contour: ringOf(g), geoSrc: g && g.src ? g.src : '', parcel: geoRows(g), geo: g };
+  });
+}
+
 export async function fillGeo(objects) {
   // Нет участка — или есть одна рамка без контура (контур нужен карте): подтянуть.
   // Нет участка, нет контура или нет сведений участка (props) — подтянуть.
-  const queue = objects.filter(({ rec }) => !(rec.geo && rec.geo.extent && rec.geo.contour && rec.geo.contour.length && rec.geo.props) && String(rec.eni || '').replace(/\D/g, '').length === 13
-    && !geoTried.has(rec.id));
+  // По каждому участку карточки (первые 13 цифр кодов ЕНИ — kernel/eniParcels.js): до 07.12.2026 — только по коду
+  // записи, и только если он сам 13-значный; код здания (15, 18 цифр) участка не давал.
+  const full = (g) => g && g.extent && g.contour && g.contour.length && g.props;
+  const queue = objects.flatMap(({ rec }) => recParcels(rec).filter((p) => !full(p.geo) && !geoTried.has(rec.id + '|' + p.code))
+    .map((p) => ({ rec, code: p.code })));
   if (!queue.length || geoRunning) return;
   geoRunning = true;
   let got = 0;
-  const one = async ({ rec }) => {
-    geoTried.add(rec.id);
-    const res = await geoByEni(rec.eni);
+  const one = async ({ rec, code }) => {
+    geoTried.add(rec.id + '|' + code);
+    const res = await geoByEni(code);
     if (res.error || !res.extent) return;
     // Сведения участка и строения на нём — слоями картосервера в рамке участка (всё, что отдаёт Кадастр).
     const box = [res.extent[0] - 0.0002, res.extent[1] - 0.0002, res.extent[2] + 0.0002, res.extent[3] + 0.0002];
@@ -174,9 +193,12 @@ export async function fillGeo(objects) {
     const own = ps.find((f) => String((f.properties || {}).PROPCODE || '') === dashed(res.eni));
     const props = own ? { ...own.properties } : {};
     const builds = buildsOfParcel(res.eni, bs).map((f) => ({ properties: f.properties || {} }));
-    rec.geo = { extent: res.extent, contour: res.contour, house: res.house, eni: res.eni, at: res.at, src: res.src || 'Кадастр', by: 'ЕНИ',
+    const geo = { extent: res.extent, contour: res.contour, house: res.house, eni: res.eni, at: res.at, src: res.src || 'Кадастр', by: 'ЕНИ',
       purpose: res.purpose || '', use: res.use || '', ownForm: res.ownForm || '', props, builds };
-    rec.gps = centerOf(res.extent);
+    const first = code === (recParcels(rec)[0] || {}).code;
+    putParcelGeo(rec, code, geo);
+    // Точка записи — по первому участку, как было.
+    if (first) rec.gps = centerOf(res.extent);
     got += 1;
   };
   const work = async () => { while (queue.length) await one(queue.shift()); };
@@ -230,6 +252,10 @@ export function myObjects(person) {
         owner: d.owner, oiId: d.oiId, file: !!(d.doc.file && d.doc.file.dataUrl) }));
     const state = list.every((a) => a.state === 'done') ? 'done' : list.some((a) => a.state === 'progress') ? 'progress' : 'assigned';
     const gps = gpsOfObject(typeId, ocId);
+    // Участков у карточки несколько (коды ЕНИ на разных участках) — переключатель на экране объекта (osmotr.js);
+    // назначены ОИ одного участка — сразу он (пользователь 07.12.2026: «Если участок 1, то не меняется ничего»).
+    const parcels = parcelsOf(rec, ois, whole);
+    const p0 = parcels[0];
     // Возвраты — только по ОИ, которые всё ещё «возвращены» (принятый заново ОИ возврат снимает).
     const stillBack = (ids) => (ids || []).some((id) => (reviewOf(typeId, ocId, id, person) || {}).state === 'returned');
     const returned = list.flatMap((a) => (a.returned || []).filter((r) => stillBack(r.oiIds))
@@ -241,13 +267,14 @@ export function myObjects(person) {
       state, plannedAt: list.map((a) => a.plannedAt).filter(Boolean).sort()[0] || '', deadline: deadlineOf(typeId, ocId) || '',
       note: list.map((a) => a.note).filter(Boolean).join('\n'), by: list[0].by || '',
       // ЕНИ — назначенных ОИ (решение пользователя 05.11.2026 «Только назначенных ОИ»), объект целиком — всех.
-      eni: foldEniList(ois.map((x) => x.eni).filter(Boolean)) || rec.eni || '', address: rec.address || '', institution: [rec.institution, rec.podved].filter(Boolean).join(' · '),
+      eni: foldEniList(ois.map((x) => x.eni).filter(Boolean)) || rec.eni || '', address: (p0 && p0.address) || rec.address || '', institution: [rec.institution, rec.podved].filter(Boolean).join(' · '),
       // Головное учреждение и подведомственная — отбор по подведомственным в «Выездах» (18.11.2026).
       head: rec.institution || '', podved: rec.podved || '',
-      lat: gps ? gps[0] : null, lon: gps ? gps[1] : null, contour: ringOf(rec.geo), geoSrc: rec.geo && rec.geo.src ? rec.geo.src : '',
-      // Сведения участка по Кадастру — строками, как подпись участка на карте макета (kernel/cadastreTip.js).
-      parcel: rec.geo && rec.geo.extent ? parcelRows({ NAZNACHENI: rec.geo.purpose, PROPFOR_NAME: rec.geo.use, PROPFORM_NAME: rec.geo.ownForm, DOMCODE: rec.geo.house, ...(rec.geo.props || {}) },
-        rec.geo.contour ? { type: 'MultiPolygon', coordinates: rec.geo.contour } : null, rec.geo.builds || []) : [],
+      ...(p0 ? { lat: p0.lat, lon: p0.lon, contour: p0.contour, geoSrc: p0.geoSrc, parcel: p0.parcel, geo: p0.geo }
+        : { lat: gps ? gps[0] : null, lon: gps ? gps[1] : null, contour: ringOf(rec.geo), geoSrc: rec.geo && rec.geo.src ? rec.geo.src : '',
+          // Сведения участка по Кадастру — строками, как подпись участка на карте макета (kernel/cadastreTip.js).
+          parcel: geoRows(rec.geo), geo: rec.geo && rec.geo.extent ? rec.geo : null }),
+      parcels,
       // Оператор ЦОД карточки — ФИО и контакты из профиля сотрудника (пользователь 19.11.2026).
       cod: staffProfile((rec.resp || {}).cod),
       ois, docs, contacts, returned, facts: factsOf(rec), ts: rec.vehicle ? tsLine(rec.vehicle.f) : '',

@@ -17,6 +17,7 @@ import { objectContents, todayIso, stateLabel, EVENT_LABELS, freeOiIds, earlySco
 import { PART_KINDS, partValues, partLabel } from '../../kernel/inventories.js';
 import { earlyOf } from '../../kernel/earlyInspection.js';
 import { docRequestsOf } from '../../kernel/docRequests.js';
+import { recParcels, parcelFacts } from '../../kernel/eniParcels.js';
 
 const fmtDate = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 
@@ -122,6 +123,24 @@ const briefHTML = (o) => {
   const parts = [b.eni ? `<span class="mono">${esc(fmtEni(b.eni) || b.eni)}</span>` : '', ...b.facts.map(esc)].filter(Boolean);
   return parts.length ? `<small class="ip-oi-brief">${parts.join(' · ')}</small>` : '';
 };
+
+// Участки объекта — если у карточки их несколько (коды ЕНИ на разных участках; kernel/eniParcels.js): пилюли,
+// под ними адрес, код и сведения Кадастра выбранного; участок один — раздела нет (пользователь 07.12.2026:
+// «Если участок 1, то не меняется ничего. Если несколько, можем дать возможность выбора»). Переключение —
+// без перерисовки панели (inspections.js, data-ip-parcel): несохранённая форма назначения не сбрасывается.
+// Сведения Кадастра подтягивает экран осмотрщика (osmotr/data.js fillGeo); ещё не подтянуты — только адрес и код.
+function parcelsHTML(rec) {
+  const ps = recParcels(rec);
+  if (ps.length < 2) return '';
+  return `<section class="ip-sec ip-parcels"><h3>Участки · ${ps.length}</h3>
+    <div class="ip-seg" data-glide="ip-parcels" role="group" aria-label="Участок">${ps.map((p, i) => `<button type="button" data-ip-parcel="${i}" aria-pressed="${i === 0}" title="${esc(p.label)}">${esc(p.place || 'Участок ' + (i + 1))}</button>`).join('')}</div>
+    ${ps.map((p, i) => {
+    const rows = parcelFacts(p.geo).filter((r) => r && r.value);
+    return `<div class="ip-parcel" data-ip-parcel-body="${i}"${i ? ' hidden' : ''}>
+      <p class="ip-line">${esc(p.address)}</p><p class="ip-line mono">${esc(p.label)}</p>
+      ${rows.length ? `<dl class="ip-parcel-dl">${rows.map((r) => `<dt>${esc(r.label)}</dt><dd>${esc(r.value)}</dd>`).join('')}</dl>` : ''}</div>`;
+  }).join('')}</section>`;
+}
 
 // sid — область «осмотрщик§объект» (у выбранного осмотрщика имя пустое); ns — приставка id полей области.
 function contentsHTML(c, pick, prev, sid, ns = '0') {
@@ -259,6 +278,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
           ${esc(prev.person)} · план ${esc(fmtDate(prev.plannedAt) || '—')}${prev.doneAt ? ` · закончен ${esc(fmtDate(prev.doneAt))}` : ''}</p>
       </header>
       <div class="ip-pane-body">
+        ${parcelsHTML(c.rec)}
         <section class="ip-sec"><h3>Объекты имущества</h3>${oiLabels.map((l) => `<p class="ip-line">${esc(l)}</p>`).join('')}</section>
         <section class="ip-sec"><h3>События</h3>
           <ul class="ip-evs">${evs.map((e) => `<li><time>${esc(fmtDate(e.at))} ${esc(new Date(e.at).toTimeString().slice(0, 5))}</time>
@@ -280,6 +300,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
       ${docReqHTML(target)}
     </header>
     <div class="ip-pane-body">
+      ${c.inv ? '' : parcelsHTML(c.rec)}
       ${whoWhen(people, (prev && prev.person) || person, date || (prev && prev.plannedAt), plan, [target], c.inv ? null : co)}
       ${coList.length ? `<h3 class="ip-set-h ip-set-h-main"><i class="h0" aria-hidden="true"></i>${esc(main || 'Выбранный осмотрщик')}</h3>` : ''}
       ${contentsHTML(c, pick, prev, `§${target.typeId}|${target.ocId}`)}

@@ -4473,6 +4473,14 @@ export function mountInspections(host) {
     host.toast(`Причина убрана: ${gone}`, 'ok', { action: { label: 'Вернуть', run: () => setHandReasons([...handReasons(), gone]) } });
   });
   // Порядок назначения: «По объектам» — как было; «По осмотрщику» — сначала осмотрщик, потом его объекты.
+  // Участок объекта в панели назначения (assignPane.js parcelsHTML) — без перерисовки: форма не сбрасывается.
+  scope.on('click', '[data-ip-parcel]', (e, b) => {
+    const sec = b.closest('.ip-parcels');
+    if (!sec) return;
+    sec.querySelectorAll('[data-ip-parcel]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    sec.querySelectorAll('[data-ip-parcel-body]').forEach((x) => { x.hidden = x.dataset.ipParcelBody !== b.dataset.ipParcel; });
+    document.dispatchEvent(new Event('inside:rendered'));
+  });
   scope.on('click', '[data-ip-qmode]', (e, b) => {
     const to = b.dataset.ipQmode;
     if (to === (view.qMode || 'obj')) return;
