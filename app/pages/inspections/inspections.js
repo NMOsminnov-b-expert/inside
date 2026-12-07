@@ -2839,6 +2839,8 @@ export function mountInspections(host) {
     const a = allAssignments().find((y) => y.id === id);
     if (!a) return;
     peek = '';
+    // Из журнала событий кнопка зовёт сюда же — раздел переключается явно (до 07.12.2026 переход из журнала не работал).
+    if (view.section !== 'assign' || view.tab !== 'assigned') { view.section = 'assign'; view.tab = 'assigned'; detail = []; }
     view.aPerson = a.person; view.q = ''; reassignGroup = ''; checked.clear();
     current = a.id; hidePane = false; planPop = true;
     render();
