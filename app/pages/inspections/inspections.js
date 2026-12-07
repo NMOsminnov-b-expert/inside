@@ -1183,7 +1183,10 @@ export function mountInspections(host) {
     const body = onRoute ? routeHTML(me) : `<section class="ip-pblock" data-ip-block="${cur[0]}" aria-label="${esc(cur[1])}">${cur[2]()}</section>`;
     return `<section class="ip-work ip-card" aria-label="${esc(me.name)}">
       <header class="ip-card-head ${onRoute ? 'ip-card-head-route' : 'ip-phead'}">
-        ${onRoute ? '<button type="button" class="btn btn-ghost btn-sm ip-back" data-ip-ptab="profile" title="Личная карточка осмотрщика">‹ Карточка</button>' : ''}
+        ${onRoute ? (() => {
+          const tabel = !!(routeBack && routeBack.person === me.name && routeBack.tabel);
+          return `<button type="button" class="btn btn-ghost btn-sm ip-back" data-ip-route-back title="${tabel ? 'Табель осмотрщиков' : 'Личная карточка осмотрщика'}">‹ ${tabel ? 'Табель' : 'Карточка'}</button>`;
+        })() : ''}
         <div class="ip-card-title"><h1>${esc(me.name)}</h1>
           <p class="ip-card-contacts">${me.fired || me.firedSoon ? firedBadge(me) : me.away ? `<span class="ip-badge away">${esc(me.away.label.toLowerCase())} до ${esc(me.away.to.split('-').reverse().join('.'))}</span>` : ''}${prof.phone ? `<a class="ip-cc" href="tel:${esc(tel)}">${esc(prof.phone)}</a>` : '<span class="ip-cc ip-muted">телефон не указан</span>'}
             ${whatsappLink(me.name) ? `<a href="${esc(whatsappLink(me.name))}" target="_blank" rel="noopener" class="ip-cc ip-wa">WhatsApp</a>` : ''}
@@ -1538,6 +1541,8 @@ export function mountInspections(host) {
       </div>`;
   }
   let routeMap = null;
+  // Откуда открыт «Маршрут дня»: табель или раздел карточки — туда ведёт «‹» в его шапке.
+  let routeBack = null;
   // Карта жилья в личной карточке (пользователь 07.12.2026: «В личной карточке необходимо иметь возможность на
   // карте указать дом! Не прячем в другие экраны!»): щелчок ставит выбранную точку — дом или временное жильё,
   // точку можно перетащить; координаты пишутся в поле карточки и сохраняются вместе с ней (строка сохранения).
@@ -4517,6 +4522,10 @@ export function mountInspections(host) {
   scope.on('click', '[data-ip-load-days]', (e, b) => { view.loadDays = Number(b.dataset.ipLoadDays) || 10; swapAnim = true; render(); });
   scope.on('click', '[data-ip-load-route]', (e, b) => {
     const [name, day] = b.dataset.ipLoadRoute.split('|');
+    // Возврат из «Маршрута дня» — туда, откуда пришли (пользователь 07.12.2026: «Если мы перешли из табеля в маршрут
+    // дня, необходимо возвращаться в табель... Почини пути возврата»): табель с тем же месяцем и выбранным днём.
+    routeBack = view.person ? { person: name, tabel: false, personTab: view.personTab }
+      : { person: name, tabel: true, allTab: view.allTab, detail: [...detail] };
     view.section = 'people'; view.person = name; view.personTab = 'route';
     route.person = name; route.day = day; routeReset(); route.homeMode = false; route.mode = 'day';
     detail = []; render();
@@ -4531,7 +4540,16 @@ export function mountInspections(host) {
   scope.on('click', '[data-ip-ptab]', (e, b) => {
     // Раздел меняется целиком — несохранённая правка профиля или авто пропала бы.
     if (scope.$$('[data-ip-c-bar]').some((x) => !x.hidden)) { host.toast('Сохраните или отмените изменения', 'warn'); return; }
+    // В маршрут из карточки — возврат в тот же раздел карточки.
+    if (b.dataset.ipPtab === 'route' && view.personTab !== 'route') routeBack = { person: view.person, tabel: false, personTab: view.personTab };
     view.personTab = b.dataset.ipPtab; jumpTo = ''; detail = []; render();
+  });
+  scope.on('click', '[data-ip-route-back]', () => {
+    const back = routeBack && routeBack.person === view.person ? routeBack : null;
+    routeBack = null; jumpTo = '';
+    if (back && back.tabel) { view.person = ''; view.personTab = 'profile'; view.allTab = back.allTab || 'tabel'; detail = back.detail || []; render(); return; }
+    view.personTab = back && back.personTab && back.personTab !== 'route' ? back.personTab : 'profile';
+    detail = []; render();
   });
   scope.on('click', '[data-ip-atab]', (e, b) => { view.allTab = b.dataset.ipAtab; jumpTo = view.allTab; detail = []; render(); });
   scope.on('click', '[data-ip-c-save]', () => {
