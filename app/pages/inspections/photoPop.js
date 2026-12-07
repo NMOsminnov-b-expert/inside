@@ -1,20 +1,28 @@
 // Снимок крупно — окно рядом с панелью (не на весь экран), пользователь 07.12.2026: «с возможностью открыть
 // фотографию крупно. Люди то фотографируют мелкие цифры издалека».
 //
+// Навигация — как в просмотрщике документов (пользователь 07.12.2026: «навигацию надо сделать как в просмотрщике по
+// кнопкам. единообразие»): клавиши — та же таблица KEYMAP (kernel/viewer/keys.js; ← → и PageUp/PageDown — соседний
+// снимок, Home/End, + − и 0, P и Ctrl+0 — целиком, W и Ctrl+2 — по ширине, Ctrl+1 — реальный размер, Ctrl+Alt+R и
+// Ctrl+Shift+= / − — поворот, Esc); панель — те же группы и значки (kernel/viewer/tools.js, icons.js): «‹ n / N ›»,
+// «− 100% +», «по ширине», «целиком», поворот; масштаб — те же шаги (ZOOM_STEPS), 100% — выбранный режим вписывания;
+// Ctrl+колесо — масштаб, колесо — прокрутка снимка; перетаскивание — рукой.
+//
 // Миниатюра — кнопка [data-ip-photo] с <img> и подписью data-ip-photo-cap; соседние снимки — кнопки той же группы
-// [data-ip-photo-group] (у отчёта дня — утро, пересадки, вечер), между ними — ‹ › и стрелки клавиатуры.
-// Увеличение: колесо (к точке под курсором), кнопки − +, двойной щелчок; перетаскивание — мышью; поворот на 90° —
-// снимок бывает снят боком; «Вписать» — снимок целиком. Escape или щелчок мимо — закрыть.
+// [data-ip-photo-group] (у отчёта дня — утро, пересадки, вечер).
+import { KEYMAP } from '../../kernel/viewer/keys.js';
+import { ICON_FIT_WIDTH, ICON_FIT_PAGE, ICON_ROTATE } from '../../kernel/viewer/icons.js';
+import { stepZoom, wheelZoom } from '../../kernel/viewer/state.js';
 
-const ZMIN = 1;
-const ZMAX = 8;
-const ROT_SVG = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5v2.6h-2.6"/></svg>';
+const ZMIN = 40;
+const ZMAX = 500;
 
 export function bindPhotoPop(scope) {
   let pop = null;
   let items = [];
   let idx = 0;
-  let st = { z: 1, rot: 0, tx: 0, ty: 0 };
+  let fit = 'page';                     // режим вписывания: page — целиком, width — по ширине (как у фото в просмотрщике)
+  let st = { z: 100, rot: 0, tx: 0, ty: 0 };
   let opener = null;
   let drag = null;
 
@@ -27,53 +35,56 @@ export function bindPhotoPop(scope) {
     opener = null;
   };
 
-  const els = () => ({ stage: pop.querySelector('[data-pp-stage]'), img: pop.querySelector('[data-pp-img]') });
+  const $ = (sel) => pop.querySelector(sel);
 
-  // Масштаб «вписать»: снимок целиком в области с учётом поворота.
+  // Масштаб 100%: снимок по выбранному режиму с учётом поворота.
   const baseScale = () => {
-    const { stage, img } = els();
-    const w = img.naturalWidth || 1;
-    const h = img.naturalHeight || 1;
+    const stage = $('[data-pp-stage]');
+    const img = $('[data-pp-img]');
     const side = st.rot % 180 !== 0;
-    return Math.min(stage.clientWidth / (side ? h : w), stage.clientHeight / (side ? w : h));
+    const w = (side ? img.naturalHeight : img.naturalWidth) || 1;
+    const h = (side ? img.naturalWidth : img.naturalHeight) || 1;
+    return fit === 'width' ? stage.clientWidth / w : Math.min(stage.clientWidth / w, stage.clientHeight / h);
   };
 
   const apply = () => {
     if (!pop) return;
-    const { img } = els();
-    const s = baseScale() * st.z;
-    img.style.transform = `translate(-50%, -50%) translate(${st.tx}px, ${st.ty}px) rotate(${st.rot}deg) scale(${s})`;
-    pop.querySelector('[data-pp-zoom]').textContent = `${Math.round(st.z * 100)}%`;
-    pop.querySelector('[data-pp-stage]').classList.toggle('zoomed', st.z > 1);
+    const s = baseScale() * st.z / 100;
+    $('[data-pp-img]').style.transform = `translate(-50%, -50%) translate(${st.tx}px, ${st.ty}px) rotate(${st.rot}deg) scale(${s})`;
+    $('[data-pp-zoom]').textContent = `${Math.round(st.z)}%`;
+    pop.querySelectorAll('[data-pp-fit]').forEach((b) => { const on = b.dataset.ppFit === fit; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   };
 
-  // Увеличение к точке (px от центра области): точка под курсором остаётся на месте.
+  // Масштаб к точке (px от центра области): точка под курсором остаётся на месте.
   const zoomTo = (z, px = 0, py = 0) => {
     const z2 = Math.max(ZMIN, Math.min(ZMAX, z));
     const k = z2 / st.z;
     st.tx = px - (px - st.tx) * k;
     st.ty = py - (py - st.ty) * k;
     st.z = z2;
-    if (st.z === 1) { st.tx = 0; st.ty = 0; }
     apply();
   };
+  const setFit = (m) => { fit = m; st.z = 100; st.tx = 0; st.ty = 0; apply(); };
+  // Реальный размер — пиксель снимка в пиксель экрана.
+  const actualSize = () => { st.tx = 0; st.ty = 0; st.z = Math.max(ZMIN, Math.min(ZMAX, 100 / baseScale())); apply(); };
+  const rotate = (deg) => { st.rot = (st.rot + deg + 360) % 360; st.tx = 0; st.ty = 0; apply(); };
 
   const show = (i) => {
-    idx = (i + items.length) % items.length;
-    st = { z: 1, rot: 0, tx: 0, ty: 0 };
+    idx = Math.max(0, Math.min(items.length - 1, i));
+    st = { z: 100, rot: 0, tx: 0, ty: 0 };
     const it = items[idx];
-    pop.querySelector('[data-pp-cap]').textContent = it.cap;
-    pop.querySelector('[data-pp-n]').textContent = items.length > 1 ? `${idx + 1} из ${items.length}` : '';
-    const { img } = els();
+    $('[data-pp-cap]').textContent = it.cap;
+    $('[data-pp-page]').value = String(idx + 1);
+    const img = $('[data-pp-img]');
     img.onload = apply;
     img.src = it.src;
     img.alt = it.cap;
     if (img.complete) apply();
   };
 
-  // Окно — слева от панели, где миниатюра (панель отчёта справа); не хватает места — поверх панели.
+  // Окно — слева от панели, где миниатюра (панель отчёта справа); не хватает места — по центру.
   const place = (btn) => {
-    const host = btn.closest('aside, section, .ip-detail') || btn;
+    const host = btn.closest('aside, .ip-detail') || btn;
     const r = host.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -96,32 +107,38 @@ export function bindPhotoPop(scope) {
       pop.className = 'ip-pp';
       pop.setAttribute('role', 'dialog');
       pop.setAttribute('aria-label', 'Снимок крупно');
-      pop.innerHTML = `<header class="ip-pp-head">
-          <b data-pp-cap></b><span class="ip-pp-n" data-pp-n></span>
-          <span class="ip-pp-tools">
-            <button type="button" class="btn btn-ghost btn-sm" data-pp-prev aria-label="Предыдущий снимок" title="Предыдущий снимок (←)">‹</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-pp-next aria-label="Следующий снимок" title="Следующий снимок (→)">›</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-pp-out aria-label="Уменьшить" title="Уменьшить (−)">−</button>
-            <span class="ip-pp-zoom" data-pp-zoom aria-live="polite">100%</span>
-            <button type="button" class="btn btn-ghost btn-sm" data-pp-in aria-label="Увеличить" title="Увеличить (+)">+</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-pp-fit title="Снимок целиком (0)">Вписать</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-pp-rot aria-label="Повернуть" title="Повернуть на 90° (R)">${ROT_SVG}</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-pp-close aria-label="Закрыть" title="Закрыть (Esc)">×</button>
-          </span></header>
-        <div class="ip-pp-stage" data-pp-stage><img data-pp-img alt="" draggable="false"></div>`;
       document.body.appendChild(pop);
-      wire();
       document.addEventListener('keydown', onKey, true);
     }
+    // Группы панели — как у просмотрщика (kernel/viewer/tools.js): листание, масштаб и вписывание, поворот.
+    pop.innerHTML = `<header class="ip-pp-head">
+        <b class="ip-pp-cap" data-pp-cap></b>
+        ${items.length > 1 ? `<div class="tool-group">
+          <button type="button" class="tool-btn" data-pp-prev title="Предыдущий (←)" aria-label="Предыдущий">‹</button>
+          <input class="page-input" data-pp-page value="1" aria-label="Номер снимка"><span class="muted">/ ${items.length}</span>
+          <button type="button" class="tool-btn" data-pp-next title="Следующий (→)" aria-label="Следующий">›</button>
+        </div>` : '<input type="hidden" data-pp-page value="1">'}
+        <div class="tool-group">
+          <button type="button" class="tool-btn" data-pp-zoom-out title="Уменьшить (−)" aria-label="Уменьшить">−</button>
+          <span class="zoom-label" data-pp-zoom title="Масштаб; 0 — вернуть 100%">100%</span>
+          <button type="button" class="tool-btn" data-pp-zoom-in title="Увеличить (+)" aria-label="Увеличить">+</button>
+          <button type="button" class="tool-btn" data-pp-fit="width" title="По ширине (W)" aria-label="По ширине">${ICON_FIT_WIDTH}</button>
+          <button type="button" class="tool-btn" data-pp-fit="page" title="Снимок целиком (P)" aria-label="Снимок целиком">${ICON_FIT_PAGE}</button>
+        </div>
+        <div class="tool-group"><button type="button" class="tool-btn" data-pp-rot title="Повернуть (Ctrl+Alt+R)" aria-label="Повернуть">${ICON_ROTATE}</button></div>
+        <div class="tool-group right"><button type="button" class="tool-btn" data-pp-close title="Закрыть (Esc)" aria-label="Закрыть">×</button></div>
+      </header>
+      <div class="ip-pp-stage" data-pp-stage><img data-pp-img alt="" draggable="false"></div>`;
+    wire();
     opener = btn;
-    pop.querySelectorAll('[data-pp-prev], [data-pp-next]').forEach((b) => { b.hidden = items.length < 2; });
+    fit = 'page';
     place(btn);
     show(Math.max(0, btns.indexOf(btn)));
-    if (first) pop.querySelector('[data-pp-close]').focus();
+    $('[data-pp-close]').focus();
   };
 
   function wire() {
-    const { stage } = els();
+    const stage = $('[data-pp-stage]');
     const center = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
     pop.addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -129,19 +146,28 @@ export function bindPhotoPop(scope) {
       if (b.hasAttribute('data-pp-close')) hide();
       else if (b.hasAttribute('data-pp-prev')) show(idx - 1);
       else if (b.hasAttribute('data-pp-next')) show(idx + 1);
-      else if (b.hasAttribute('data-pp-in')) zoomTo(st.z * 1.5);
-      else if (b.hasAttribute('data-pp-out')) zoomTo(st.z / 1.5);
-      else if (b.hasAttribute('data-pp-fit')) { st.tx = 0; st.ty = 0; zoomTo(1); }
-      else if (b.hasAttribute('data-pp-rot')) { st.rot = (st.rot + 90) % 360; st.tx = 0; st.ty = 0; apply(); }
+      else if (b.hasAttribute('data-pp-zoom-in')) zoomTo(stepZoom(st.z, 1));
+      else if (b.hasAttribute('data-pp-zoom-out')) zoomTo(stepZoom(st.z, -1));
+      else if (b.dataset.ppFit) setFit(b.dataset.ppFit);
+      else if (b.hasAttribute('data-pp-rot')) rotate(90);
     });
+    const page = $('[data-pp-page]');
+    page.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const n = parseInt(page.value, 10);
+      if (n) show(n - 1); else page.value = String(idx + 1);
+    });
+    // Как в просмотрщике: Ctrl+колесо — масштаб, колесо — прокрутка (здесь — сдвиг снимка).
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const [x, y] = center(e);
-      zoomTo(st.z * (e.deltaY < 0 ? 1.25 : 0.8), x, y);
+      if (e.ctrlKey) { const [x, y] = center(e); zoomTo(wheelZoom(st.z, e.deltaY < 0), x, y); return; }
+      st.tx -= e.shiftKey ? e.deltaY : e.deltaX;
+      st.ty -= e.shiftKey ? 0 : e.deltaY;
+      apply();
     }, { passive: false });
-    stage.addEventListener('dblclick', (e) => { const [x, y] = center(e); zoomTo(st.z > 1 ? 1 : 3, x, y); });
     stage.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || st.z <= 1) return;
+      if (e.button !== 0) return;
       drag = { x: e.clientX, y: e.clientY, tx: st.tx, ty: st.ty };
       stage.setPointerCapture(e.pointerId);
       stage.classList.add('drag');
@@ -157,18 +183,31 @@ export function bindPhotoPop(scope) {
     stage.addEventListener('pointercancel', end);
   }
 
+  // Действия для таблицы клавиш просмотрщика; чего у снимка нет (вкладки, печать, миниатюры…) — клавиша не трогается.
+  const ACTIONS = {
+    page: (dir) => show(idx + dir),
+    jump: (n) => show(n < 0 ? items.length - 1 : n - 1),
+    goto: () => { const i = $('[data-pp-page]'); if (i && i.type !== 'hidden') { i.focus(); i.select(); } },
+    fit: (m) => setFit(m === 'width' ? 'width' : 'page'),
+    actualSize,
+    zoom: (d) => zoomTo(stepZoom(st.z, d)),
+    zoomReset: () => { st.tx = 0; st.ty = 0; zoomTo(100); },
+    rotate,
+    escape: hide,
+  };
   function onKey(e) {
     if (!pop) return;
     const t = e.target;
-    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-    const k = e.key;
-    if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(); }
-    else if (k === 'ArrowLeft' && items.length > 1) { e.preventDefault(); show(idx - 1); }
-    else if (k === 'ArrowRight' && items.length > 1) { e.preventDefault(); show(idx + 1); }
-    else if (k === '+' || k === '=') { e.preventDefault(); zoomTo(st.z * 1.5); }
-    else if (k === '-') { e.preventDefault(); zoomTo(st.z / 1.5); }
-    else if (k === '0') { e.preventDefault(); zoomTo(1); }
-    else if (k === 'r' || k === 'R' || k === 'к' || k === 'К') { e.preventDefault(); st.rot = (st.rot + 90) % 360; st.tx = 0; st.ty = 0; apply(); }
+    if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(); }
+      return;
+    }
+    const k = KEYMAP.find((x) => !x.doc && x.match(e));
+    if (!k) return;
+    let used = false;
+    const a = new Proxy(ACTIONS, { get: (o, name) => (o[name] ? (...args) => { used = true; return o[name](...args); } : () => {}) });
+    k.run(a, e);
+    if (used) { e.preventDefault(); e.stopPropagation(); }
   }
 
   scope.on('click', '[data-ip-photo]', (e, b) => { e.preventDefault(); open(b); });

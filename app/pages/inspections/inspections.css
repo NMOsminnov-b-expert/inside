@@ -2313,3 +2313,14 @@ body[data-page="inspections"] .ip-odo-th:active{transform:scale(.96)}
 .ip-pp-stage.drag{cursor:grabbing}
 .ip-pp-stage img{position:absolute;left:50%;top:50%;transform-origin:center;max-width:none;user-select:none;transition:transform .12s ease-out}
 .ip-pp-stage.drag img{transition:none}
+
+/* Снимок крупно — панель как у просмотрщика (07.12.2026, «единообразие»): группы kernel/viewer.css,
+   включённое вписывание и фокус — как .viewer .tool-btn; перетаскивание рукой. */
+.ip-pp-head .tool-group{gap:2px;flex:none}
+.ip-pp-head .ip-pp-cap{flex:1}
+.ip-pp .tool-btn.on{background:var(--blue-50);border-color:var(--blue-200);color:var(--blue-700)}
+.ip-pp .tool-btn:focus-visible{outline:2px solid var(--blue-600);outline-offset:1px}
+.ip-pp .tool-btn svg{display:block}
+.ip-pp-head .zoom-label{font-variant-numeric:tabular-nums}
+body .ip-pp-stage{cursor:grab}
+body .ip-pp-stage.drag{cursor:grabbing}
