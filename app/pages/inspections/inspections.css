@@ -2281,3 +2281,35 @@ body[data-page="inspections"] .ip-pane input[data-ip-f-deadline]{cursor:pointer}
 .ip-dp-legend i.k-away{background:var(--amber-50);border-color:var(--amber-100)}
 .ip-dp-legend i.k-dl{border:2px solid var(--red-600)}
 .ip-dp-legend b{font-size:9.5px;color:var(--blue-700)}
+
+/* Одометр в отчёте дня — таблицей, снимок миниатюрой (07.12.2026); крупно — окно photoPop.js. */
+body[data-page="inspections"] .ip-odo-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+body[data-page="inspections"] .ip-odo-tbl th,
+body[data-page="inspections"] .ip-odo-tbl td{padding:5px 6px;text-align:left;vertical-align:middle}
+body[data-page="inspections"] .ip-odo-tbl thead th{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);padding-top:0}
+body[data-page="inspections"] .ip-odo-tbl tbody th{font-weight:500;color:var(--ink-label);white-space:nowrap}
+body[data-page="inspections"] .ip-odo-tbl tbody tr:nth-child(odd){background:var(--fill-head)}
+body[data-page="inspections"] .ip-odo-tbl td:last-child{width:84px}
+body[data-page="inspections"] .ip-odo-th{display:block;width:80px;height:52px;padding:0;border:1px solid var(--line-soft);border-radius:6px;overflow:hidden;
+  background:var(--panel);cursor:zoom-in;transition:border-color .15s,box-shadow .15s,transform .1s}
+body[data-page="inspections"] .ip-odo-th img{display:block;width:100%;height:100%;object-fit:cover}
+body[data-page="inspections"] .ip-odo-th:hover,
+body[data-page="inspections"] .ip-odo-th:focus-visible{border-color:var(--blue-500);box-shadow:0 0 0 2px rgba(22,104,201,.18);outline:none}
+body[data-page="inspections"] .ip-odo-th:active{transform:scale(.96)}
+
+/* Окно «снимок крупно» — в <body>, рядом с панелью; размер и место считает photoPop.js. */
+.ip-pp{position:fixed;z-index:470;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 16px 40px rgba(15,23,42,.24);overflow:hidden}
+.ip-pp-head{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;font-size:13px;color:var(--ink)}
+.ip-pp-head b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ip-pp-n{font-size:12px;color:var(--muted);white-space:nowrap}
+.ip-pp-tools{margin-left:auto;display:inline-flex;align-items:center;gap:2px}
+.ip-pp-tools .btn{min-width:30px;height:28px;padding:0 8px;font-size:15px;line-height:1}
+.ip-pp-tools .btn[data-pp-fit]{font-size:12px}
+.ip-pp-tools .btn svg{display:block}
+.ip-pp-zoom{min-width:44px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink-label)}
+.ip-pp-stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--ink);cursor:zoom-in;touch-action:none}
+.ip-pp-stage.zoomed{cursor:grab}
+.ip-pp-stage.drag{cursor:grabbing}
+.ip-pp-stage img{position:absolute;left:50%;top:50%;transform-origin:center;max-width:none;user-select:none;transition:transform .12s ease-out}
+.ip-pp-stage.drag img{transition:none}

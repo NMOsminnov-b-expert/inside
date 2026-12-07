@@ -200,15 +200,30 @@ function reportParts(all, sel, assignments) {
   // Передвижение за день — цепочка отрезков «Авто» и «Такси» (17.11.2026): у авто — одометр в начале и в конце со
   // снимками и единицей машины (км, мили, ч), у такси — причина.
   const odoVal = (v, unit) => (v === null || v === undefined || v === '' ? '—' : `<b class="ip-num">${esc(Number(v).toLocaleString('ru-RU'))} ${esc(unit || 'км')}</b>`);
-  const shot = (src, v) => (src ? `<a class="ip-odo" href="${esc(src)}" target="_blank" rel="noopener" title="Снимок одометра — открыть"><img src="${esc(src)}" alt="Снимок одометра: ${esc(v ?? '')}"></a>` : '');
-  const legHTML = (l, i) => {
-    const what = l.mode === 'taxi' ? `такси${l.reason ? ` <span class="ip-muted">— ${esc(l.reason)}</span>` : ''}`
-      : l.noOdo ? 'авто <span class="ip-muted">— одометра нет</span>'
-        : `авто: ${odoVal(l.from, l.unit)} → ${odoVal(l.to, l.unit)}`;
-    // Утренний снимок — в утреннем отчёте; здесь — остальные.
-    const pics = l.mode === 'car' && !l.noOdo ? `${i ? shot(l.fromPhoto, l.from) : ''}${shot(l.toPhoto, l.to)}` : '';
-    return `<div class="ip-dp-line"><span>${i ? `После пересадки ${i}` : 'С утра'}</span><span class="ip-dp-v">${what}</span></div>${pics ? `<div class="ip-odo-pair">${pics}</div>` : ''}`;
-  };
+  // Одометр за день — таблицей (пользователь 07.12.2026: «Оформляем по человечески. Лучше в формате таблицы с
+  // возможностью открыть фотографию крупно. Люди то фотографируют мелкие цифры издалека»): строка — показание
+  // (утро, пересадка — сдал и взял, вечер), снимок — миниатюрой; щелчок — снимок крупно с увеличением (photoPop.js),
+  // стрелки — соседние снимки дня.
+  const odoRows = [];
+  d.legs.forEach((l, i) => {
+    const last = i === d.legs.length - 1;
+    const startW = i ? `Пересадка ${i} · взял` : 'Утро';
+    const endW = last ? 'Вечер' : `Пересадка ${i + 1} · сдал`;
+    if (l.mode === 'taxi') { odoRows.push({ when: startW, what: `такси${l.reason ? ` <span class="ip-muted">— ${esc(l.reason)}</span>` : ''}` }); return; }
+    if (l.noOdo) { odoRows.push({ when: startW, what: 'авто <span class="ip-muted">— одометра нет</span>' }); return; }
+    odoRows.push({ when: startW, what: odoVal(l.from, l.unit), photo: l.fromPhoto, v: l.from, unit: l.unit });
+    const endMissing = last && !d.evening;
+    odoRows.push({ when: endW, what: endMissing ? '<span class="ip-muted">вечерний не сдан</span>' : `${odoVal(l.to, l.unit)}${l.bad ? ' <b class="ip-late">меньше начального</b>' : ''}`,
+      photo: endMissing ? '' : l.toPhoto, v: l.to, unit: l.unit });
+  });
+  const odoCap = (r) => `${r.when} · ${r.v === null || r.v === undefined ? '—' : `${Number(r.v).toLocaleString('ru-RU')} ${r.unit || 'км'}`}`;
+  const thumb = (r) => (r.photo
+    ? `<button type="button" class="ip-odo-th" data-ip-photo data-ip-photo-cap="Одометр · ${esc(odoCap(r))}" title="Открыть крупно" aria-label="Снимок одометра крупно: ${esc(odoCap(r))}">
+        <img src="${esc(r.photo)}" alt=""></button>`
+    : '<span class="ip-muted">—</span>');
+  const odoTable = odoRows.length ? `<table class="ip-odo-tbl" data-ip-photo-group>
+      <thead><tr><th scope="col">Когда</th><th scope="col">Показание</th><th scope="col">Снимок</th></tr></thead>
+      <tbody>${odoRows.map((r) => `<tr><th scope="row">${esc(r.when)}</th><td>${r.what}</td><td>${thumb(r)}</td></tr>`).join('')}</tbody></table>` : '';
   const when = (r, lateText) => `${esc(reportTime(r.at))}${lateText ? ` <span class="ip-rmark warn">${lateText}</span>` : ''}${r.editedAt ? ` <span class="ip-muted">· изменён ${esc(reportTime(r.editedAt))}</span>` : ''}`;
   const missing = (miss) => `<p class="ip-hint">${miss ? '<span class="ip-rmark off">не сдан</span>' : d.work ? 'Ещё не сдан.' : esc(d.reason || 'Не рабочий день.')}</p>`;
   const m = d.morning;
@@ -218,18 +233,16 @@ function reportParts(all, sel, assignments) {
     <section class="ip-sec"><h3>Утренний отчёт</h3>
       ${m ? `<div class="ip-dp-line"><span>Сдан</span><span class="ip-dp-v">${when(m, d.late ? `позже ${esc(d.lateFrom)}` : '')}</span></div>
         <div class="ip-dp-line"><span>Куда</span><span class="ip-dp-v">${(m.places || []).length ? `<ul class="ip-dp-list">${m.places.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '—'}</span></div>
-        ${m.mode === 'taxi'
-          ? `<div class="ip-dp-line"><span>Передвижение</span><span class="ip-dp-v">такси${m.taxiReason ? ` <span class="ip-muted">— ${esc(m.taxiReason)}</span>` : ''}</span></div>`
-          : `<div class="ip-dp-line"><span>Одометр</span><span class="ip-dp-v">${m.noOdometer || !m.odometer ? '<span class="ip-muted">одометра нет</span>' : odoVal(m.odometer, m.unit)}</span></div>${shot(m.photo, m.odometer)}`}` : missing(d.missingMorning)}
+` : missing(d.missingMorning)}
     </section>
     <section class="ip-sec"><h3>Вечерний отчёт</h3>
       ${e ? `<div class="ip-dp-line"><span>Сдан</span><span class="ip-dp-v">${when(e, d.eveningLate ? `сдан ${esc(fmtDate(e.at))}` : '')}</span></div>
         <div class="ip-dp-line"><span>Осмотрено</span><span class="ip-dp-v">${doneList.length ? `<ul class="ip-dp-list">${doneList.map((a) => { const s = all.get(a.typeId + '|' + a.ocId); return `<li><a href="#" data-ip-dp-open="assign:${esc(a.id)}">${esc(s ? s.title : a.ocId)}</a></li>`; }).join('')}</ul>` : '—'}</span></div>
         ${(e.partial || []).length ? `<div class="ip-dp-line"><span>Осмотрено частично</span><span class="ip-dp-v"><ul class="ip-dp-list">${e.partial.map((x) => { const a = assignments.find((y) => y.id === x.assignId); const s = a ? all.get(a.typeId + '|' + a.ocId) : null; return `<li>${esc(s ? s.title : '—')}${x.reason ? ` <span class="ip-muted">— ${esc(x.reason)}</span>` : ''}</li>`; }).join('')}</ul></span></div>` : ''}
-        ${d.legs.length ? `<h4 class="ip-dp-sub">Передвижение${d.transfers ? ` · пересадок ${d.transfers}` : ''}</h4>${d.legs.map(legHTML).join('')}` : ''}
         ${d.kmBy !== 'odometer' && (e.route || []).length ? `<div class="ip-dp-line"><span>Маршрут</span><span class="ip-dp-v">${esc(e.route.join(' → '))}</span></div>` : ''}
         ${e.note ? `<div class="ip-dp-line"><span>Комментарий</span><span class="ip-dp-v">${esc(e.note)}</span></div>` : ''}` : missing(d.missingEvening)}
     </section>
+    ${odoTable ? `<section class="ip-sec"><h3>Одометр и передвижение${d.transfers ? ` · пересадок ${d.transfers}` : ''}</h3>${odoTable}</section>` : ''}
     <section class="ip-sec"><h3>Пробег и бензин</h3>
       <div class="ip-dp-line"><span>Пробег</span><span class="ip-dp-v">${d.km === null ? '—' : `<b class="ip-num">${d.km} км</b> <span class="ip-muted">${d.kmBy === 'odometer' ? `по одометру${d.transfers ? `, пересадок ${d.transfers}` : ''}` : d.kmBy === 'taxi' ? 'весь день на такси, по маршруту' : 'по маршруту'}</span>`}</span></div>
       ${d.hours !== null ? `<div class="ip-dp-line"><span>Моточасы</span><span class="ip-dp-v"><b class="ip-num">${esc(String(d.hours).replace('.', ','))} ч</b></span></div>` : ''}

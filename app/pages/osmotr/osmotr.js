@@ -1355,9 +1355,11 @@ function transferHTML(t = {}, i = 0, dis = '') {
       <input class="om-input" id="om-tt-${n}" data-k="taxiReason" maxlength="200" value="${esc(t.taxiReason || '')}"${dis}></div>
     <button type="button" class="om-btn om-btn-sm om-btn-ghost-danger" data-transfer-del${dis}>Убрать пересадку</button></fieldset>`;
 }
-// Снимок одометра — JPEG до 480 px по большей стороне: в отчёте лежит сам снимок (практика отчётов дня).
+// Снимок одометра — JPEG до 1600 px по большей стороне: в отчёте лежит сам снимок. Было 480 px — мелкие цифры,
+// снятые издалека, не читались и при увеличении (пользователь 07.12.2026: «Люди то фотографируют мелкие цифры
+// издалека... Не учтено»). Большой снимок хранилище макета кладёт в IndexedDB (kernel/persist.js).
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: снимок — файл в хранилище в исходном качестве с временем съёмки.
-function shrinkPhoto(file, max = 480) {
+function shrinkPhoto(file, max = 1600) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -1368,7 +1370,7 @@ function shrinkPhoto(file, max = 480) {
       c.height = Math.max(1, Math.round(img.height * k));
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      resolve(c.toDataURL('image/jpeg', 0.8));
+      resolve(c.toDataURL('image/jpeg', 0.85));
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Снимок не читается')); };
     img.src = url;

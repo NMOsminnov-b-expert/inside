@@ -1017,7 +1017,7 @@ const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); re
 //   вечерний  { transfers: [{ endOdo, endPhoto, mode, taxiReason, startOdo, startPhoto, unit, noOdometer }],
 //               odometer, photo, km }
 // endOdo — одометр сданной машины (если ехал на авто с одометром), остальное — о новом отрезке.
-// Снимок — JPEG до 480 px (практика отчётов дня).
+// Снимок — JPEG до 1600 px (07.12.2026; было 480 — мелкие цифры издалека не читались).
 export const ODO_UNITS = ['км', 'мили', 'ч'];
 const MILE_KM = 1.609344;
 // Отрезки дня: { mode, reason, unit, noOdo, from, fromPhoto, to, toPhoto, bad }. Без утреннего — отрезков нет.

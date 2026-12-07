@@ -63,6 +63,7 @@ import { inventoryById, inventoryReportSheets } from '../../kernel/inventories.j
 import { inspectionObjBrief } from '../../kernel/inspectionTab.js';
 import { sideResize } from '../../kernel/sideResize.js';
 import { bindDatePick } from './datePick.js';
+import { bindPhotoPop } from './photoPop.js';
 
 // Строки таблиц — порциями: очередь на 20 000 записей — больше тысячи строк.
 const STEP = 200;
@@ -3602,6 +3603,7 @@ export function mountInspections(host) {
     if (grid) { gridState = grid.state(); grid.destroy(); grid = null; }
     hidePop();
     datePick.hide();
+    photoPop.hide();
     destroyStats();
     all = summaries();
     people = inspectorRows(all);
@@ -3707,6 +3709,8 @@ export function mountInspections(host) {
   const hidePop = bindCalendarPopover(scope);
   // Календарь дат назначения: дни окрашены по графику осмотрщика панели, рамкой — крайний срок (общий из поля
   // «Крайний срок», у строки раскладки — свой срок объекта).
+  // Снимок крупно (одометр в отчёте дня): окно рядом с панелью, увеличение и поворот.
+  const photoPop = bindPhotoPop(scope);
   const datePick = bindDatePick(scope, {
     selector: '.ip-pane [data-ip-f-date], .ip-pane [data-ip-lay], .ip-pane [data-ip-f-deadline]',
     ctx: (el) => {
@@ -4938,6 +4942,7 @@ export function mountInspections(host) {
       destroyStats();
       hidePop();
       datePick.destroy();
+      photoPop.destroy();
       window.removeEventListener('resize', onResize);
       barObs.disconnect();
       islesObs.disconnect();
