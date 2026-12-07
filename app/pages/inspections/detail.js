@@ -222,32 +222,40 @@ function reportParts(all, sel, assignments) {
         <img src="${esc(r.photo)}" alt=""></button>`
     : '<span class="ip-muted">—</span>');
   const odoTable = odoRows.length ? `<table class="ip-odo-tbl" data-ip-photo-group>
-      <thead><tr><th scope="col">Когда</th><th scope="col">Показание</th><th scope="col">Снимок</th></tr></thead>
-      <tbody>${odoRows.map((r) => `<tr><th scope="row">${esc(r.when)}</th><td>${r.what}</td><td>${thumb(r)}</td></tr>`).join('')}</tbody></table>` : '';
+      <colgroup><col class="c-when"><col><col class="c-shot"></colgroup>
+      <thead class="sr-only"><tr><th scope="col">Когда</th><th scope="col">Показание</th><th scope="col">Снимок</th></tr></thead>
+      <tbody>${odoRows.map((r) => `<tr><th scope="row">${r.when.split(' · ').map((x, i) => (i ? `<span class="ip-muted">${esc(x)}</span>` : esc(x))).join(' ')}</th><td>${r.what}</td><td>${thumb(r)}</td></tr>`).join('')}</tbody></table>` : '';
+  // Место утреннего отчёта — «учреждение — адрес»: учреждение строкой, адрес под ним (пользователь 07.12.2026:
+  // «Займись пожалуйста оформлением и читабельностью»).
+  const placeLi = (x) => {
+    const t = String(x);
+    const i = t.indexOf(' — ');
+    return i > 0 ? `<li><span>${esc(t.slice(0, i))}</span><span class="ip-muted">${esc(t.slice(i + 3))}</span></li>` : `<li><span>${esc(t)}</span></li>`;
+  };
   const when = (r, lateText) => `${esc(reportTime(r.at))}${lateText ? ` <span class="ip-rmark warn">${lateText}</span>` : ''}${r.editedAt ? ` <span class="ip-muted">· изменён ${esc(reportTime(r.editedAt))}</span>` : ''}`;
   const missing = (miss) => `<p class="ip-hint">${miss ? '<span class="ip-rmark off">не сдан</span>' : d.work ? 'Ещё не сдан.' : esc(d.reason || 'Не рабочий день.')}</p>`;
   const m = d.morning;
   const e = d.evening;
   const doneList = e ? (e.done || []).map((id) => assignments.find((a) => a.id === id)).filter(Boolean) : [];
   const body = `
-    <section class="ip-sec"><h3>Утренний отчёт</h3>
+    <section class="ip-sec ip-rep-sec"><h3>Утренний отчёт</h3>
       ${m ? `<div class="ip-dp-line"><span>Сдан</span><span class="ip-dp-v">${when(m, d.late ? `позже ${esc(d.lateFrom)}` : '')}</span></div>
-        <div class="ip-dp-line"><span>Куда</span><span class="ip-dp-v">${(m.places || []).length ? `<ul class="ip-dp-list">${m.places.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '—'}</span></div>
+        <div class="ip-dp-line"><span>Куда</span><span class="ip-dp-v">${(m.places || []).length ? `<ul class="ip-rep-list">${m.places.map(placeLi).join('')}</ul>` : '—'}</span></div>
 ` : missing(d.missingMorning)}
     </section>
-    <section class="ip-sec"><h3>Вечерний отчёт</h3>
+    <section class="ip-sec ip-rep-sec"><h3>Вечерний отчёт</h3>
       ${e ? `<div class="ip-dp-line"><span>Сдан</span><span class="ip-dp-v">${when(e, d.eveningLate ? `сдан ${esc(fmtDate(e.at))}` : '')}</span></div>
-        <div class="ip-dp-line"><span>Осмотрено</span><span class="ip-dp-v">${doneList.length ? `<ul class="ip-dp-list">${doneList.map((a) => { const s = all.get(a.typeId + '|' + a.ocId); return `<li><a href="#" data-ip-dp-open="assign:${esc(a.id)}">${esc(s ? s.title : a.ocId)}</a></li>`; }).join('')}</ul>` : '—'}</span></div>
-        ${(e.partial || []).length ? `<div class="ip-dp-line"><span>Осмотрено частично</span><span class="ip-dp-v"><ul class="ip-dp-list">${e.partial.map((x) => { const a = assignments.find((y) => y.id === x.assignId); const s = a ? all.get(a.typeId + '|' + a.ocId) : null; return `<li>${esc(s ? s.title : '—')}${x.reason ? ` <span class="ip-muted">— ${esc(x.reason)}</span>` : ''}</li>`; }).join('')}</ul></span></div>` : ''}
+        <div class="ip-dp-line"><span>Осмотрено</span><span class="ip-dp-v">${doneList.length ? `<ul class="ip-rep-list">${doneList.map((a) => { const s = all.get(a.typeId + '|' + a.ocId); return `<li><a href="#" class="ip-rep-link" data-ip-dp-open="assign:${esc(a.id)}">${esc(s ? s.title : a.ocId)}</a></li>`; }).join('')}</ul>` : '—'}</span></div>
+        ${(e.partial || []).length ? `<div class="ip-dp-line"><span>Осмотрено частично</span><span class="ip-dp-v"><ul class="ip-rep-list">${e.partial.map((x) => { const a = assignments.find((y) => y.id === x.assignId); const s = a ? all.get(a.typeId + '|' + a.ocId) : null; return `<li>${esc(s ? s.title : '—')}${x.reason ? ` <span class="ip-muted">— ${esc(x.reason)}</span>` : ''}</li>`; }).join('')}</ul></span></div>` : ''}
         ${d.kmBy !== 'odometer' && (e.route || []).length ? `<div class="ip-dp-line"><span>Маршрут</span><span class="ip-dp-v">${esc(e.route.join(' → '))}</span></div>` : ''}
         ${e.note ? `<div class="ip-dp-line"><span>Комментарий</span><span class="ip-dp-v">${esc(e.note)}</span></div>` : ''}` : missing(d.missingEvening)}
     </section>
-    ${odoTable ? `<section class="ip-sec"><h3>Одометр и передвижение${d.transfers ? ` · пересадок ${d.transfers}` : ''}</h3>${odoTable}</section>` : ''}
-    <section class="ip-sec"><h3>Пробег и бензин</h3>
+    ${odoTable ? `<section class="ip-sec ip-rep-sec"><h3>Одометр и передвижение${d.transfers ? ` · пересадок ${d.transfers}` : ''}</h3>${odoTable}</section>` : ''}
+    <section class="ip-sec ip-rep-sec"><h3>Пробег и бензин</h3>
       <div class="ip-dp-line"><span>Пробег</span><span class="ip-dp-v">${d.km === null ? '—' : `<b class="ip-num">${d.km} км</b> <span class="ip-muted">${d.kmBy === 'odometer' ? `по одометру${d.transfers ? `, пересадок ${d.transfers}` : ''}` : d.kmBy === 'taxi' ? 'весь день на такси, по маршруту' : 'по маршруту'}</span>`}</span></div>
       ${d.hours !== null ? `<div class="ip-dp-line"><span>Моточасы</span><span class="ip-dp-v"><b class="ip-num">${esc(String(d.hours).replace('.', ','))} ч</b></span></div>` : ''}
       <div class="ip-dp-line"><span>По дорогам (OSM)</span><span class="ip-dp-v" data-ip-osm-km="${esc(d.person + '|' + d.date)}"><span class="ip-muted">считается…</span></span></div>
-      <div class="ip-dp-line"><span>Литры</span><span class="ip-dp-v">${d.litres === null ? (d.kmBy === 'taxi' ? '<span class="ip-muted">весь день на такси — не считаются</span>' : d.km !== null ? '<span class="ip-muted">расход авто не указан</span>' : '—') : `<b class="ip-num">${d.litres.toLocaleString('ru-RU')} л</b> <span class="ip-muted">${d.km} × ${d.consumption} / 100</span>`}</span></div>
+      <div class="ip-dp-line"><span>Литры</span><span class="ip-dp-v">${d.litres === null ? (d.kmBy === 'taxi' ? '<span class="ip-muted">весь день на такси — не считаются</span>' : d.km !== null ? '<span class="ip-muted">расход авто не указан</span>' : '—') : `<b class="ip-num">${d.litres.toLocaleString('ru-RU')} л</b> <span class="ip-muted">${d.km} км × ${esc(Number(d.consumption).toLocaleString('ru-RU'))} л / 100 км</span>`}</span></div>
       <div class="ip-dp-line"><span>Авто</span><span class="ip-dp-v">${esc(d.car || '—')}${d.fuel ? ` · ${esc(d.fuel)}` : ''}</span></div>
     </section>`;
   return body;
