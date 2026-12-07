@@ -18,7 +18,7 @@ import { esc } from '../../kernel/dom.js';
 import { plural } from '../../kernel/fmt.js';
 import { activityKind } from '../../kernel/inspections.js';
 import {
-  tripsMonth, historyRows, EVENT_LABELS, dayOf, todayIso,
+  tripsMonth, historyRows, EVENT_LABELS, dayOf, todayIso, areaName,
 } from './model.js';
 import {
   PERIOD_UNITS, OI_KINDS, METRICS, statsFor, regionRows, seriesOf, fmtMetric, worseThanMedian, periodText,
@@ -50,7 +50,7 @@ export function calendarHTML(all, person, ym) {
     const open = n || (person && d.inMonth);
     return `<td class="ipc-cal-d ${d.inMonth ? '' : 'out'} ${d.weekend || d.off ? 'we' : ''} ${d.absence ? 'away' : ''} ${d.today ? 'today' : ''} ${n ? 'has' : ''} ${open ? 'open' : ''}"
         ${open ? `tabindex="0" role="button" ${n || acts.length ? `data-ipc-cal="${esc(d.day)}"` : ''} data-ip-dp-open="day:${esc(d.day)}"` : ''} aria-label="${esc(label)}">
-      <span class="ipc-cal-n">${d.n}${d.plan && d.plan.region ? `<span class="ipc-plan" title="${esc(['План месяца', d.plan.region, d.plan.district, d.plan.institutions].filter(Boolean).join(' · '))}">${esc(d.plan.region)}</span>` : ''}</span>
+      <span class="ipc-cal-n">${d.n}${d.plan && d.plan.region ? `<span class="ipc-plan" title="${esc(['План месяца', areaName(d.plan.region), d.plan.district, d.plan.institutions].filter(Boolean).join(' · '))}">${esc(areaName(d.plan.region))}</span>` : ''}</span>
       ${d.absence ? `<span class="ipc-chip k-away" title="${esc(d.off)}${d.absence.note ? ' · ' + esc(d.absence.note) : ''}">${esc(d.off)}</span>` : ''}
       ${acts.map((a) => `<span class="ipc-chip k-act" title="${esc(actText(a))}">${esc(activityKind(a.kind).short)}${a.region ? ` ${esc(a.region)}` : ''}</span>`).join('')}
       ${by.done.length ? `<span class="ipc-chip k-done">${by.done.length} · ОИ ${by.done.reduce((s, t) => s + t.oi, 0)}</span>` : ''}
@@ -196,7 +196,7 @@ function regionsHTML(rows) {
     <div class="icols ip-cols"><div class="ip-scroll"><table class="itbl ip-tbl ipc-rtbl">
       <colgroup><col class="c-name"><col class="c-k"><col class="c-k"><col class="c-k"><col class="c-k"><col class="c-k"></colgroup>
       <thead><tr><th>Область</th><th class="num">Осмотрено объектов</th><th class="num">Осмотрено ОИ</th><th class="num">Ждёт назначения</th><th class="num">Просрочено</th><th class="num">Осмотрщиков</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr><td>${esc(r.region)}</td><td class="num">${r.objects || '—'}</td><td class="num">${r.oi || '—'}</td>
+      <tbody>${rows.map((r) => `<tr><td>${esc(areaName(r.region))}</td><td class="num">${r.objects || '—'}</td><td class="num">${r.oi || '—'}</td>
         <td class="num">${r.waiting || '—'}</td><td class="num ${r.overdue ? 'ip-late' : ''}">${r.overdue || '—'}</td>${!r.people && (r.waiting || r.overdue) ? '<td class="num ip-late" title="Работа в области есть, осмотрщиков нет">0</td>' : `<td class="num">${r.people || '—'}</td>`}</tr>`).join('')}</tbody>
       <tfoot><tr><th scope="row">Итого</th><td class="num">${sum('objects')}</td><td class="num">${sum('oi')}</td><td class="num">${sum('waiting')}</td><td class="num">${sum('overdue')}</td><td class="num"></td></tr></tfoot>
     </table></div></div></section>`;

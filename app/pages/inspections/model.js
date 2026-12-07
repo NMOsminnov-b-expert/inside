@@ -82,11 +82,20 @@ export const regionOf = (s) => eniRegion(s.eni) || s.region || '';
 // просил тебя обьединить Бишкек и Чуй») — одна зона «Бишкек и Чуй». В профиле хранятся обе области; план месяца,
 // сводки по областям и область объекта — как есть.
 const ZONE = { Бишкек: 'Чуй' };
-const ZONE_LABEL = { Чуй: 'Бишкек и Чуй' };
+// Подпись области — полным названием (пользователь 07.12.2026: «области называем областями а не именами городов.
+// Хотя бы обл. приписывай»): в данных область — коротко, по справочнику ЕНИ (kernel/fmt.js ENI_REGIONS), на экране —
+// «Чуйская обл.», «г. Бишкек».
+const AREA_NAME = {
+  Бишкек: 'г. Бишкек', Чуй: 'Чуйская обл.', Ош: 'Ошская обл.', Талас: 'Таласская обл.', Нарын: 'Нарынская обл.',
+  Баткен: 'Баткенская обл.', 'Жалал-Абад': 'Жалал-Абадская обл.', 'Иссык-Куль': 'Иссык-Кульская обл.',
+};
+export const areaName = (r) => AREA_NAME[r] || r || '';
+export const areaNames = (rs) => (rs || []).map(areaName).join(', ');
+const ZONE_LABEL = { Чуй: 'г. Бишкек и Чуйская обл.' };
 export const zoneOf = (r) => ZONE[r] || r || '';
 export const sameZone = (a, b) => !!a && !!b && zoneOf(a) === zoneOf(b);
 // Подпись зоны и её области; зоны списка областей — по порядку первой области зоны.
-export const zoneLabel = (r) => ZONE_LABEL[zoneOf(r)] || zoneOf(r);
+export const zoneLabel = (r) => ZONE_LABEL[zoneOf(r)] || areaName(zoneOf(r));
 export const zoneMembers = (z) => [...Object.keys(ZONE).filter((k) => ZONE[k] === zoneOf(z)), zoneOf(z)];
 export const zoneNames = (regions) => [...new Set(regions.map(zoneOf))];
 // Область объекта подходит осмотрщику: у осмотрщика нет областей или одна из них в той же зоне. Объект без

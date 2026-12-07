@@ -2345,3 +2345,25 @@ body[data-page="inspections"] .ip-rep-sec .ip-odo-th{margin-left:auto}
 body[data-page="inspections"] .ip-rep-sec .ip-num{font-variant-numeric:tabular-nums}
 body[data-page="inspections"] .ip-rep-sec .ip-odo-tbl col.c-when{width:126px}
 body[data-page="inspections"] .ip-rep-sec .ip-odo-tbl col.c-shot{width:84px}
+
+/* Личная карточка — не сливается (пользователь 07.12.2026: «Личная карточка сильно сливается. Надо ее
+   пересмотреть»): заголовок раздела крупно и тёмным, без черты; подписи полей спокойнее; подгруппы раздела
+   (WhatsApp, доверенность, постоянное и временное жильё, отпуска) — на подложке; области — одним столбцом,
+   отмеченная — подсвечена. */
+body[data-page="inspections"] .ip-profile4 .ip-pcol{gap:14px;padding:16px 18px 18px;border-color:var(--line-soft);box-shadow:0 1px 2px rgba(15,23,42,.05)}
+body[data-page="inspections"] .ip-profile4 .ip-pcol h3{font-size:15px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink);
+  padding-bottom:0;margin-bottom:0;border-bottom:0}
+body[data-page="inspections"] .ip-profile4 .ip-pcol .field > label,
+body[data-page="inspections"] .ip-profile4 .ip-flabel{font-weight:500;color:var(--ink-label)}
+body[data-page="inspections"] .ip-psub{margin:0;padding:10px 12px 12px;border:0;border-radius:10px;background:var(--fill-head);
+  display:flex;flex-direction:column;gap:10px;min-width:0}
+body[data-page="inspections"] .ip-psub > legend{float:left;width:100%;padding:0;margin:0;font-size:12.5px;font-weight:700;color:var(--ink)}
+body[data-page="inspections"] .ip-psub > legend + *{clear:both}
+body[data-page="inspections"] .ip-psub .input,
+body[data-page="inspections"] .ip-psub .select{background:var(--panel)}
+body[data-page="inspections"] .ip-psub .ip-warn{margin:0}
+body[data-page="inspections"] .ip-psub .ip-absences li{background:var(--panel)}
+body[data-page="inspections"] .ip-profile4 .ip-reglist{grid-template-columns:minmax(0,1fr);max-height:none;padding:0;border:0;gap:2px}
+body[data-page="inspections"] .ip-profile4 .ip-reglist label{min-height:34px;padding:0 10px;border-radius:8px}
+body[data-page="inspections"] .ip-profile4 .ip-reglist label:has(input:checked){background:var(--blue-50)}
+body[data-page="inspections"] .ip-profile4 .ip-reglist span{white-space:normal}

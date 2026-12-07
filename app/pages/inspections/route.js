@@ -24,7 +24,7 @@ import {
   allAssignments, isLive, eventsOf, profileOf, planOf, workdayOf, activitiesOn, profileNames, deadlineOf, activityKind,
 } from '../../kernel/inspections.js';
 import { registerPersisted, scheduleSave } from '../../kernel/persist.js';
-import { queueBase, regionOf, regionFits, sameZone } from './model.js';
+import { queueBase, regionOf, regionFits, sameZone, areaNames } from './model.js';
 
 // --- нормы осмотра ----------------------------------------------------------
 
@@ -451,7 +451,7 @@ export function recommendAssign(all, people, targets, date = '', { days = 10 } =
     const tripHere = date && activitiesOn(p.name, date).some((a) => a.kind === 'trip' && [...regions].some((r) => sameZone(r, a.region)));
     const regionOk = !regions.size || [...regions].some((r) => regionFits(p.regions, r));
     if (tripHere) reasons.push({ ok: true, text: `командировка: ${[...regions].join(', ')}` });
-    else if (!regionOk) reasons.push({ ok: false, text: 'другая область', tip: `области осмотрщика: ${p.regions.join(', ')}` });
+    else if (!regionOk) reasons.push({ ok: false, text: 'другая область', tip: `области осмотрщика: ${areaNames(p.regions)}` });
     // Уже назначено на этот день — сколько.
     const sameDay = date ? mine.filter((a) => isLive(a) && a.plannedAt === date).length : 0;
     if (sameDay) reasons.push({ ok: true, text: `уже ${sameDay} на ${ddmm(date)}` });

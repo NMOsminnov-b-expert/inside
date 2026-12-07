@@ -17,7 +17,7 @@ import { build } from '../../kernel/router.js';
 import { plural } from '../../kernel/fmt.js';
 import { eventsOf, isLive, profileOf, whatsappLink, dayReport, reportTime, activitiesOn, activityKind, activityKinds, absenceKinds, absenceOn, absenceLabel } from '../../kernel/inspections.js';
 import { ENI_REGIONS } from '../../kernel/fmt.js';
-import { tripsOfDay, stateLabel, isOverdue, EVENT_LABELS, objectContents, earlyDrift } from './model.js';
+import { tripsOfDay, stateLabel, isOverdue, EVENT_LABELS, objectContents, earlyDrift, areaName, areaNames } from './model.js';
 import { earlyOf } from '../../kernel/earlyInspection.js';
 import { inventoryById, progressOf, partLabel } from '../../kernel/inventories.js';
 import { peekResults } from '../../kernel/inspectionResults.js';
@@ -92,7 +92,7 @@ function activitiesHTML(person, day) {
         <optgroup label="Отсутствие">${absenceKinds().map((k) => `<option value="ab:${k.key}">${k.label}</option>`).join('')}</optgroup></select></div>
       <div class="ip-prow">${f('from', 'С', 'date')}${f('to', 'По', 'date')}</div>
       <div class="field" data-ip-act-for="trip move" hidden><label for="ip-act-region">Область</label><select class="select" id="ip-act-region" data-ip-act="region">
-        <option value="">—</option>${Object.values(ENI_REGIONS).map((r) => `<option>${esc(r)}</option>`).join('')}</select></div>
+        <option value="">—</option>${Object.values(ENI_REGIONS).map((r) => `<option value="${esc(r)}">${esc(areaName(r))}</option>`).join('')}</select></div>
       ${f('address', 'Временный адрес жилья', 'text', 'trip').replace('<div class="field" ', '<div class="field" hidden ')}
       ${f('project', 'Проект', 'text', 'partner').replace('<div class="field" ', '<div class="field" hidden ')}
       <div class="ip-prow" data-ip-act-for="partner" hidden>${f('object', 'Объект')}${f('time', 'Время', 'time')}</div>
@@ -185,7 +185,7 @@ function personHTML(p, canBack) {
       <div class="ip-dp-line"><span>Телефон</span><span class="ip-dp-v">${prof.phone ? `<a href="tel:${esc(tel)}">${esc(prof.phone)}</a>` : '<span class="ip-muted">не указан</span>'}</span></div>
       <div class="ip-dp-line"><span>WhatsApp</span><span class="ip-dp-v">${whatsappLink(p.name) ? `<a href="${esc(whatsappLink(p.name))}" target="_blank" rel="noopener">написать</a>` : '<span class="ip-muted">нет номера</span>'}</span></div>
       <div class="ip-dp-line"><span>Почта</span><span class="ip-dp-v">${prof.email ? `<a href="mailto:${esc(prof.email)}">${esc(prof.email)}</a>` : '<span class="ip-muted">не указана</span>'}</span></div>
-      <div class="ip-dp-line"><span>Области</span><span class="ip-dp-v">${esc(p.regions.join(', ') || '—')}${p.derived && p.regions.length ? ' <span class="ip-muted">(по объектам)</span>' : ''}</span></div>
+      <div class="ip-dp-line"><span>Области</span><span class="ip-dp-v">${esc(areaNames(p.regions) || '—')}${p.derived && p.regions.length ? ' <span class="ip-muted">(по объектам)</span>' : ''}</span></div>
     </section>`;
   return shell(esc(p.name), '', body, canBack,
     `<button class="btn btn-ghost btn-sm" data-ip-person="${esc(p.name)}">Открыть карточку</button>

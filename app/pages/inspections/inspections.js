@@ -42,7 +42,7 @@ import { ENI_REGIONS, plural, fmtEni } from '../../kernel/fmt.js';
 import { eniCodesOf } from '../../kernel/eniField.js';
 import {
   summaries, INV_TYPE, isInvRow, assignedRows, inspectorRows, isOverdue, stateLabel, EVENT_LABELS,
-  queueBase, regionFits, sameZone, zoneLabel, todayIso, zoneMembers, zoneNames, freeOiIds, earlyScopeOf, earlyDrift, objectContents, regionOf, districtOf, tripGroups, addrGroups, addrRest, addrKey, dueOf, availability, onSiteContacts, assignedPickOf,
+  queueBase, regionFits, sameZone, zoneLabel, areaName, areaNames, todayIso, zoneMembers, zoneNames, freeOiIds, earlyScopeOf, earlyDrift, objectContents, regionOf, districtOf, tripGroups, addrGroups, addrRest, addrKey, dueOf, availability, onSiteContacts, assignedPickOf,
   QUEUE_FACETS, QUEUE_RANGES, ASSIGNED_FACETS, ASSIGNED_RANGES, applyFilter, facetValues, filterChips, emptyFilter, filterActive,
   reportDayRows, reportTotals, reportDays, accountingSheets, employeeSummary,
 } from './model.js';
@@ -1023,14 +1023,15 @@ export function mountInspections(host) {
       <section class="ip-pcol" aria-labelledby="ip-h-link"><h3 id="ip-h-link">Связь</h3>
         <div class="ip-prow">${field('phone', 'Телефон', 'tel', '+996 555 000 000')}
           ${seg('phoneType', 'Тип телефона', [['android', 'Android'], ['ios', 'iOS']], prof.phoneType)}</div>
-        <div class="field"><label for="ip-c-whatsapp">WhatsApp</label>
+        <fieldset class="ip-psub"><legend>WhatsApp</legend>
+        <div class="field"><label for="ip-c-whatsapp">Номер</label>
           <div class="ip-inbtn"><input class="input" id="ip-c-whatsapp" data-ip-c="whatsapp" type="tel" value="${esc(prof.whatsapp || '')}" placeholder="${esc(prof.phone || '+996 555 000 000')}">
             ${wa ? `<a class="btn btn-ghost btn-sm" href="${esc(wa)}" target="_blank" rel="noopener" data-ip-wa-chat title="Открыть чат в WhatsApp">Чат</a>`
               : '<button type="button" class="btn btn-ghost btn-sm" data-ip-wa-none>Чат</button>'}</div></div>
-        <div class="ip-prow">${field('email', 'Почта', 'email')}${field('device', 'Устройство')}</div>
-        <div class="field"><label for="ip-c-waGroup">Группа WhatsApp области</label>
+        <div class="field"><label for="ip-c-waGroup">Группа области</label>
           <div class="ip-inbtn"><input class="input" id="ip-c-waGroup" data-ip-c="waGroup" value="${esc(prof.waGroup || '')}" placeholder="https://chat.whatsapp.com/…">
-            ${/^https?:\/\//.test(prof.waGroup || '') ? `<a class="btn btn-ghost btn-sm" href="${esc(prof.waGroup)}" target="_blank" rel="noopener" title="Открыть группу в WhatsApp">Группа</a>` : ''}</div></div>
+            ${/^https?:\/\//.test(prof.waGroup || '') ? `<a class="btn btn-ghost btn-sm" href="${esc(prof.waGroup)}" target="_blank" rel="noopener" title="Открыть группу в WhatsApp">Группа</a>` : ''}</div></div></fieldset>
+        <div class="ip-prow">${field('email', 'Почта', 'email')}${field('device', 'Устройство')}</div>
       </section>
       <section class="ip-pcol" aria-labelledby="ip-h-work"><h3 id="ip-h-work">Работа и документы</h3>
         <div class="field" data-ip-cwrap="manager"><label for="ip-c-manager">Ответственное лицо</label>
@@ -1040,18 +1041,21 @@ export function mountInspections(host) {
           <ul class="ip-mlog">${[...prof.managerLog].reverse().map((x) => `<li>${esc(fmtDate(x.at))} · ${esc(x.from)} → <b>${esc(x.to)}</b>${x.by ? ` <span class="ip-sub">передал ${esc(x.by)}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
         <div class="ip-prow">${seg('fired', 'Статус', [['', 'Работает'], ['1', 'Уволен']], prof.fired ? '1' : '')}
           ${field('firedDate', 'Дата увольнения', 'date', '', !prof.fired)}</div>
-        <div class="ip-prow">${field('poaNumber', 'Доверенность №')}${field('poaUntil', 'Доверенность до', 'date')}</div>
-        ${poa !== null && poa <= 14 ? `<p class="ip-warn ${poa < 0 ? 'off' : ''}" role="status">${poa < 0 ? `Доверенность истекла ${-poa} дн. назад` : poa === 0 ? 'Доверенность истекает сегодня' : `До окончания доверенности ${poa} дн.`}</p>` : ''}
+        <fieldset class="ip-psub"><legend>Доверенность</legend>
+        <div class="ip-prow">${field('poaNumber', 'Номер')}${field('poaUntil', 'Действует до', 'date')}</div>
+        ${poa !== null && poa <= 14 ? `<p class="ip-warn ${poa < 0 ? 'off' : ''}" role="status">${poa < 0 ? `Доверенность истекла ${-poa} дн. назад` : poa === 0 ? 'Доверенность истекает сегодня' : `До окончания доверенности ${poa} дн.`}</p>` : ''}</fieldset>
         ${seg('cadastre', 'Доступ в кадастр', [['1', 'Есть'], ['', 'Нет']], prof.cadastre ? '1' : '')}
       </section>
       <section class="ip-pcol" aria-labelledby="ip-h-pers"><h3 id="ip-h-pers">Личное и жильё</h3>
         <div class="ip-prow">${field('birthDate', 'Дата рождения', 'date')}${field('startDate', 'Работает с', 'date')}</div>
-        ${field('homeAddress', 'Адрес жилья')}
-        ${field('homeGps', 'Координаты жилья', 'text', 'широта, долгота')}
-        ${field('tempAddress', 'Временный адрес жилья')}
-        ${field('tempGps', 'Координаты временного жилья', 'text', 'широта, долгота')}
+        <fieldset class="ip-psub"><legend>Постоянное жильё</legend>
+        ${field('homeAddress', 'Адрес')}
+        ${field('homeGps', 'Координаты', 'text', 'широта, долгота')}</fieldset>
+        <fieldset class="ip-psub"><legend>Временное жильё</legend>
+        ${field('tempAddress', 'Адрес')}
+        ${field('tempGps', 'Координаты', 'text', 'широта, долгота')}
+        <div class="ip-prow">${field('tempFrom', 'С', 'date')}${field('tempTo', 'По', 'date')}</div></fieldset>
         <p class="ip-hint">Точку жилья можно поставить щелчком по карте маршрута.</p>
-        <div class="ip-prow">${field('tempFrom', 'Временный адрес с', 'date')}${field('tempTo', 'по', 'date')}</div>
         ${field('note', 'Примечание')}
         ${cf.map(cfInput).join('')}
       </section>
@@ -1062,7 +1066,7 @@ export function mountInspections(host) {
             .sort((x, y) => y[1] - x[1] || zoneLabel(x[0]).localeCompare(zoneLabel(y[0]), 'ru'))
             .map(([z, n]) => `<li><label><input type="checkbox" data-ip-c-region value="${esc(z)}" ${prof.regions.some((r) => sameZone(r, z)) ? 'checked' : ''}>
               <span>${esc(zoneLabel(z))}</span><b title="Объектов назначено за всё время">${n || ''}</b></label></li>`).join('')}</ul>
-          ${!prof.regions.length && p.regions.length ? `<p class="ip-hint">Не отмечены. По объектам — ${esc(p.regions.join(', '))}</p>` : ''}</div>
+          ${!prof.regions.length && p.regions.length ? `<p class="ip-hint">Не отмечены. По объектам — ${esc(areaNames(p.regions))}</p>` : ''}</div>
       </section>
       <section class="ip-pcol" aria-labelledby="ip-h-sched"><h3 id="ip-h-sched">График и отсутствия</h3>
         <div class="field"><span class="ip-flabel" id="ip-c-days-l">Рабочие дни</span>
@@ -1070,7 +1074,7 @@ export function mountInspections(host) {
         <div class="ip-prow"><div class="field"><label for="ip-c-from">Начало дня</label><input class="input" id="ip-c-from" type="time" data-ip-c-time="from" value="${esc(prof.schedule.from)}"></div>
           <div class="field"><label for="ip-c-to">Конец дня</label><input class="input" id="ip-c-to" type="time" data-ip-c-time="to" value="${esc(prof.schedule.to)}"></div></div>
         <p class="ip-hint">Утренний отчёт позже начала дня — поздний выезд; вечерний — к концу дня.</p>
-        <h4>Отпуска и выходные</h4>
+        <fieldset class="ip-psub"><legend>Отпуска и выходные</legend>
         ${prof.absences.length ? `<ul class="ip-absences">${prof.absences.map((ab) => `<li class="${(ab.to || ab.from) < today ? 'past' : ''}">
             <i class="k-away">${esc(absenceLabel(ab.kind))}</i>
             <span class="ip-ab-dates">${esc(fmtD(ab.from))}${ab.to && ab.to !== ab.from ? ` — ${esc(fmtD(ab.to))}` : ''}</span>
@@ -1086,7 +1090,7 @@ export function mountInspections(host) {
             <div class="field"><label for="ip-ab-to">По</label><input class="input" id="ip-ab-to" type="date" data-ip-ab="to"></div></div>
           <div class="field"><label for="ip-ab-note">Примечание</label><input class="input" id="ip-ab-note" data-ip-ab="note"></div>
           <div class="ip-profile-act"><span class="ip-err" data-ip-ab-err role="alert"></span><button class="btn btn-ghost btn-sm" data-ip-ab-add>Добавить</button></div>
-        </div>
+        </div></fieldset>
       </section>
     </div></div>
     <div class="ip-profile-bar" data-ip-c-bar hidden role="region" aria-label="Несохранённые изменения">
@@ -1168,7 +1172,7 @@ export function mountInspections(host) {
             ${/^https?:\/\//.test(prof.waGroup || '') ? `<a href="${esc(prof.waGroup)}" target="_blank" rel="noopener" class="ip-cc ip-wa" title="Группа WhatsApp области">Группа WhatsApp</a>` : ''}
             ${(() => { const d = poaDaysLeft(me.name); return d !== null && d <= 14 ? `<span class="ip-badge ${d < 0 ? 'off' : 'away'}">${d < 0 ? 'доверенность истекла' : `доверенность: ${d} дн.`}</span>` : ''; })()}
             ${prof.email ? `<a class="ip-cc" href="mailto:${esc(prof.email)}">${esc(prof.email)}</a>` : '<span class="ip-cc ip-muted">почта не указана</span>'}
-            <span class="ip-cc">${esc(me.regions.join(', ') || 'область не указана')}${me.derived && me.regions.length ? ' <span class="ip-muted">(по объектам)</span>' : ''}</span></p></div>
+            <span class="ip-cc">${esc(areaNames(me.regions) || 'область не указана')}${me.derived && me.regions.length ? ' <span class="ip-muted">(по объектам)</span>' : ''}</span></p></div>
         ${onRoute
     // На «Маршруте» счётчики и «Назначить объекты» не повторяются: они в списке слева и в карточке (пользователь
     // 24.11.2026: «идет дублирование»); управление днём — сразу под шапкой («панели ниже перенести наверх»).
@@ -1519,7 +1523,7 @@ export function mountInspections(host) {
   // его свободными днями; никого — только предупреждение.
   const ddmm = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
   function farHTML(f) {
-    const where = f.regions.length ? f.regions.join(', ') : 'Область плана';
+    const where = f.regions.length ? areaNames(f.regions) : 'Область плана';
     const head = `<p class="ip-warn">${esc(where)}: в день с возвращением не укладывается — до ближайшего объекта ${f.km} км, ≈ ${dur(f.min)} в одну сторону.</p>`;
     if (!f.closer.length) return head + '<p class="ip-hint">Осмотрщиков, у которых этот круг укладывается в день, нет.</p>';
     return head + `<ul class="ip-hint ip-far">${f.closer.map((c) => `<li><b>${esc(c.name)}</b> — ${c.km} км от дома до ближайшего объекта; ${c.days.length
@@ -1657,7 +1661,7 @@ export function mountInspections(host) {
       ${r.far ? farHTML(r.far) : ''}
       <div class="ip-route">
         <div class="ip-route-side">
-          <div class="ip-stops-head"><b class="ip-route-day">${esc(wd)}, ${day}${r.regions.length ? ` · ${esc(r.regions.join(', '))}` : ''}</b>
+          <div class="ip-stops-head"><b class="ip-route-day">${esc(wd)}, ${day}${r.regions.length ? ` · ${esc(areaNames(r.regions))}` : ''}</b>
             ${fixed.length ? `<span class="ip-route-sum">выезд <b>${r.start}</b> · объектов <b>${fixed.length}</b> · <b>${r.km}</b> км · в пути <b>${dur(r.driveMin)}</b></span>` : ''}</div>
           <ol class="ip-stops">
             ${fixed.length ? `${homeRow(`Выезд в ${r.start}`)}${fixed.map(({ x, i }) => fixedRow(x, i)).join('')}${homeRow('Возвращение', `<span class="ip-stop-leg">+${r.back.min} мин · ${km(r.back.km)} км</span>`)}`
@@ -1975,7 +1979,7 @@ export function mountInspections(host) {
           const cell = (k, attrs = '') => `<input class="input" data-ip-plan="${iso}" data-k="${k}" data-r="${i}" value="${esc(p[k] || '')}" ${attrs}>`;
           return `<tr class="${iso < todayD ? 'ip-off' : ''} ${iso === todayD ? 'cur' : ''}">
             <td class="num"><span class="ip-wd">${WD[new Date(iso + 'T00:00:00').getDay()]}</span> ${esc(fmtDate(iso))}</td>
-            <td><select class="select" data-ip-plan="${iso}" data-k="region" data-r="${i}" aria-label="Область ${esc(fmtDate(iso))}"><option value=""></option>${regions.map((r) => `<option ${p.region === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></td>
+            <td><select class="select" data-ip-plan="${iso}" data-k="region" data-r="${i}" aria-label="Область ${esc(fmtDate(iso))}"><option value=""></option>${regions.map((r) => `<option value="${esc(r)}" ${p.region === r ? 'selected' : ''}>${esc(areaName(r))}</option>`).join('')}</select></td>
             <td>${cell('district', `aria-label="Район ${esc(fmtDate(iso))}"`)}</td>
             <td>${cell('institutions', `aria-label="Учреждения ${esc(fmtDate(iso))}"`)}</td>
             <td>${cell('note', `aria-label="Примечание ${esc(fmtDate(iso))}"`)}</td>
@@ -2019,7 +2023,7 @@ export function mountInspections(host) {
   // Слой «План»: объектов на день, доля рабочего дня, область из плана месяца. Слой «Факт»: сданы ли утренний
   // и вечерний отчёты, пробег — по прошедшим дням. Отмечены объекты очереди — подходящие клетки выделены
   // (место и время дня, fitsDay), щелчок по клетке назначает; без отметок — «День осмотрщика» справа.
-  const regionShort = (r) => String(r || '').replace(/\s*область$/i, '').replace(/^г\.\s*/, '');
+  const regionShort = (r) => String(r || '').replace(/\s*(область|обл\.)$/i, '').replace(/^г\.\s*/, '');
   function loadBoardHTML(list) {
     if (!list.length) return '<p class="ip-hint ip-empty">В срезе нет осмотрщиков — измените «Мои / Все» или область.</p>';
     const fact = factNorms(all);
@@ -2036,7 +2040,7 @@ export function mountInspections(host) {
       const key = p.name + '|' + d.day;
       const on = selKey === key;
       const plan = planOf(p.name, d.day);
-      const planTag = plan && plan.region ? `<i class="ip-ld-plan" title="План месяца: ${esc([plan.region, plan.district].filter(Boolean).join(', '))}">${esc(regionShort(plan.region))}</i>` : '';
+      const planTag = plan && plan.region ? `<i class="ip-ld-plan" title="План месяца: ${esc([areaName(plan.region), plan.district].filter(Boolean).join(', '))}">${esc(regionShort(areaName(plan.region)))}</i>` : '';
       const drop = `data-ip-load="${esc(key)}" aria-pressed="${on}"`;
       if (d.off) {
         return `<td class="ip-ld is-off ${on ? 'on' : ''}"><button type="button" class="ip-ld-b" ${drop}
@@ -3291,7 +3295,7 @@ export function mountInspections(host) {
   function pdayOf(name, day) {
     const plan = planOf(name, day);
     const w = workdayOf(name, day);
-    return { kind: 'pday', name, date: day, plan: plan ? [plan.region, plan.district].filter(Boolean).join(', ') : '', off: w.ok ? '' : w.reason };
+    return { kind: 'pday', name, date: day, plan: plan ? [areaName(plan.region), plan.district].filter(Boolean).join(', ') : '', off: w.ok ? '' : w.reason };
   }
   function urlOf() {
     const q = [['s', view.section]];
