@@ -356,8 +356,8 @@ export function historyHTML(all, f, current, limit) {
       <h3 class="ipc-day-h">${esc(dayTitle(day))} <span>${list.length}</span></h3>
       <ul>${list.map(({ e, s }) => `<li class="ipc-ev ${current === rowKey(e) ? 'cur' : ''} ${isNew(e) ? 'is-new' : ''}" data-ip-row="${esc(rowKey(e))}">
         <time datetime="${esc(e.at)}" title="${esc(new Date(e.at).toLocaleString('ru-RU'))}">${fmtTime(e.at)}</time>
-        <span class="ipc-ev-who">${esc(e.person)}</span>
-        <span class="ipc-ev-what k-${esc(e.kind)}">${esc(eventText(e))}${e.who && e.who !== e.person ? `<i class="ipc-ev-by" title="Кто сделал"> · ${esc(e.who)}</i>` : ''}</span>
+        <span class="ipc-ev-who">${esc(e.person || e.who || '')}</span>
+        <span class="ipc-ev-what k-${esc(e.kind)}">${esc(eventText(e))}${e.person && e.who && e.who !== e.person ? `<i class="ipc-ev-by" title="Кто сделал"> · ${esc(e.who)}</i>` : ''}</span>
         <span class="ipc-ev-obj">${esc(s.title)}</span>
       </li>`).join('')}</ul>
     </section>`).join('')}
