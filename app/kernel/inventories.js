@@ -195,6 +195,46 @@ export function conflictsOf(invId) {
   return inv ? inv.items.map((it) => ({ item: it, mark: markOf(invId, it.id) })).filter((x) => x.mark && x.mark.conflict) : [];
 }
 
+// Разбор разных отметок ЦОД (ответ пользователя 08.12.2026 «разбирает ЦОД»): верна последняя отметка (pick 'now')
+// или прежняя (pick 'was' — её отметка и состояние становятся отметкой позиции). Расхождение снимается; в журнале
+// отметок — кто и чью отметку признал верной, в отметке — resolved (кто, когда, чья).
+// ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: разбор — право ЦОД, журнал — с временем сервера.
+export function resolveConflict(invId, itemId, pick, { by = '' } = {}) {
+  const k = mk(invId, itemId);
+  const cur = ownMark(k);
+  if (!cur || !cur.conflict) return null;
+  const c = cur.conflict;
+  const at = new Date().toISOString();
+  const next = { ...cur };
+  if (pick === 'was') Object.assign(next, { state: c.state, cond: c.cond });
+  const whose = pick === 'was' ? c.by : cur.by;
+  delete next.conflict;
+  next.resolved = { by, at, whose, other: pick === 'was' ? { by: cur.by, state: cur.state || '', cond: cur.cond || '' } : { by: c.by, state: c.state, cond: c.cond } };
+  next.log = [...(cur.log || []), { by, at, state: next.state || '', cond: next.cond || '', resolved: whose }].slice(-20);
+  marks.set(k, next);
+  scheduleSave();
+  return next;
+}
+
+// Вернуть расхождение (отмена разбора): отметка — как до разбора, расхождение снова ждёт ЦОД.
+export function unresolveConflict(invId, itemId) {
+  const k = mk(invId, itemId);
+  const cur = ownMark(k);
+  if (!cur || !cur.resolved) return null;
+  const r = cur.resolved;
+  const next = { ...cur };
+  if (r.whose !== cur.by) {
+    // Признана прежняя: последняя отметка была r.other, прежняя — текущая.
+    next.conflict = { by: r.whose, state: cur.state || '', cond: cur.cond || '', at: '' };
+    Object.assign(next, { state: r.other.state, cond: r.other.cond });
+  } else next.conflict = { by: r.other.by, state: r.other.state, cond: r.other.cond, at: '' };
+  delete next.resolved;
+  next.log = (cur.log || []).slice(0, -1);
+  marks.set(k, next);
+  scheduleSave();
+  return next;
+}
+
 // Деление описи между осмотрщиками (тот же ответ: «деление по позициям, приоритетам и т.д. В том
 // числе по ответам описей от учреждений — учреждение может поделить нормализованную опись по
 // своим отделам»). Часть — { by, values }: by 'all' | 'priority' | 'list' | 'dept' | 'range'
@@ -272,6 +312,19 @@ export function addExtra(invId, { name, comment = '' }, { by = '', assignId = ''
   const list = extras.get(invId) || [];
   const x = { id: 'ex-' + Date.now().toString(36) + '-' + (++seq), name: String(name || '').trim() || 'Без названия', comment, by, assignId, at: new Date().toISOString(), photos: [] };
   extras.set(invId, [...list, x]);
+  scheduleSave();
+  return x;
+}
+
+// Разбор «Нет в описи» ЦОД (ответ пользователя 08.12.2026 «разбирает ЦОД»): взятое в карточку механизмов
+// определяется самой карточкой (единица со ссылкой src.extra — modules/mechanisms/fromInventory.js), здесь хранится
+// только отклонение с причиной; reason пустой — отклонение снимается.
+export function rejectExtra(invId, extraId, reason, { by = '' } = {}) {
+  const x = extrasOf(invId).find((e) => e.id === extraId);
+  if (!x) return null;
+  const why = String(reason || '').trim();
+  if (why) x.rejected = { reason: why, by, at: new Date().toISOString() };
+  else delete x.rejected;
   scheduleSave();
   return x;
 }

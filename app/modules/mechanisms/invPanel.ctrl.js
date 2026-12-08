@@ -1,7 +1,10 @@
 // Блок «Опись» карточки ОЦ механизмов — обработчики (разметка и смысл — invPanel.view.js).
 import { allRecords, createRecord } from './records.js';
-import { takeItems, splitItems } from './fromInventory.js';
+import { takeItems, splitItems, takeExtra } from './fromInventory.js';
 import { invState, invRows } from './invPanel.view.js';
+import { resolveConflict, unresolveConflict, extrasOf, rejectExtra } from '../../kernel/inventories.js';
+import { session } from '../../kernel/session.js';
+import { toast } from '../../kernel/toast.js';
 
 const STORE = { allRecords, createRecord };
 
@@ -71,4 +74,46 @@ export function bindInvPanel(ctx) {
       ctx.toast(`Новая карточка: ${(card.mech.mechanisms || []).length} поз.`, 'ok');
     };
   }
+
+  // Разные отметки: ЦОД признаёт верной одну из двух (ответ 08.12.2026 «разбирает ЦОД»); отмена — из уведомления.
+  const me = () => session.state.person || '';
+  s.$$('[data-mi-conf]').forEach((b) => b.onclick = () => {
+    const itemId = b.dataset.miConf;
+    const m = resolveConflict(st.invId, itemId, b.dataset.pick, { by: me() });
+    if (!m) return;
+    redraw();
+    toast(`Верна отметка: ${m.resolved.whose || '—'}`, 'ok', { action: { label: 'Отменить', run: () => { unresolveConflict(st.invId, itemId); redraw(); } } });
+  });
+
+  // «Нет в описи»: в эту карточку или отклонить с причиной.
+  const extra = (id) => extrasOf(st.invId).find((x) => x.id === id);
+  s.$$('[data-mi-ex-take]').forEach((b) => b.onclick = () => {
+    if (!takeExtra(STORE, ctx.rec, st.invId, extra(b.dataset.miExTake))) return;
+    redraw();
+    ctx.toast('Предмет взят в карточку', 'ok');
+  });
+  s.$$('[data-mi-ex-rej]').forEach((b) => b.onclick = async () => {
+    st.rejecting = b.dataset.miExRej;
+    await redraw();
+    const f = s.$('[data-mi-ex-why]');
+    if (f) f.focus();
+  });
+  const rejCancel = s.$('[data-mi-ex-rej-cancel]');
+  if (rejCancel) rejCancel.onclick = () => { st.rejecting = ''; redraw(); };
+  const rejGo = s.$('[data-mi-ex-rej-go]');
+  if (rejGo) {
+    const why = s.$('[data-mi-ex-why]');
+    const go = () => {
+      const text = why ? why.value.trim() : '';
+      if (!text) { if (why) why.focus(); return; }
+      const id = rejGo.dataset.miExRejGo;
+      rejectExtra(st.invId, id, text, { by: me() });
+      st.rejecting = '';
+      redraw();
+      toast('Предмет отклонён', 'ok', { action: { label: 'Отменить', run: () => { rejectExtra(st.invId, id, ''); redraw(); } } });
+    };
+    rejGo.onclick = go;
+    if (why) why.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+  }
+  s.$$('[data-mi-ex-back]').forEach((b) => b.onclick = () => { rejectExtra(st.invId, b.dataset.miExBack, ''); redraw(); });
 }

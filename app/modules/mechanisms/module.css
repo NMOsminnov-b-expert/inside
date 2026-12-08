@@ -224,6 +224,22 @@ body .mu-stack .mu-inv-acts .isearch-clear{position:static;margin-left:auto}
 body .mu-stack .mu-inv-tbl td{vertical-align:top}
 body .mu-stack .mu-inv-tbl td a{display:block;color:var(--blue-700)}
 body .mu-stack .mu-inv-dim{color:var(--muted)}
+/* Разные отметки двух осмотрщиков и предметы «Нет в описи» — разбор ЦОД (ответ 08.12.2026). */
+body .mu-stack .mu-inv-conf{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:600;
+  background:var(--amber-50);color:var(--amber-700);border:1px solid var(--amber-100)}
+body .mu-stack .mu-inv-crow td{padding-top:0;border-top:0}
+body .mu-stack .mu-inv-cmark{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 8px;margin-bottom:4px;
+  border-radius:8px;background:var(--amber-50);font-size:12.5px}
+body .mu-stack .mu-inv-exs{margin-top:14px}
+body .mu-stack .mu-inv-exs ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+body .mu-stack .mu-inv-ex{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:8px 10px;
+  border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+body .mu-stack .mu-inv-ex-tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+body .mu-stack .mu-inv-ex-tx small{font-size:12px}
+body .mu-stack .mu-inv-ex-st{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;font-size:12.5px}
+body .mu-stack .mu-inv-ex-st a{color:var(--blue-700);max-width:220px}
+body .mu-stack .mu-inv-rej{display:flex;align-items:center;gap:6px}
+body .mu-stack .mu-inv-rej .input{width:220px}
 
 /* «Прикрепить к ОЦ» (attach.js) — окно у кнопки, висит в body, вне .mu-stack */
 .mu-att-pop .mu-hint{margin:0;color:var(--muted);font-size:12px}

@@ -306,6 +306,11 @@ function whyNoFields(unit) {
 const fromInv = (unit) => !!(unit && unit.src && unit.src.invId);
 const lockAttr = (unit) => (fromInv(unit) ? ' readonly aria-readonly="true" title="Из описи — не правится в карточке"' : '');
 function srcHTML(unit) {
+  // Предмет «Нет в описи», взятый ЦОД в карточку (fromInventory.js takeExtra): в описи строки нет — поля правятся.
+  if (unit && unit.src && unit.src.extra) {
+    const inv = inventoryById(unit.src.extra.invId);
+    return `<p class="mu-hint mu-src" data-mu-src>Нет в описи: ${esc(inv ? inv.title : unit.src.extra.invId)}</p>`;
+  }
   if (!fromInv(unit)) return '';
   const inv = inventoryById(unit.src.invId);
   const it = inv && inv.items.find((x) => x.id === unit.src.itemId);

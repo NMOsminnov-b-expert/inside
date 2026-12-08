@@ -199,6 +199,30 @@ export function takeItems(store, rec, invId, itemIds) {
   return { added, moved };
 }
 
+// --- «Нет в описи» ------------------------------------------------------------
+// Предмет, найденный на месте сверх описи (kernel/inventories.js addExtra), ЦОД берёт в карточку (ответ пользователя
+// 08.12.2026 «разбирает ЦОД»): новая единица с наименованием и комментарием осмотрщика. В описи такого предмета нет,
+// поэтому поля единицы правятся (src.extra, а не src.invId — не «из описи»). Где он сейчас — по ссылке в единице:
+// убрали единицу из карточки — предмет снова ждёт разбора.
+export function extraCards(store, invId) {
+  const out = new Map();
+  store.allRecords().forEach((r) => ((r.mech || {}).mechanisms || []).forEach((u) => {
+    if (u.src && u.src.extra && u.src.extra.invId === invId) out.set(u.src.extra.id, r);
+  }));
+  return out;
+}
+
+export function takeExtra(store, rec, invId, x) {
+  if (!x || extraCards(store, invId).has(x.id)) return null;
+  if (!rec.mech) rec.mech = { mechanisms: [] };
+  const unit = createUnit({ name: x.name || '', qty: '1', comment: x.comment || '', src: { extra: { invId, id: x.id } } });
+  putUnit(rec, { unit });
+  syncMechName(rec.mech);
+  rec.updatedAt = localIso();
+  scheduleSave();
+  return unit;
+}
+
 // Выделить позиции в новую карточку «Осмотрен» того же учреждения; возвращает новую запись.
 export function splitItems(store, rec, invId, itemIds) {
   const card = store.createRecord();
