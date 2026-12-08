@@ -18,6 +18,7 @@ import { registerPersisted, scheduleSave } from './persist.js';
 import { session } from './session.js';
 import { getType } from './registry.js';
 import { esc } from './dom.js';
+import { toast } from './toast.js';
 import { assignmentsOf, createCadRequest, cadRequest, allCadRequests, cadResultLabel, changed } from './inspections.js';
 import { cardDocs, pendingDocsOf, setDocRequestCard } from './partyDocs.js';
 import { DOC_PAGES, pagesOf, pageOf } from './docPages.js';
@@ -26,6 +27,7 @@ export const DOC_REQ_STATES = [
   { key: 'review', label: 'На проверке у регионала', tone: 'amber' },
   { key: 'approved', label: 'Подтверждён — ушёл на осмотр', tone: 'green' },
   { key: 'rejected', label: 'Отклонён регионалом', tone: 'red' },
+  { key: 'withdrawn', label: 'Отозван ЦОД', tone: 'gray' },
 ];
 export const docReqStateOf = (k) => DOC_REQ_STATES.find((x) => x.key === k) || DOC_REQ_STATES[0];
 
@@ -163,6 +165,17 @@ export function rejectDocRequest(id, reason) {
   return r;
 }
 
+// Отозвать запрос, пока он у регионала (проверка жизненного цикла 08.12.2026: «Кроме карточки в архиве все правим»):
+// составивший ЦОД передумал — регионал его больше не видит. back — вернуть отозванный на проверку (отмена).
+export function withdrawDocRequest(id, back = false) {
+  const r = docRequest(id);
+  if (!r || r.state !== (back ? 'withdrawn' : 'review')) return null;
+  r.state = back ? 'review' : 'withdrawn';
+  r.log.push({ at: now(), by: me(), kind: back ? 'unwithdraw' : 'withdraw' });
+  changed();
+  return r;
+}
+
 // Ход подтверждённого запроса по строкам — по строкам запроса «Документы на месте».
 export function docReqRowsState(r) {
   const cad = r && r.cadId ? cadRequest(r.cadId) : null;
@@ -275,7 +288,8 @@ export function docRequestCardHTML(typeId, rec) {
     const st = docReqStateOf(r.state);
     const rows = r.state === 'approved' ? docReqRowsState(r) : r.rows.map((x) => ({ row: x, label: '' }));
     return `<div class="dq-req" data-dq-req="${esc(r.id)}"><div class="dq-req-h"><b>Запрос № ${esc(String(r.no))}</b>
-      <span class="dq-st dq-${st.tone}">${esc(st.label)}</span><small>${esc(dateRu(String(r.at).slice(0, 10)))}${r.by ? ' · ' + esc(r.by) : ''}</small></div>
+      <span class="dq-st dq-${st.tone}">${esc(st.label)}</span><small>${esc(dateRu(String(r.at).slice(0, 10)))}${r.by ? ' · ' + esc(r.by) : ''}</small>
+      ${r.state === 'review' ? `<button type="button" class="pd-act dq-withdraw" data-dq-withdraw="${esc(r.id)}">Отозвать</button>` : ''}</div>
       ${r.reason ? `<p class="dq-why">Причина: ${esc(r.reason)}</p>` : ''}
       <ul class="dq-rows">${rows.map(({ row, label, scanKey }) => `<li><span>${esc(docReqRowLabel(row))}${row.party ? ` <small>· ${esc(row.party.name || '')}</small>` : ''}</span>
         ${label ? `<span class="dq-row-st">${esc(label)}</span>` : ''}
@@ -341,6 +355,13 @@ export function bindDocRequestCard(ctx, typeId, rec) {
     const d = pageDocsOf(rec)[0];
     u().rows.push(rowOf(d ? { kind: 'page', ref: d.key, refName: d.doc.name || '', type: d.doc.type, date: d.doc.date || '' } : { kind: 'page', type: '' }));
     ctx.render();
+  });
+  on('[data-dq-withdraw]', (b) => {
+    const id = b.dataset.dqWithdraw;
+    const r = withdrawDocRequest(id);
+    if (!r) return;
+    ctx.render();
+    toast(`Запрос № ${r.no} отозван`, 'ok', { action: { label: 'Отменить', run: () => { withdrawDocRequest(id, true); ctx.render(); } } });
   });
   on('[data-dq-del]', (b) => { read(); u().rows.splice(+b.dataset.dqDel, 1); ctx.render(); });
   on('[data-dq-send]', () => {
