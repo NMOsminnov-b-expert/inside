@@ -4168,7 +4168,14 @@ export function mountInspections(host) {
   scope.on('click', '[data-ip-dq-goto]', (e, b) => { view.section = 'today'; view.todaySec = 'dq'; view.todayF = null; view.q = ''; todayOpen = b.dataset.ipDqGoto; detail = []; resetList(); render(); });
   // Запрос ЦОД или перенос — форма разбора у открытой строки, остальные строкой.
   scope.on('click', '[data-ip-today-open]', (e, b) => { todayOpen = b.dataset.ipTodayOpen; redraw(); });
-  scope.on('click', '[data-ip-today-day]', (e, b) => { nav({ section: 'assign' }); openPday(b.dataset.ipTodayDay, todayD); });
+  // Осмотрщик из «Дел на сегодня» — «Назначено» именно этого человека (раньше оставался выбранный там прежде:
+  // пользователь 08.12.2026 «открывает не того осмотрщика») и его день справа.
+  scope.on('click', '[data-ip-today-day]', (e, b) => {
+    const name = b.dataset.ipTodayDay;
+    reassignGroup = ''; checked.clear();
+    nav({ section: 'assign', tab: 'assigned', aPerson: name, q: '' });
+    openPday(name, todayD);
+  });
   scope.on('click', '[data-ip-move-ok]', (e, b) => { decideMove(b.dataset.ipMoveOk, true); toast('Перенос разрешён', 'ok'); redraw(); });
   // Отказ — с обязательной причиной (пользователь 09.11.2026: «Да, обязательна»): поле прямо в строке, без окна.
   // Запросы ЦОД на проверке: строки — из полей на месте; правка сохраняется при смене поля.
