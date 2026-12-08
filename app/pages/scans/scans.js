@@ -51,7 +51,7 @@ const splitHTML = (kind) => (kind === 'list'
   : `<div class="sc-split sc-split-side" role="separator" aria-orientation="vertical" tabindex="0" data-sc-split="side" aria-label="Ширина полей разбора"
       aria-valuemin="${SIDE_MIN}" aria-valuemax="${SIDE_MAX}" aria-valuenow="${Math.round(sizes.side)}" title="Перетащите, чтобы изменить ширину; двойной щелчок — как было"></div>`);
 
-const SRC_LABEL = { 'осмотр': 'Осмотр', 'опись': 'Опись', 'кадастр': 'Кадастр' };
+const SRC_LABEL = Object.fromEntries(SCAN_SOURCES.map((x) => [x.key, x.label]));
 // Перечень видов документов, если справочник типа ОЦ ещё не заведён.
 const DOC_TYPES_FALLBACK = ['Техпаспорт', 'ПУД', 'Гос. акт на землю', 'Акт осмотра', 'Фото', 'Прочее'];
 const WHO = [['me', 'Мне'], ['all', 'Все']];

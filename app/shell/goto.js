@@ -14,19 +14,20 @@
 import { $, esc } from '../kernel/dom.js';
 import { sortedTypes } from '../kernel/registry.js';
 import { build, MENU_HREF, DOCS_HREF, DICTS_HREF, INST_HREF, OSMOTR_HREF, INSPECTIONS_HREF, SCANS_HREF, ARCHIVE_HREF } from '../kernel/router.js';
-import { profileNames } from '../kernel/inspections.js';
+import { profileNames, CAD_KADASTR_ON } from '../kernel/inspections.js';
 import { scanQueue } from '../kernel/scanQueue.js';
 
 const SECTIONS = [
   ['Недвижимое', 'реестр объектов оценки', MENU_HREF, 'реестр главная ОЦ объекты оценки здания участки квартиры'],
   ['Транспорт', 'реестр транспортных средств', `${MENU_HREF}?tab=vehicle`, 'реестр ТС машины движимое'],
   ['Оборудование', 'реестр механизмов и оборудования', `${MENU_HREF}?tab=mech`, 'реестр механизмы движимое'],
-  ['Осмотры (регионалы)', 'назначения, осмотрщики, кадастр', INSPECTIONS_HREF, 'назначить очередь регионал'],
+  ['Осмотры (регионалы)', 'назначения, осмотрщики', INSPECTIONS_HREF, 'назначить очередь регионал'],
   ['Сегодня', 'утренний обход регионала', `${INSPECTIONS_HREF}?s=today`, 'утро обход горит срок'],
   ['Уведомления осмотров', 'Осмотры (регионалы)', `${INSPECTIONS_HREF}?s=notes`, 'пропуски лента'],
-  ['Кадастр', 'запросы документов · Осмотры', `${INSPECTIONS_HREF}?s=cadastre`, 'запрос'],
+  // Запросы в Кадастр спрятаны (kernel/inspections.js CAD_KADASTR_ON).
+  ...(CAD_KADASTR_ON ? [['Кадастр', 'запросы документов · Осмотры', `${INSPECTIONS_HREF}?s=cadastre`, 'запрос']] : []),
   ['Осмотры (осмотрщики)', 'приложение «Осмотр»', OSMOTR_HREF, 'приложение телефон'],
-  ['Сканы с осмотров', 'разбор документов и ответов кадастра', SCANS_HREF, 'разбор скан'],
+  ['Сканы с осмотров', 'разбор документов с осмотров', SCANS_HREF, 'разбор скан'],
   ['Документы', 'поиск по всем документам', DOCS_HREF, 'реестр документов'],
   ['Учреждения', 'дерево учреждений', INST_HREF, 'министерство подвед'],
   ['Архив', 'архивные объекты', ARCHIVE_HREF, ''],

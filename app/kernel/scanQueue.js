@@ -26,7 +26,7 @@ import { getType, tsName, isTsHolder } from './registry.js';
 import { session } from './session.js';
 import { scheduleSave } from './persist.js';
 import { allResults, resultsOf } from './inspectionResults.js';
-import { allCadRequests, cadRequest, cadKindLabel, nextRecDocId, changed as cadChanged, profileOf } from './inspections.js';
+import { allCadRequests, cadRequest, cadKindLabel, nextRecDocId, changed as cadChanged, profileOf, CAD_KADASTR_ON } from './inspections.js';
 import { inventoryById, addItemDoc } from './inventories.js';
 import { confirmPartyDoc, docKey } from './partyDocs.js';
 import { resetCardDocuments } from './allDocs.js';
@@ -35,7 +35,8 @@ import { allNodes, staffOf } from './institutions.js';
 export const SCAN_SOURCES = [
   { key: 'осмотр', label: 'Осмотр' },
   { key: 'опись', label: 'Опись' },
-  { key: 'кадастр', label: 'Кадастр' },
+  // Запросы в Кадастр спрятаны (CAD_KADASTR_ON) — остаются ответы на «Документы на месте».
+  { key: 'кадастр', label: CAD_KADASTR_ON ? 'Кадастр' : 'Запрос документов' },
 ];
 export const SCAN_STATES = [
   { key: 'wait', label: 'Ждёт разбора' },

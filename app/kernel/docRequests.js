@@ -19,7 +19,7 @@ import { session } from './session.js';
 import { getType } from './registry.js';
 import { esc } from './dom.js';
 import { toast } from './toast.js';
-import { assignmentsOf, createCadRequest, cadRequest, allCadRequests, cadResultLabel, changed } from './inspections.js';
+import { assignmentsOf, createCadRequest, cadRequest, putCadRequest, cadResultLabel, changed } from './inspections.js';
 import { cardDocs, pendingDocsOf, setDocRequestCard } from './partyDocs.js';
 import { DOC_PAGES, pagesOf, pageOf } from './docPages.js';
 
@@ -237,9 +237,9 @@ function seedDemo() {
     if (p.state === 'approved') {
       const cadId = `cr-demo-${id}`;
       const live = assignmentsOf('civil', ocId)[0];
-      if (!allCadRequests().some((c) => c.id === cadId)) {
-        allCadRequests().unshift({
-          id: cadId, no: allCadRequests().reduce((m, x) => Math.max(m, x.no || 0), 0) + 1, person: live ? live.person : '', kind: 'site',
+      if (!cadRequest(cadId)) {
+        putCadRequest({
+          id: cadId, person: live ? live.person : '', kind: 'site',
           due: '', note: '', branch: '', at, by: 'Региональный менеджер (демо)', from: id, demo: true,
           rows: r.rows.map((x, j) => ({ id: `${cadId}-${j}`, typeId: 'civil', ocId, inst: r.inst, eni: r.eni, doc: docReqRowLabel(x),
             note: [x.issuer, x.note].filter(Boolean).join(' · '), result: j === p.missing ? 'missing' : '',

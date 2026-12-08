@@ -1275,7 +1275,18 @@ registerPersisted('inspections.cadastre', {
   },
 });
 
-export const allCadRequests = () => cadRequests;
+// Запросы в Кадастр спрятаны целиком (пользователь 08.12.2026: «спрячь полностью запросы в кадастр»): вид «Запрос в
+// кадастр» не попадает ни в один перечень, вкладка регионала «Запросы в Кадастр» и «Доступ в кадастр» у осмотрщика не
+// показываются. Запросы «Документы на месте» (запрос документов ЦОД, kernel/docRequests.js) работают как прежде. Данные
+// не удаляются — вернуть: CAD_KADASTR_ON = true.
+export const CAD_KADASTR_ON = false;
+export const allCadRequests = () => (CAD_KADASTR_ON ? cadRequests : cadRequests.filter((r) => r.kind !== 'cadastre'));
+// Добавить готовый запрос (демо запросов документов, kernel/docRequests.js): номер — следующий по всем запросам.
+export function putCadRequest(r) {
+  r.no = cadRequests.reduce((m, x) => Math.max(m, x.no || 0), 0) + 1;
+  cadRequests.unshift(r);
+  return r;
+}
 // Запрос у осмотрщика: адресат (person) или один из осмотрщиков объекта, разделённого по ОИ (people — запрос
 // «Документы на месте», kernel/docRequests.js; пользователь 04.12.2026 «Да, правь»).
 export const cadOfPerson = (r, person) => !!person && (r.person === person || (r.people || []).includes(person));

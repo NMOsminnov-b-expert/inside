@@ -30,7 +30,7 @@ import {
   addActivity, removeActivity, activitiesOn, eventsOf, activityKind, carFuels, handReasons, setHandReasons,
   planOf, setPlan, assign, transferOi, isLive,
   allCadRequests, cadRequest, cadBranches, cadBranch, cadBranchFor, createCadRequest, updateCadRequest, closeCadRequest, remindCadRequest, cadDuplicateOf, cadSummary, cadResultLabel, cadKindLabel, cadFileName, CAD_KINDS, cadDocs,
-  firedConflict,
+  firedConflict, CAD_KADASTR_ON,
 } from '../../kernel/inspections.js';
 import { downloadXlsx, readXlsx } from '../../kernel/xlsx.js';
 import { mountGrid, cellText, parseCell } from '../../kernel/grid.js';
@@ -1056,7 +1056,7 @@ export function mountInspections(host) {
         <fieldset class="ip-psub"><legend>Доверенность</legend>
         <div class="ip-prow">${field('poaNumber', 'Номер')}${field('poaUntil', 'Действует до', 'date')}</div>
         ${poa !== null && poa <= 14 ? `<p class="ip-warn ${poa < 0 ? 'off' : ''}" role="status">${poa < 0 ? `Доверенность истекла ${-poa} дн. назад` : poa === 0 ? 'Доверенность истекает сегодня' : `До окончания доверенности ${poa} дн.`}</p>` : ''}</fieldset>
-        ${seg('cadastre', 'Доступ в кадастр', [['1', 'Есть'], ['', 'Нет']], prof.cadastre ? '1' : '')}
+        ${CAD_KADASTR_ON ? seg('cadastre', 'Доступ в кадастр', [['1', 'Есть'], ['', 'Нет']], prof.cadastre ? '1' : '') : ''}
       </section>
       <section class="ip-pcol" aria-labelledby="ip-h-pers"><h3 id="ip-h-pers">Личное и жильё</h3>
         <div class="ip-prow">${field('birthDate', 'Дата рождения', 'date')}${field('startDate', 'Работает с', 'date')}</div>
@@ -1304,7 +1304,7 @@ export function mountInspections(host) {
       { key: 'tempTo', label: 'Временный по', type: 'date', width: 105 },
       { key: 'poaNumber', label: 'Доверенность №', width: 120 },
       { key: 'poaUntil', label: 'Доверенность до', type: 'date', width: 120 },
-      { key: 'cadastre', label: 'Доступ в кадастр', type: 'bool', width: 110 },
+      ...(CAD_KADASTR_ON ? [{ key: 'cadastre', label: 'Доступ в кадастр', type: 'bool', width: 110 }] : []),
       { key: 'sched.from', label: 'Начало дня', type: 'time', width: 90, get: (p) => p.schedule.from, set: (v, p) => ({ schedule: { ...p.schedule, from: v || '09:00' } }) },
       { key: 'sched.to', label: 'Конец дня', type: 'time', width: 90, get: (p) => p.schedule.to, set: (v, p) => ({ schedule: { ...p.schedule, to: v || '18:00' } }) },
       car('make', 'Авто', 'text', { width: 170 }), car('year', 'Год авто', 'number', { width: 80 }), car('plate', 'Госномер'),
@@ -3438,7 +3438,8 @@ export function mountInspections(host) {
       Object.assign(view, { section: 'assign', tab: 'queue', person: '', aPerson: '' });
       return true;
     }
-    view.section = q.s;
+    // Запросы в Кадастр спрятаны (kernel/inspections.js CAD_KADASTR_ON) — старая ссылка ведёт на «Дела на сегодня».
+    view.section = q.s === 'cadastre' && !CAD_KADASTR_ON ? 'today' : q.s;
     view.peopleMode = q.m === 'mine' ? 'mine' : 'all';
     view.region = q.r || '';
     view.inst = q.i || '';
@@ -3511,8 +3512,10 @@ export function mountInspections(host) {
     add('Журнал событий', 'что произошло: сдачи, переносы, несостоявшиеся осмотры', () => nav({ section: 'history' }), 'уведомления пропуск события история');
     add('К назначению', 'Назначения · очередь', () => nav({ section: 'assign', tab: 'queue' }), 'очередь назначить');
     add('Назначено', 'Назначения · действующие', () => nav({ section: 'assign', tab: 'assigned' }), 'переназначить снять');
-    add('Кадастр', 'запросы документов', () => nav({ section: 'cadastre' }), 'документы на месте');
-    add('Новый запрос в кадастр', 'Кадастр', () => { nav({ section: 'cadastre' }); scope.$('[data-ip-cad-new]').click(); }, 'создать');
+    if (CAD_KADASTR_ON) {
+      add('Кадастр', 'запросы документов', () => nav({ section: 'cadastre' }), 'документы на месте');
+      add('Новый запрос в кадастр', 'Кадастр', () => { nav({ section: 'cadastre' }); scope.$('[data-ip-cad-new]').click(); }, 'создать');
+    }
     add('Итоги за период', 'Осмотрщики · все', () => nav({ section: 'people', person: '', allTab: 'totals' }), 'отчёт по сотрудникам xlsx');
     add('Нормы осмотра', 'Осмотрщики · все', () => nav({ section: 'people', person: '', allTab: 'norms' }), 'коэффициенты время');
     add('Свои поля осмотрщиков', 'Осмотрщики · все', () => nav({ section: 'people', person: '', allTab: 'fields' }));
@@ -3522,7 +3525,7 @@ export function mountInspections(host) {
       add(p.name, 'осмотрщик · личная карточка', () => nav({ section: 'people', person: p.name, personTab: 'profile' }), (p.regions || []).join(' '));
       PERSON_TABS.forEach(([k, l]) => { if (k !== 'profile') add(`${p.name} · ${l}`, 'карточка осмотрщика', () => nav({ section: 'people', person: p.name, personTab: k })); });
     });
-    allCadRequests().forEach((r) => add(`${cadKindLabel(r.kind)} № ${r.no}`, r.person, () => nav({ section: 'cadastre', cadSel: r.id })));
+    if (CAD_KADASTR_ON) allCadRequests().forEach((r) => add(`${cadKindLabel(r.kind)} № ${r.no}`, r.person, () => nav({ section: 'cadastre', cadSel: r.id })));
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     let list = words.length ? out.filter((x) => words.every((w) => x.kw.includes(w))) : out.slice(0, 8);
     // Объекты — по ЕНИ и адресу, от двух знаков: к назначению, к действующему
@@ -3753,7 +3756,7 @@ export function mountInspections(host) {
            пилюли»); узел — в странице (обработчики раздела), место — по полосе (placeTop). -->
       <div class="ip-topline">
         <nav class="ip-isl ip-sections" data-glide="sections" role="tablist" aria-label="Режимы осмотров">
-          ${top('today', `Дела на сегодня${todayN ? ` <b class="ip-tab-n" title="Дел, которые ждут вас">${todayN}</b>` : ''}`)}${top('assign', 'Планирование')}${top('people', 'Осмотрщики')}${top('cadastre', 'Запросы в Кадастр')}${top('history', `Журнал событий${newN ? ` <b class="ip-tab-n" title="Новых событий с прошлого захода">${newN}</b>` : ''}`)}
+          ${top('today', `Дела на сегодня${todayN ? ` <b class="ip-tab-n" title="Дел, которые ждут вас">${todayN}</b>` : ''}`)}${top('assign', 'Планирование')}${top('people', 'Осмотрщики')}${CAD_KADASTR_ON ? top('cadastre', 'Запросы в Кадастр') : ''}${top('history', `Журнал событий${newN ? ` <b class="ip-tab-n" title="Новых событий с прошлого захода">${newN}</b>` : ''}`)}
         </nav>
         ${sliceHTML()}
         <div class="ip-isl ip-jump" role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-owns="ip-jump-list">
@@ -4602,7 +4605,8 @@ export function mountInspections(host) {
     scope.$$('[data-ip-c]').forEach((el) => { patch[el.dataset.ipC] = el.value.trim(); });
     scope.$$('[data-ip-c-radio]:checked').forEach((el) => { patch[el.dataset.ipCRadio] = el.value; });
     patch.fired = patch.fired === '1';
-    patch.cadastre = patch.cadastre === '1';
+    // Поле «Доступ в кадастр» спрятано вместе с запросами (CAD_KADASTR_ON) — без него прежнее значение не трогается.
+    if ('cadastre' in patch) patch.cadastre = patch.cadastre === '1';
     if (!patch.fired) patch.firedDate = '';
     patch.regions = scope.$$('[data-ip-c-region]:checked').flatMap((x) => zoneMembers(x.value));
     const time = (k) => { const el = scope.$(`[data-ip-c-time="${k}"]`); return el ? el.value : ''; };
