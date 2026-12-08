@@ -882,6 +882,9 @@ function secProgress(s, ctx) {
     requiredLeft: fields.filter((f) => f.req && f.req(ctx.values) && !isFilled(getValue(ctx.values, f.key))).length,
   };
 }
+// Незаполненные обязательные поля ОИ — названиями, по порядку разделов.
+const requiredLeftLabels = (ctx) => ctx.secs.flatMap((s) => visibleFields(s, ctx.values)
+  .filter((f) => f.counted !== false && f.req && f.req(ctx.values) && !isFilled(getValue(ctx.values, f.key))).map((f) => f.label || f.key));
 function progressOf(ctx) {
   return ctx.secs.map((s) => secProgress(s, ctx))
     .reduce((a, p) => ({ total: a.total + p.total, filled: a.filled + p.filled, requiredLeft: a.requiredLeft + p.requiredLeft }), { total: 0, filled: 0, requiredLeft: 0 });
@@ -1290,7 +1293,16 @@ function missingOf(o) {
   // Выезд за документами: обязательное осмотра не требуется (пользователь 08.12.2026, «Документы + форма по желанию»).
   if (o.docsOnly) return [];
   const rows = [...(o.ois || []), ...(o.entity === 'real' ? foundOi(o.typeId, o.ocId).map(foundRow) : [])];
-  return rows.map((x) => { const c = oiCtx(o, x.id); const p = c && progressOf(c); return p && p.requiredLeft ? `${oiHead(x).name} — не заполнено: ${p.requiredLeft}` : ''; }).filter(Boolean);
+  // Названия незаполненного — кратко: два поля и «ещё N»; ОИ без единого снимка осмотрщика — «нет снимков»
+  // (пользователь 08.12.2026: «Да, но кратко»; снимки проверять — «Да. У нас нет снимков по помещениям»: снимки
+  // привязаны к ОИ, а не к помещениям, — проверяется, что у ОИ они есть).
+  return rows.map((x) => {
+    const c = oiCtx(o, x.id);
+    if (!c) return '';
+    const left = requiredLeftLabels(c);
+    const parts = [left.length ? `не заполнено: ${left.slice(0, 2).join(', ')}${left.length > 2 ? ` и ещё ${left.length - 2}` : ''}` : '', c.photos ? '' : 'нет снимков'].filter(Boolean);
+    return parts.length ? `${oiHead(x).name} — ${parts.join(' · ')}` : '';
+  }).filter(Boolean);
 }
 function finishBlock(o, ui) {
   if (o.removed) return '<p class="om-muted om-finish-note">Назначение снято или передано другому осмотрщику.</p>';
@@ -1310,7 +1322,7 @@ function finishBlock(o, ui) {
       <div class="om-shoot-act"><button type="button" class="om-btn om-btn-primary" data-docs-attach>Прикрепить</button>
       <button type="button" class="om-btn" data-docs-none>Документов нет</button></div></div></section>`;
   }
-  const ask = ui.asking ? `<div class="om-card om-ask" role="alert"><b>${miss.length ? 'Заполнено не всё обязательное' : o.docsOnly ? 'Закончить выезд?' : 'Закончить осмотр?'}</b>
+  const ask = ui.asking ? `<div class="om-card om-ask" role="alert"><b>${miss.length ? 'Не хватает обязательного' : o.docsOnly ? 'Закончить выезд?' : 'Закончить осмотр?'}</b>
       ${miss.length ? `<ul>${miss.map((m) => `<li>${esc(m)}</li>`).join('')}</ul><p class="om-muted">Осмотрено частично: выезд целиком перейдёт на ${esc(shortDate(next))} — заполненное сохранится, регионал получит уведомление.</p>` : (o.docsOnly ? '<p class="om-muted">Сканы документов уйдут в ЦОД.</p>' : '<p class="om-muted">Снятое уйдёт в E•state, объект — на проверку ЦОД.</p>')}
       <div class="om-shoot-act"><button type="button" class="om-btn om-btn-primary" data-finish="${miss.length ? 'partial' : 'full'}">${miss.length ? `Остаток на ${esc(shortDate(next))}` : 'Закончить'}</button>
       <button type="button" class="om-btn" data-finish-cancel>${miss.length ? 'Дозаполнить' : 'Отмена'}</button></div>
