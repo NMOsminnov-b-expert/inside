@@ -16,7 +16,7 @@ import { assign, unassign, isLive, eventsOf, deadlineOf, workdayOf, inventoryHol
 import { objectContents, todayIso, stateLabel, EVENT_LABELS, freeOiIds, earlyScopeOf, earlyDrift } from './model.js';
 import { PART_KINDS, partValues, partLabel } from '../../kernel/inventories.js';
 import { earlyOf } from '../../kernel/earlyInspection.js';
-import { docRequestsOf } from '../../kernel/docRequests.js';
+import { openDocRequestsOf, docReqRowsState, docReqRowLabel } from '../../kernel/docRequests.js';
 import { recParcels, parcelFacts } from '../../kernel/eniParcels.js';
 
 const fmtDate = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
@@ -220,7 +220,15 @@ function coSetsHTML(co, main, items) {
 // prev — действующее назначение.
 // plan — вставки планирования (inspections.js planHTML): «Кого назначить»,
 // полоса доступности, срок, контакты на месте; date — выбранная плановая дата.
-export function paneHTML({ mode, people, person, date = '', target, targets = [], prev = null, plan = null, transfer = null, layout = null, co = [] }) {
+// Цель назначения (пользователь 08.12.2026: «Осмотрщиков к слову бывает отправляют чисто за документами в ОЦ»): осмотр
+// или выезд за документами — тогда без выбора ОИ и описей; строки запроса ЦОД — блоком ниже, регионал их дописывает.
+function purposeHTML(purpose) {
+  const b = (k, label) => `<label><input type="radio" name="ip-purpose" data-ip-purpose value="${k}"${purpose === k ? ' checked' : ''}><span>${label}</span></label>`;
+  return `<section class="ip-sec"><h3 id="ip-purpose-h">Цель</h3><div class="ip-segf" role="radiogroup" aria-labelledby="ip-purpose-h">${b('', 'Осмотр')}${b('docs', 'Документы')}</div></section>`;
+}
+
+export function paneHTML({ mode, people, person, date = '', target, targets = [], prev = null, plan = null, transfer = null, layout = null, co = [], purpose = '' }) {
+  const docsTrip = purpose === 'docs';
   if (mode === 'none') {
     return `<aside class="ip-pane ip-pane-none" aria-label="Назначение"><div class="ip-pane-body"><p class="ip-hint">Выберите объект в списке.</p></div></aside>`;
   }
@@ -231,6 +239,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
       <header class="ip-pane-head"><h2>Выбрано объектов: ${targets.length}</h2>
         <p class="ip-pane-sub">Документы у каждого — по умолчанию: технический паспорт, кадастровый и ситуационный планы.</p></header>
       <div class="ip-pane-body">
+        ${purposeHTML(purpose)}
         ${whoWhen(people, person, date, plan, targets, co)}
         <section class="ip-sec">
           <div class="ip-sec-head"><h3>Объекты${layout ? ' по дням' : ''}</h3>${layout ? '<button type="button" class="btn btn-ghost btn-sm" data-ip-relayout>Разложить заново</button>' : ''}</div>
@@ -240,9 +249,9 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
             <button class="ip-x" data-ip-unpick="${esc(k)}" aria-label="Убрать из выбора" title="Убрать из выбора">×</button></li>`; }).join('')}</ul>
           ${layout && targets.some((t) => !layout[t.typeId + '|' + t.ocId]) ? '<p class="ip-date-warn" role="status"><span>Не поместились в ближайшие рабочие дни — укажите день сами.</span></p>' : ''}
         </section>
-        <section class="ip-sec"><h3 class="ip-set-h">${co.length ? `<i class="h0" aria-hidden="true"></i>${esc(person || 'Выбранный осмотрщик')}` : 'Состав'}</h3>
+        ${docsTrip ? targets.map((t) => docReqHTML(t, true, true)).join('') : `<section class="ip-sec"><h3 class="ip-set-h">${co.length ? `<i class="h0" aria-hidden="true"></i>${esc(person || 'Выбранный осмотрщик')}` : 'Состав'}</h3>
           ${setHTML('', items, null, 0)}</section>
-        ${co.length ? `<section class="ip-sec">${coSetsHTML(co, person, items)}</section>` : ''}
+        ${co.length ? `<section class="ip-sec">${coSetsHTML(co, person, items)}</section>` : ''}`}
         ${note('')}
       </div>
       <footer class="ip-pane-foot"><span class="ip-err" data-ip-err role="alert"></span>
@@ -297,14 +306,15 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
         назначил ${esc(prev.by || '—')} ${esc(fmtDate(prev.at))}</p>` : ''}
       ${others.length ? `<p class="ip-pane-meta">Ещё назначено: ${othersText(others)}</p>` : ''}
       ${early && early.state === 'sent' ? earlyHTML(early, c, prev && prev.early ? earlyDrift(target.typeId, target.ocId) : null) : ''}
-      ${docReqHTML(target)}
     </header>
     <div class="ip-pane-body">
       ${c.inv ? '' : parcelsHTML(c.rec)}
+      ${c.inv ? '' : purposeHTML(purpose)}
       ${whoWhen(people, (prev && prev.person) || person, date || (prev && prev.plannedAt), plan, [target], c.inv ? null : co)}
-      ${coList.length ? `<h3 class="ip-set-h ip-set-h-main"><i class="h0" aria-hidden="true"></i>${esc(main || 'Выбранный осмотрщик')}</h3>` : ''}
+      ${c.inv ? '' : docReqHTML(target, docsTrip)}
+      ${docsTrip ? '' : `${coList.length ? `<h3 class="ip-set-h ip-set-h-main"><i class="h0" aria-hidden="true"></i>${esc(main || 'Выбранный осмотрщик')}</h3>` : ''}
       ${contentsHTML(c, pick, prev, `§${target.typeId}|${target.ocId}`)}
-      ${coList.length ? `<section class="ip-sec">${coSetsHTML(coList, main, [{ t: target, c, pick }])}</section>` : ''}
+      ${coList.length ? `<section class="ip-sec">${coSetsHTML(coList, main, [{ t: target, c, pick }])}</section>` : ''}`}
       ${prev ? tsPassHTML(c, prev, people, transfer) : ''}
       ${plan ? plan.bottom : ''}
       ${note(prev && prev.note)}
@@ -353,7 +363,8 @@ function tsPassHTML(c, prev, people, transfer) {
 }
 
 // Считать форму панели и назначить. Возвращает { error } или { made, person }.
-export function submitPane(root, { targets, prev }) {
+export function submitPane(root, { targets, prev, purpose = '' }) {
+  const docsTrip = purpose === 'docs';
   const $ = (q) => root.querySelector(q);
   const person = $('[data-ip-f-person]') ? $('[data-ip-f-person]').value : '';
   if (!person) return { error: 'Выберите осмотрщика', focus: '[data-ip-f-person]' };
@@ -382,12 +393,13 @@ export function submitPane(root, { targets, prev }) {
   for (const t of targets) {
     // День из раскладки по дням (пачка): своя дата строки, пустая — общая плановая дата.
     const day = (root.querySelector(`[data-ip-lay="${CSS.escape(t.typeId + '|' + t.ocId)}"]`) || {}).value || common.plannedAt;
-    const mine = read('', t);
+    // Выезд за документами — без ОИ, описей и документов для осмотра: строки запроса ЦОД приходят осмотрщику сами.
+    const mine = docsTrip ? { oiIds: [], docs: [], inventories: [], invParts: {} } : read('', t);
     if (mine.error) return mine;
     plan.push({ t, who: person, day, set: mine, prevId: prev ? prev.id : '' });
     for (const p of co) {
       const same = root.querySelector(`[data-ip-same="${CSS.escape(p)}"]`);
-      const set = !same || same.checked ? mine : read(p, t);
+      const set = docsTrip || !same || same.checked ? mine : read(p, t);
       if (set.error) return set;
       plan.push({ t, who: p, day, set, prevId: '' });
     }
@@ -400,7 +412,7 @@ export function submitPane(root, { targets, prev }) {
   }
   const made = plan.map(({ t, who, day, set, prevId }) => assign({
     person: who, note: common.note, plannedAt: day, typeId: t.typeId, ocId: t.ocId,
-    oiIds: [...set.oiIds], docs: set.docs ? [...set.docs] : undefined, inventories: [...set.inventories], invParts: { ...set.invParts }, prevId,
+    oiIds: [...set.oiIds], docs: set.docs ? [...set.docs] : undefined, inventories: [...set.inventories], invParts: { ...set.invParts }, prevId, purpose,
   })).filter(Boolean);
   return { made, person, co };
 }
@@ -426,13 +438,22 @@ function invPartsOf(root) {
 
 export { unassign };
 
-// Запрос ЦОД «Запросить документы» на проверке у регионала — виден при назначении объекта (пользователь 26.11.2026:
-// «Эта вещь показывается при назначении обьекта»); «Разобрать» — к форме запроса в «Сегодня».
-function docReqHTML(target) {
-  const list = docRequestsOf(target.typeId, target.ocId).filter((r) => r.state === 'review');
-  return list.map((r) => `<div class="ip-early ip-dq-pane" role="note"><b>Запрос ЦОД № ${esc(String(r.no))} на проверке</b>
-    <span>получить на месте — ${r.rows.length} док.: ${esc(r.rows.map((x) => x.type).join(', '))}${r.note ? ` · ${esc(r.note)}` : ''}</span>
-    <span><button type="button" class="btn btn-ghost btn-sm" data-ip-dq-goto="${esc(r.id)}">Разобрать</button></span></div>`).join('');
+// Запрос ЦОД «Запросить документы» — виден при назначении объекта (пользователь 26.11.2026: «Эта вещь показывается
+// при назначении обьекта»). Подтверждать его не нужно (08.12.2026: «Он может их дополнить при назначении и все»):
+// строки без ответа и поле «+ документ» — дописанное сразу уходит в запрос. docsTrip — выезд за документами: без
+// открытого запроса — пояснение, что везти будет нечего. brief — краткий вид в пачке объектов.
+function docReqHTML(target, docsTrip = false, brief = false) {
+  const list = openDocRequestsOf(target.typeId, target.ocId);
+  if (!list.length) return docsTrip ? `<section class="ip-sec"><h3>Документы по запросу ЦОД${brief ? ` · ${esc(target.title)}` : ''}</h3><p class="ip-hint">Открытых запросов документов нет.</p></section>` : '';
+  if (brief) {
+    const n = list.reduce((k, r) => k + docReqRowsState(r).filter((x) => !x.cad || !x.cad.result).length, 0);
+    return `<p class="ip-line">${esc(target.title)} — документов по запросу ЦОД: ${n}</p>`;
+  }
+  return `<section class="ip-sec ip-dq-pane"><h3>Документы по запросу ЦОД</h3>
+    ${list.map((r) => `<div class="ip-dq-req" data-ip-dq-req="${esc(r.id)}"><p class="ip-hint">Запрос № ${esc(String(r.no))} · ${esc(r.by || '—')} · ${esc(fmtDate(r.at))}${r.note ? ` · ${esc(r.note)}` : ''}</p>
+      <ul class="ip-dq-list">${docReqRowsState(r).map(({ row, cad, label }) => `<li><span>${esc(docReqRowLabel(row))}</span>${cad && cad.result ? `<small>${esc(label)}</small>` : ''}</li>`).join('')}</ul>
+      <div class="ip-dq-addrow"><input class="input" data-ip-dq-new placeholder="Вид документа" aria-label="Документ к запросу № ${esc(String(r.no))}" autocomplete="off">
+        <button type="button" class="btn btn-ghost btn-sm" data-ip-dq-addrow="${esc(r.id)}">+ документ</button></div></div>`).join('')}</section>`;
 }
 
 // Досрочное направление (kernel/earlyInspection.js) — кто направил, что осмотреть, комментарий ЦОД; статус карточки при

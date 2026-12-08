@@ -30,7 +30,7 @@ import {
   addActivity, removeActivity, activitiesOn, eventsOf, activityKind, carFuels, handReasons, setHandReasons,
   planOf, setPlan, assign, transferOi, isLive,
   allCadRequests, cadRequest, cadBranches, cadBranch, cadBranchFor, createCadRequest, updateCadRequest, closeCadRequest, remindCadRequest, cadDuplicateOf, cadSummary, cadResultLabel, cadKindLabel, cadFileName, CAD_KINDS, cadDocs,
-  firedConflict, CAD_KADASTR_ON,
+  firedConflict, CAD_KADASTR_ON, assignmentsOf,
 } from '../../kernel/inspections.js';
 import { downloadXlsx, readXlsx } from '../../kernel/xlsx.js';
 import { mountGrid, cellText, parseCell } from '../../kernel/grid.js';
@@ -43,7 +43,7 @@ import { ENI_REGIONS, plural, fmtEni } from '../../kernel/fmt.js';
 import { eniCodesOf } from '../../kernel/eniField.js';
 import {
   summaries, INV_TYPE, isInvRow, assignedRows, inspectorRows, isOverdue, stateLabel, EVENT_LABELS,
-  queueBase, regionFits, sameZone, zoneLabel, areaName, areaNames, todayIso, zoneMembers, zoneNames, freeOiIds, earlyScopeOf, earlyDrift, objectContents, regionOf, districtOf, tripGroups, addrGroups, addrRest, addrKey, dueOf, availability, onSiteContacts, assignedPickOf,
+  queueBase, docsBase, regionFits, sameZone, zoneLabel, areaName, areaNames, todayIso, zoneMembers, zoneNames, freeOiIds, earlyScopeOf, earlyDrift, objectContents, regionOf, districtOf, tripGroups, addrGroups, addrRest, addrKey, dueOf, availability, onSiteContacts, assignedPickOf,
   QUEUE_FACETS, QUEUE_RANGES, ASSIGNED_FACETS, ASSIGNED_RANGES, applyFilter, facetValues, filterChips, emptyFilter, filterActive,
   reportDayRows, reportTotals, reportDays, accountingSheets, employeeSummary,
 } from './model.js';
@@ -59,7 +59,7 @@ import { parseGps, dayRoute, dayLoad, factNorms, homeOf, NORM_KINDS, normOf, set
 import { loadMapLibre, createMap, hoverTip, emptyFC, ownParcelsGL } from '../../kernel/mapgl.js';
 import { attachCadastreGL } from '../../kernel/cadastreLayersGL.js';
 import { notifications, NOTE_KINDS, noteKind } from './notify.js';
-import { docRequestsToReview, updateDocRequest, approveDocRequest, rejectDocRequest, docReqRowLabel, docReqPagesOf } from '../../kernel/docRequests.js';
+import { addDocRequestRows, openDocRequests } from '../../kernel/docRequests.js';
 import { inventoryById, inventoryReportSheets } from '../../kernel/inventories.js';
 import { inspectionObjBrief } from '../../kernel/inspectionTab.js';
 import { sideResize } from '../../kernel/sideResize.js';
@@ -85,6 +85,9 @@ const view = {
   // Карта в рамке «Планирования» (вариант 8 канвы, пользователь 05.12.2026: «Карта там скрываема»).
   // Карта в «Планировании» — по желанию, не фоном (пользователь 07.12.2026: «Карта теперь не фон - а опция»).
   planMap: false,
+  // Отбор «Документы» над очередью (пользователь 08.12.2026): все карточки с открытым запросом документов ЦОД — в любом
+  // статусе (model.js docsBase); назначение по умолчанию — выезд за документами.
+  qDocs: false,
   qDir: 'asc',           // направление порядка очереди; щелчок по заголовку столбца ещё раз — обратное
   qSort: 'due',          // порядок очереди: due — по сроку; sentNew/sentOld — по дате направления на осмотр; area; free
                          // (ответ пользователя 24.11.2026: «можно отсортировать по например дате перевода на осмотр»)
@@ -433,6 +436,8 @@ export function mountInspections(host) {
   // Ключ группы — g.place: свёртка и отметка группы работают одинаково для обоих видов.
   // «По осмотрщику» — всегда по учреждениям: учреждения его областей, у учреждения — объекты.
   const byPerson = () => view.section === 'assign' && view.tab === 'queue' && view.qMode === 'person';
+  // Очередь «К назначению» или, с отбором «Документы», — карточки с открытым запросом документов.
+  const qBase = (m) => (view.qDocs ? docsBase(m) : queueBase(m));
   const qGroupOf = () => (byPerson() ? 'inst' : view.qGroup);
   const groupKey = (s) => (qGroupOf() === 'inst' ? 'inst:' + (s.institution || '') : s.place);
   const ru = (x, y) => String(x || '').localeCompare(String(y || ''), 'ru');
@@ -481,6 +486,11 @@ export function mountInspections(host) {
   }
   function queueHTML(rows, total) {
     if (!rows.length) {
+      if (!total && view.qDocs) {
+        return `<div class="ip-emptystate"><b>Открытых запросов документов нет</b>
+          <p>Карточки появятся здесь, когда ЦОД запросит документы в карточке объекта.</p>
+          <button class="btn btn-primary btn-sm" data-ip-qdocs>Вся очередь</button></div>`;
+      }
       if (!total) {
         return `<div class="ip-emptystate"><b>Очередь пуста</b>
           <p>Все объекты в статусе «Удостоверен по документам» назначены целиком. Новые появятся здесь, когда ЦОД удостоверит объекты.</p>
@@ -524,7 +534,7 @@ export function mountInspections(host) {
             return `<tr data-ip-row="${esc(k)}" draggable="true" data-cov="${s.cov.state}" class="${current === k ? 'cur' : ''} ${checked.has(k) ? 'sel' : ''}" aria-selected="${current === k}">
               <td class="c-check"><input type="checkbox" data-ip-check="${esc(k)}" ${checked.has(k) ? 'checked' : ''} aria-label="Отметить"></td>
               <td class="num">${dueCell(s)}</td>
-              <td>${isInvRow(s) ? objCell(s, [wide ? '' : s.typeLabel, wide ? '' : s.podved || s.institution, s.cov.held.length ? `выдана: ${[...new Set(s.cov.held.map((h) => h.person))].join(', ')}` : 'не выдана'].filter(Boolean).join(' · ')) : objCell(s, [wide ? '' : s.typeLabel, wide ? '' : s.institution, wide ? '' : s.eniAll || s.eni, s.sentAt ? `${s.early ? 'направлен досрочно' : 'на осмотр с'} ${fmtDate(s.sentAt)}` : ''].filter(Boolean).join(' · '), s.partial ? 'осмотр начат ранее' : '', s.early)}</td>
+              <td>${isInvRow(s) ? objCell(s, [wide ? '' : s.typeLabel, wide ? '' : s.podved || s.institution, s.cov.held.length ? `выдана: ${[...new Set(s.cov.held.map((h) => h.person))].join(', ')}` : 'не выдана'].filter(Boolean).join(' · ')) : objCell(s, [wide ? '' : s.typeLabel, wide ? '' : s.institution, wide ? '' : s.eniAll || s.eni, s.dq ? s.status || '' : '', s.dq && s.insp.length ? `едет: ${s.insp.join(', ')}` : '', !s.dq && s.sentAt ? `${s.early ? 'направлен досрочно' : 'на осмотр с'} ${fmtDate(s.sentAt)}` : ''].filter(Boolean).join(' · '), s.dq ? `документов по запросу: ${s.dq}` : s.partial ? 'осмотр начат ранее' : '', s.early)}</td>
               ${wide ? `<td class="ip-td-kind">${esc(s.typeLabel || '')}</td><td class="ip-td-inst">${esc((isInvRow(s) ? s.podved || s.institution : s.institution) || '—')}</td><td class="ip-td-eni mono">${esc((isInvRow(s) ? '' : s.eniAll || s.eni) || '—')}</td>` : ''}
               <td class="num ip-td-docs">${(s.metrics && s.metrics.docs) || '—'}</td>
               <td>${covCell(s.cov)}</td><td class="ip-td-x"><button type="button" class="ip-xbtn" data-ip-expand="${esc(k)}" aria-expanded="${opened.has(k)}" title="${opened.has(k) ? 'Свернуть' : 'Подробности'}" aria-label="${opened.has(k) ? 'Свернуть подробности' : 'Подробности'}">${opened.has(k) ? '▴' : '▾'}</button></td>
@@ -814,7 +824,7 @@ export function mountInspections(host) {
   }
   function assignSection() {
     const mine = myPeople();
-    const base = queueBase(all).filter(objInSlice);
+    const base = qBase(all).filter(objInSlice);
     const queueAll = applyFilter(base, QUEUE_FACETS, QUEUE_RANGES, view.qf, view.tab === 'queue' ? view.q : '');
     // Назначение на день из «Загрузки» (решение пользователя 05.11.2026 «Раскладка с правкой»: «Назначить на
     // этот день» сужает очередь): объекты области из плана месяца на этот день, иначе — областей осмотрщика,
@@ -839,7 +849,7 @@ export function mountInspections(host) {
     // Пустая очередь — без колонки отборов и пустой панели: место — объяснению.
     // Только когда очередь пуста сама по себе: если её опустошили отборы,
     // колонка отборов остаётся — иначе их не поправить (замер 13.10.2026).
-    const bare = view.tab === 'queue' && !base.length;
+    const bare = view.tab === 'queue' && !base.length && !view.qDocs;
     // Счета пилюль видов и отборов — по той же очереди, что в списке: в «По осмотрщику» — его областей.
     const rowsAll = view.tab === 'queue' ? (narrow && mode1 && !view.assignAll ? base.filter(fitP) : base) : liveAll;
     return { cls: 'ip-assign' + (bare ? ' ip-bare' : '') + (view.planMap ? '' : ' no-map'), html: `<div class="ip-plan-body">${bare ? '' : filtersHTML(rowsAll, view.q)}
@@ -862,6 +872,8 @@ export function mountInspections(host) {
           ${search(picking ? 'Фамилия сотрудника' : view.tab === 'queue' ? 'ЕНИ, адрес, учреждение, госномер' : view.aPerson ? 'ЕНИ, адрес, учреждение, госномер' : 'Фамилия сотрудника')}
           ${bare ? '' : (() => { const f = curFilter(); const n = Object.values(f.facets).reduce((k, v) => k + (v ? v.length : 0), 0) + Object.values(f.ranges).filter((r) => r && (r[0] || r[1])).length;
             return `<button class="btn btn-ghost btn-sm ip-fbtn ${facetsOpen ? 'on' : ''}" data-ip-ftoggle aria-expanded="${facetsOpen}" title="Отборы и наборы отборов">Отбор${n ? ` <b>${n}</b>` : ''}</button>`; })()}
+          ${view.tab === 'queue' && !picking ? (() => { const n = view.qDocs ? base.length : docsBase(all).filter(objInSlice).length;
+            return `<button type="button" class="btn btn-ghost btn-sm ip-fbtn ${view.qDocs ? 'on' : ''}" data-ip-qdocs aria-pressed="${view.qDocs}" title="Карточки с открытым запросом документов ЦОД — в любом статусе">Документы <b>${n}</b></button>`; })() : ''}
           ${view.tab === 'queue' && !bare && !picking ? `${mode1 ? '' : `<select class="select ip-qgroup" data-ip-qgroup aria-label="Группы очереди">
             <option value="place" ${!['inst', 'none'].includes(view.qGroup) ? 'selected' : ''}>По месту</option>
             <option value="inst" ${view.qGroup === 'inst' ? 'selected' : ''}>По учреждению</option>
@@ -2384,7 +2396,8 @@ export function mountInspections(host) {
   // Объект панели назначения в очереди: единственный отмеченный, иначе — выбранная строка.
   const oneKey = () => (view.section === 'assign' && view.tab === 'queue' && checked.size === 1 ? [...checked.keys()][0] : current);
   function pane() {
-    const ensureDraft = (key, person, date) => { if (draft.key !== key) draft = { key, person: person || '', date: date || '' }; };
+    // Цель по умолчанию: правка — цель назначения; отбор «Документы» — выезд за документами; иначе — осмотр.
+    const ensureDraft = (key, person, date, purpose = view.qDocs ? 'docs' : '') => { if (draft.key !== key) draft = { key, person: person || '', date: date || '', purpose }; };
     // Осмотрщик подставляется, когда он выбран в «По осмотрщику» или задан день; в «По объектам» — пусто.
     const pre = byPerson() || view.assignDay ? view.assignPerson : '';
     if (view.section === 'assign' && view.tab === 'queue' && checked.size > 1) {
@@ -2395,7 +2408,7 @@ export function mountInspections(host) {
         draft.lay = Object.fromEntries(layoutBatch(all, draft.person, targets, { from: draft.date || todayD }));
         draft.layFor = draft.person; draft.layN = targets.length;
       }
-      return paneHTML({ mode: 'many', people: pickable(draft.person), person: draft.person, date: draft.date, targets, plan: planHTML(targets, false), co: draft.co || [],
+      return paneHTML({ mode: 'many', people: pickable(draft.person), person: draft.person, date: draft.date, targets, plan: planHTML(targets, false), co: draft.co || [], purpose: draft.purpose,
         layout: draft.person ? draft.lay : null });
     }
     if (view.section === 'assign' && view.tab === 'assigned' && !view.aPerson) return peekHTML();
@@ -2404,8 +2417,8 @@ export function mountInspections(host) {
       const a = paneAssign();
       const t = a && target(a.typeId + '|' + a.ocId);
       if (!t) return paneHTML({ mode: 'none' });
-      ensureDraft('a:' + a.id, a.person, a.plannedAt);
-      return paneHTML({ mode: 'one', people: pickable(a.person), person: draft.person, date: draft.date, target: { ...t, eni: eniOfAssign(a, all.get(a.typeId + '|' + a.ocId)) }, prev: a, co: draft.co || [],
+      ensureDraft('a:' + a.id, a.person, a.plannedAt, a.purpose || '');
+      return paneHTML({ mode: 'one', people: pickable(a.person), person: draft.person, date: draft.date, target: { ...t, eni: eniOfAssign(a, all.get(a.typeId + '|' + a.ocId)) }, prev: a, co: draft.co || [], purpose: draft.purpose,
         transfer: tsPass && tsPass.assignId === a.id ? tsPass : null,
         plan: view.section === 'assign' ? planHTML([t], true) : null });
     }
@@ -2413,7 +2426,7 @@ export function mountInspections(host) {
     const t = k1 && target(k1);
     if (!t) return paneHTML({ mode: 'none' });
     ensureDraft('q:' + k1, pre, view.assignDay);
-    return paneHTML({ mode: 'one', people: pickable(draft.person), person: draft.person, date: draft.date, target: t, plan: planHTML([t], true), co: draft.co || [] });
+    return paneHTML({ mode: 'one', people: pickable(draft.person), person: draft.person, date: draft.date, target: t, plan: planHTML([t], true), co: draft.co || [], purpose: draft.purpose });
   }
 
 
@@ -2576,7 +2589,7 @@ export function mountInspections(host) {
   function scenePoints() {
     if (view.section !== 'assign') return [];
     if (view.tab === 'queue') {
-      return applyFilter(queueBase(all).filter(objInSlice), QUEUE_FACETS, QUEUE_RANGES, view.qf, view.q).map((s) => {
+      return applyFilter(qBase(all).filter(objInSlice), QUEUE_FACETS, QUEUE_RANGES, view.qf, view.q).map((s) => {
         const k = s.typeId + '|' + s.id;
         return { k, typeId: s.typeId, ocId: s.id, ll: gpsOf(s.typeId, s.id), color: DUE_COLOR[s.due] || DUE_COLOR.none, early: !!s.early,
           tip: `<b>${esc(s.title)}</b>${s.early ? ' · досрочно' : ''}<br>${esc([s.typeLabel, s.institution].filter(Boolean).join(' · '))}${s.deadline ? `<br>срок ${esc(fmtDate(s.deadline))}` : ''}` };
@@ -3086,7 +3099,6 @@ export function mountInspections(host) {
   };
   const readSet = () => new Set(readOf());
   let moveRefusing = '';   // запрос переноса, по которому вводят причину отказа
-  let dqRefusing = '';     // запрос ЦОД «Запросить документы», по которому вводят причину отказа
   // «Сегодня» регионала (решение пользователя 05.11.2026 по разбору 12.10: «Сегодня» — один экран
   // утреннего обхода: горящие, просроченные, отсутствия, уведомления). Каждая строка ведёт туда,
   // где с ней работают; пустой блок говорит, что всё в порядке.
@@ -3122,7 +3134,8 @@ export function mountInspections(host) {
       // Решённые сегодня — историей под ожидающими, с «Отменить» (ответ пользователя 08.12.2026); в число дел не входят.
       movesDone: movesDecidedOn(todayD).filter((a) => ofMine(a.person) && objInSlice(objOf(a.typeId, a.ocId)))
         .sort((x, y) => String(y.moveDecided.decidedAt).localeCompare(String(x.moveDecided.decidedAt))),
-      dqs: docRequestsToReview().filter((r) => objInSlice(objOf(r.typeId, r.ocId)) || !objOf(r.typeId, r.ocId)),
+      // Открытые запросы документов ЦОД, по которым никто не едет: ни осмотра, ни выезда за документами.
+      dqs: openDocRequests().filter((r) => !assignmentsOf(r.typeId, r.ocId, { docs: true }).length && objInSlice(objOf(r.typeId, r.ocId))),
     };
   }
   // Число дел — на вкладке: всё, кроме обзора «Выезжают сегодня»; отсутствующие — только с выездами на сегодня.
@@ -3152,37 +3165,6 @@ export function mountInspections(host) {
       ${canUndoMove(a, todayD) ? `<span class="ip-today-acts"><button type="button" class="btn btn-ghost btn-sm" data-ip-move-undo="${esc(a.id)}">Отменить</button></span>` : ''}</li>`; };
     // Запросы ЦОД «Запросить документы» — проверка регионалом (пользователь 23.11.2026: «Регионал может и править и
     // менять и отклонять список»): строки правятся на месте, «Подтвердить» отправляет запрос на осмотр.
-    // Каждый документ — блоком с подписями всех полей (пользователь 26.11.2026: «глянь формат документа. Надо все поля
-    // видеть. И крестики уехали»); из запроса — в карточку объекта и к назначению («Нужно уметь перейти в карточку»).
-    // «К назначению» — только у объекта, который стоит в очереди (иначе экран снимал отборы и открывал другой объект).
-    const inQueueKeys = new Set(queueBase(all).map((x) => x.typeId + '|' + x.id));
-    const dqField = (k, label, v) => `<label class="field ip-dq-f ip-dq-f-${k}"><span>${label}</span>
-        <input class="input" data-ip-dq-k="${k}" value="${esc(v || '')}" autocomplete="off" ${k === 'date' ? 'type="date"' : ''}></label>`;
-    // Компактно (03.12.2026 «Надо оформление доработать… приходится прокручивать»): «Подтвердить» и «Отклонить» — в шапке
-    // запроса; документы — таблицей, строка на документ, подписи столбцов — над первой строкой; все поля на виду.
-    const dqLi = (r) => `<li class="ip-today-dq" data-ip-dq="${esc(r.id)}">
-      <div class="ip-dq-head"><div class="ip-dq-what">
-        <span class="ip-today-a">ЦОД просит получить на месте — ${r.rows.length} ${r.rows.length === 1 ? 'документ' : r.rows.length < 5 ? 'документа' : 'документов'}</span>
-        <span class="ip-today-s">Запрос № ${esc(String(r.no))} · ${esc((objOf(r.typeId, r.ocId) || {}).title || r.title || '—')}</span>
-        <span class="ip-today-s">${esc(r.by || '—')} · ${esc(fmtDate(String(r.at).slice(0, 10)))}</span></div>
-        <span class="ip-today-acts"><button type="button" class="btn btn-primary btn-sm" data-ip-dq-ok>Подтвердить</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-ip-dq-no aria-expanded="${dqRefusing === r.id}">Отклонить</button></span></div>
-      ${dqRefusing === r.id ? `<span class="ip-today-why"><label for="ip-dq-why-${esc(r.id)}">Причина отказа</label>
-        <input class="input" id="ip-dq-why-${esc(r.id)}" data-ip-dq-why autocomplete="off" placeholder="Например: документ уже есть в учреждении">
-        <span class="ip-err" data-ip-dq-err role="alert"></span>
-        <span class="ip-today-acts"><button type="button" class="btn btn-danger btn-sm" data-ip-dq-refuse>Отклонить запрос</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-ip-dq-cancel>Отмена</button></span></span>` : ''}
-      ${r.note ? `<span class="ip-dq-note">${esc(r.note)}</span>` : ''}
-      <span class="ip-dq-rows">${r.rows.map((x, i) => `<span class="ip-dq-row" data-ip-dq-row="${i}">
-        <b class="ip-dq-i" aria-label="Документ ${i + 1}">${i + 1}</b>
-        ${dqField('type', 'Вид документа', x.type)}${dqField('no', '№', x.no)}${dqField('date', 'Дата', x.date)}
-        ${dqField('issuer', 'Кем выдан', x.issuer)}${dqField('note', 'Примечание', x.note)}
-        <button type="button" class="isearch-clear ip-dq-x" data-ip-dq-del="${i}" aria-label="Убрать документ ${esc(x.type)}" title="Убрать">×</button>
-        ${x.kind === 'page' ? `<span class="ip-dq-rh">страницы: ${esc(docReqPagesOf(x).map((p) => p.label).join(', ') || 'не отмечены')}</span>` : ''}
-        ${x.party ? `<span class="ip-dq-rh" title="${esc(docReqRowLabel(x))}">участник: ${esc(x.party.name || '—')}</span>` : ''}</span>`).join('')}</span>
-      <span class="ip-dq-links"><button type="button" class="btn btn-ghost btn-sm" data-ip-dq-add>+ документ</button>
-        <a class="btn btn-ghost btn-sm" href="${esc(build({ typeId: r.typeId, ocId: r.ocId }))}">Карточка объекта</a>
-        ${inQueueKeys.has(r.typeId + '|' + r.ocId) ? `<button type="button" class="btn btn-ghost btn-sm" data-ip-today-q="${esc(r.typeId + '|' + r.ocId)}">К назначению</button>` : ''}</span></li>`;
     const li = (attr, a, b, c = '') => `<li><button type="button" class="ip-today-row" ${attr}><span class="ip-today-a">${esc(a)}</span><span class="ip-today-s">${esc(b)}</span>${c ? `<span class="ip-today-c">${c}</span>` : ''}</button></li>`;
     // «Сегодня» — разделами, а не карточками (пользователь 26.11.2026: «Уходи от карточек! Нужны нормальные разделы!»;
     // «Оно все поломается если будет 100500 граф в каждом блоке»): слева — разделы четырёх групп с числами (наверху
@@ -3200,8 +3182,10 @@ export function mountInspections(host) {
     const objTitle = (x) => (objOf(x.typeId, x.ocId) || {}).title || x.title || '—';
     // В «Обзоре дня» первый запрос ЦОД или перенос раскрыт формой сразу (autoOpen), остальные — строкой.
     let autoOpen = '';
-    const dqRow = (r) => ((todayOpen || autoOpen) === r.id ? dqLi(r) : li(`data-ip-today-open="${esc(r.id)}"`, `Запрос № ${r.no} · ${objTitle(r)}`,
-      `ЦОД: ${r.by || '—'} · ${fmtDate(String(r.at).slice(0, 10))} · документов ${r.rows.length}`, 'разобрать'));
+    // Запрос ЦОД без выезда — в «Планирование» с отбором «Документы», объект выбран (подтверждения регионалом нет —
+    // пользователь 08.12.2026: «Он может их дополнить при назначении и все»).
+    const dqRow = (r) => li(`data-ip-dq-plan="${esc(r.typeId + '|' + r.ocId)}"`, `Запрос № ${r.no} · ${objTitle(r)}`,
+      `ЦОД: ${r.by || '—'} · ${fmtDate(String(r.at).slice(0, 10))} · документов ${r.rows.length}`, 'назначить выезд');
     const mvRow = (a) => ((todayOpen || autoOpen) === a.id ? moveLi(a) : li(`data-ip-today-open="${esc(a.id)}"`, objTitle(a),
       `${a.person} · ${a.moveReq.from ? fmtDate(a.moveReq.from) : 'без даты'} → ${fmtDate(a.moveReq.date)} · ${a.moveReq.reason}`, 'ответить'));
     // Поиск по разделу: адрес, ЕНИ, учреждение, ФИО, текст.
@@ -3215,7 +3199,7 @@ export function mountInspections(host) {
     const SECS = [
       // Назначения уволенного после даты увольнения — первым: их надо переназначить или снять (пользователь 07.12.2026).
       sec('fired', G_ACT, 'Назначения уволенных — переназначить или снять', L.fired, noteRow, 'Назначений у уволенных нет.', nText),
-      sec('dq', G_ACT, 'ЦОД просит получить документы на месте', dqs, dqRow, 'Запросов ЦОД на проверке нет.', (r) => [objTitle(r), r.by, r.no, ...r.rows.map((x) => x.type)].join(' ')),
+      sec('dq', G_ACT, 'ЦОД просит получить документы — выезд не назначен', dqs, dqRow, 'Все запросы документов ЦОД — у осмотрщиков.', (r) => [objTitle(r), r.by, r.no, ...r.rows.map((x) => x.type)].join(' ')),
       sec('mv', G_ACT, 'Осмотрщики просят перенести выезд', moves, mvRow, 'Запросов переноса нет.', (a) => [objTitle(a), a.person, (a.moveReq || a.moveDecided).reason].join(' '), L.movesDone),
       sec('early', G_ACT, 'Досрочно направлены ЦОД — осмотрщик не назначен', earlyQ, (s) => li(`data-ip-today-q="${esc(s.typeId + '|' + s.id)}"`, s.title,
         [s.typeLabel, s.sentAt ? `направлен ${fmtDate(s.sentAt)}` : ''].filter(Boolean).join(' · ')), 'Досрочно направленных без назначения нет.', sText),
@@ -3328,7 +3312,7 @@ export function mountInspections(host) {
             <b class="${urgent.has(g) ? 'ip-today-hot' : ''}">${x.list.length}</b></button></li>`).join('')}</ul>` : '<p class="ip-hint">Нет</p>'}</section>`;
       }).join('');
       // Первым раскрыт запрос ЦОД, иначе — перенос.
-      autoOpen = todayOpen ? '' : ((dqs[0] || moves[0] || {}).id || '');
+      autoOpen = todayOpen ? '' : ((moves[0] || {}).id || '');
       const ACT_N = 3;
       // Раздел — своя панель по содержимому: заголовок с числом, до трёх строк, «все N».
       const box = (key, title, n, body, all = n > ACT_N) => `<section class="ip-tov-box" aria-label="${esc(title)}">
@@ -3942,7 +3926,7 @@ export function mountInspections(host) {
   };
   const revealQueued = (k) => {
     revealSlice(all.get(k), '');
-    const base = queueBase(all).filter(objInSlice);
+    const base = qBase(all).filter(objInSlice);
     if (applyFilter(base, QUEUE_FACETS, QUEUE_RANGES, view.qf, view.qs.queue || '').some((x) => x.typeId + '|' + x.id === k)) return;
     view.qf = { facets: {}, ranges: {} }; view.qs = { ...view.qs, queue: '' }; if (view.tab === 'queue') view.q = '';
     host.toast('Отборы «К назначению» сняты — объект был скрыт ими', 'warn');
@@ -4181,7 +4165,6 @@ export function mountInspections(host) {
   // В выпадающем списке первая строка — «все»: снимает признак (пустое значение у записей — отдельная строка «—»).
   scope.on('change', '[data-ip-today-f]', (e, el) => setTodayF(el.dataset.ipTodayF, el.selectedIndex === 0 ? null : el.value));
   // Из панели назначения — к форме запроса ЦОД в «Сегодня».
-  scope.on('click', '[data-ip-dq-goto]', (e, b) => { view.section = 'today'; view.todaySec = 'dq'; view.todayF = null; view.q = ''; todayOpen = b.dataset.ipDqGoto; detail = []; resetList(); render(); });
   // Запрос ЦОД или перенос — форма разбора у открытой строки, остальные строкой.
   scope.on('click', '[data-ip-today-open]', (e, b) => { todayOpen = b.dataset.ipTodayOpen; redraw(); });
   // Осмотрщик из «Дел на сегодня» — «Назначено» именно этого человека (раньше оставался выбранный там прежде:
@@ -4201,45 +4184,15 @@ export function mountInspections(host) {
     redraw();
   });
   // Отказ — с обязательной причиной (пользователь 09.11.2026: «Да, обязательна»): поле прямо в строке, без окна.
-  // Запросы ЦОД на проверке: строки — из полей на месте; правка сохраняется при смене поля.
-  const dqOf = (el) => el.closest('[data-ip-dq]');
-  const dqRows = (li) => {
-    const r = docRequestsToReview().find((x) => x.id === li.dataset.ipDq);
-    if (!r) return null;
-    // Все поля строки (вид, №, дата, кем выдан, примечание); участник — из запроса.
-    return [...li.querySelectorAll('[data-ip-dq-row]')].map((row) => ({ ...r.rows[+row.dataset.ipDqRow],
-      ...Object.fromEntries([...row.querySelectorAll('[data-ip-dq-k]')].map((el) => [el.dataset.ipDqK, el.value.trim()])) }));
-  };
-  // change приходит и при уходе фокуса: перерисовка внутри него ломает уход фокуса (NotFoundError) — сохраняем после.
-  scope.on('change', '[data-ip-dq-k]', (e, el) => { const li = dqOf(el); const rows = dqRows(li); if (rows) setTimeout(() => updateDocRequest(li.dataset.ipDq, { rows }), 0); });
-  scope.on('click', '[data-ip-dq-del]', (e, b) => {
-    const li = dqOf(b); const rows = dqRows(li); if (!rows) return;
-    const [gone] = rows.splice(+b.dataset.ipDqDel, 1);
-    updateDocRequest(li.dataset.ipDq, { rows });
-    host.toast(`Строка убрана: ${gone.type}`, 'ok');
-  });
-  scope.on('click', '[data-ip-dq-add]', (e, b) => {
-    const li = dqOf(b); const rows = dqRows(li); if (!rows) return;
-    rows.push({ type: 'Документ', no: '' });
-    updateDocRequest(li.dataset.ipDq, { rows });
-    const f = scope.$(`[data-ip-dq="${CSS.escape(li.dataset.ipDq)}"] [data-ip-dq-row]:last-child [data-ip-dq-k="type"]`);
-    if (f) { f.focus(); f.select(); }
-  });
-  scope.on('click', '[data-ip-dq-ok]', (e, b) => {
-    const li = dqOf(b); const rows = dqRows(li); if (!rows) return;
-    updateDocRequest(li.dataset.ipDq, { rows });
-    const r = approveDocRequest(li.dataset.ipDq);
-    host.toast(r ? `Запрос № ${r.no} подтверждён — ушёл на осмотр` : 'В запросе нет строк', r ? 'ok' : 'warn');
-  });
-  scope.on('click', '[data-ip-dq-no]', (e, b) => { dqRefusing = dqOf(b).dataset.ipDq; redraw(); const f = scope.$('[data-ip-dq-why]'); if (f) f.focus(); });
-  scope.on('click', '[data-ip-dq-cancel]', () => { dqRefusing = ''; redraw(); });
-  scope.on('click', '[data-ip-dq-refuse]', (e, b) => {
-    const li = dqOf(b);
-    const why = (li.querySelector('[data-ip-dq-why]') || {}).value || '';
-    if (!why.trim()) { li.querySelector('[data-ip-dq-err]').textContent = 'Укажите причину'; return; }
-    const r = rejectDocRequest(li.dataset.ipDq, why);
-    dqRefusing = '';
-    host.toast(r ? `Запрос № ${r.no} отклонён` : 'Запрос уже решён', r ? 'ok' : 'warn');
+  // Запрос ЦОД без выезда — к назначению: «Планирование», отбор «Документы», объект выбран.
+  scope.on('click', '[data-ip-dq-plan]', (e, b) => {
+    const k = b.dataset.ipDqPlan;
+    Object.assign(view, { section: 'assign', tab: 'queue', qDocs: true });
+    draft = { key: '' };
+    resetList();
+    revealQueued(k);
+    focusQueued(k);
+    render();
   });
   scope.on('click', '[data-ip-move-no]', (e, b) => { moveRefusing = b.dataset.ipMoveNo; redraw(); const f = scope.$(`[data-ip-move-why="${CSS.escape(moveRefusing)}"]`); if (f) f.focus(); });
   scope.on('click', '[data-ip-move-cancel]', () => { moveRefusing = ''; redraw(); });
@@ -4916,7 +4869,7 @@ export function mountInspections(host) {
       tb.querySelectorAll('[data-ip-check]').forEach((x) => { const k = x.dataset.ipCheck; if (el.checked) checked.set(k, target(k)); else checked.delete(k); });
     });
     // Свёрнутая группа: отмечаем по данным, а не по строкам на экране.
-    if (collapsed.has(place)) applyFilter(queueBase(all).filter(objInSlice), QUEUE_FACETS, QUEUE_RANGES, view.qf, view.q).filter((s) => groupKey(s) === place).forEach((s) => { const k = s.typeId + '|' + s.id; if (el.checked) checked.set(k, target(k)); else checked.delete(k); });
+    if (collapsed.has(place)) applyFilter(qBase(all).filter(objInSlice), QUEUE_FACETS, QUEUE_RANGES, view.qf, view.q).filter((s) => groupKey(s) === place).forEach((s) => { const k = s.typeId + '|' + s.id; if (el.checked) checked.set(k, target(k)); else checked.delete(k); });
     redraw();
   });
   scope.on('change', '[data-ip-adcheck]', (e, el) => {
@@ -5081,6 +5034,20 @@ export function mountInspections(host) {
   scope.on('click', '[data-ip-unpick]', (e, b) => { checked.delete(b.dataset.ipUnpick); redraw(); });
 
   // --- панель назначения ---
+  // Цель выезда: осмотр или документы (assignPane.js purposeHTML).
+  scope.on('click', '[data-ip-qdocs]', () => { view.qDocs = !view.qDocs; checked.clear(); current = ''; draft = { key: '' }; planPop = false; resetList(); render(); });
+  scope.on('change', '[data-ip-purpose]', (e, el) => { draft.purpose = el.value; redraw(); });
+  // Регионал дописывает документ в запрос ЦОД при назначении (пользователь 08.12.2026).
+  const dqAdd = (box) => {
+    const f = box.querySelector('[data-ip-dq-new]');
+    const type = f ? f.value.trim() : '';
+    if (!type) { if (f) f.focus(); return; }
+    const r = addDocRequestRows(box.dataset.ipDqReq, [{ type }]);
+    host.toast(r ? `В запрос № ${r.no} добавлено: ${type}` : 'Запрос уже закрыт', r ? 'ok' : 'warn');
+    redraw();
+  };
+  scope.on('click', '[data-ip-dq-addrow]', (e, b) => dqAdd(b.closest('[data-ip-dq-req]')));
+  scope.on('keydown', '[data-ip-dq-new]', (e, el) => { if (e.key === 'Enter') { e.preventDefault(); dqAdd(el.closest('[data-ip-dq-req]')); } });
   scope.on('change', '[data-ip-f-whole]', (e, el) => { const box = el.closest('[data-ip-scope]').querySelector('.ip-oi'); if (box) box.hidden = el.checked; });
   // Состав по объекту — строка с отмеченным обновляется сразу; «Тот же состав» — свой состав «вместе с» скрыт.
   scope.on('change', '.ip-pane [data-ip-scope] input', (e, el) => scopeSumOf(el.closest('[data-ip-scope]')));
@@ -5103,7 +5070,7 @@ export function mountInspections(host) {
     // Срок и его объекты — до назначения: assign перерисовывает экран и сбрасывает черновик панели.
     const dl = draft.deadline;
     const dlKeys = deadlineKeys();
-    const res = submitPane(paneEl, { targets: targets.filter(Boolean), prev });
+    const res = submitPane(paneEl, { targets: targets.filter(Boolean), prev, purpose: draft.purpose || '' });
     if (res.error) {
       scope.$('[data-ip-err]').textContent = res.error;
       if (res.focus && scope.$(res.focus)) scope.$(res.focus).focus();

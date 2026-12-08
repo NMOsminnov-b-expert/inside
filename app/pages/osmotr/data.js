@@ -9,7 +9,7 @@
 import { foldEniList } from '../../kernel/eniFold.js';
 import { recParcels, putParcelGeo, parcelFacts as geoRows } from '../../kernel/eniParcels.js';
 import { getType } from '../../kernel/registry.js';
-import { assignmentsOfPerson, coversOi, deadlineOf, inventoryHolders } from '../../kernel/inspections.js';
+import { assignmentsOfPerson, coversOi, deadlineOf, inventoryHolders, isDocsTrip } from '../../kernel/inspections.js';
 import { reviewOf, resultsOf } from '../../kernel/inspectionResults.js';
 import { inventoryById, inPart, partLabel } from '../../kernel/inventories.js';
 import { geoByEni, centerOf, featuresInBox, dashed } from '../../kernel/cadastreGeo.js';
@@ -283,6 +283,8 @@ export function myObjects(person) {
       moveReq: (list.find((a) => a.moveReq) || {}).moveReq || null,
       // Назначено по досрочному направлению ЦОД (kernel/inspections.js, a.early) — пометка осмотрщику (пользователь 04.12.2026).
       early: list.some((a) => a.early && a.state !== 'removed'),
+      // Выезд только за документами (пользователь 08.12.2026): форма осмотра — по желанию, обязательное не требуется.
+      docsOnly: list.filter((a) => a.state !== 'removed').every(isDocsTrip) && list.some((a) => a.state !== 'removed'),
       moveRefused: (list.find((a) => a.moveRefused) || {}).moveRefused || null,
       // Сканы на пересъёмку: какой документ, к какому ОИ, какие страницы и почему (решение 06.11.2026).
       retakes: (resultsOf(typeId, ocId).scans || []).filter((x) => x.retake).map((x) => ({ title: x.title || '', oiId: x.oiId || '',

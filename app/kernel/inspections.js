@@ -138,8 +138,13 @@ export function eventsOf({ person = '', typeId = '', ocId = '' } = {}) {
 export const allAssignments = () => visA();
 export const assignmentById = (id) => assignments.find((a) => a.id === id) || null;
 
-export function assignmentsOf(typeId, ocId, { live = true } = {}) {
-  return visA().filter((a) => a.typeId === typeId && a.ocId === ocId && (!live || isLive(a)));
+// Выезд за документами (пользователь 08.12.2026: «Осмотрщиков к слову бывает отправляют чисто за документами в ОЦ.
+// Стоит предусмотреть такие назначения»): назначение с целью purpose 'docs' — не осмотр. Статус карточки не двигает
+// (ответ «Не влияет»), ОИ не покрывает, в приёмку ЦОД не идёт; форма осмотра — по желанию, обязательное не требуется.
+// assignmentsOf отдаёт назначения на осмотр; docs: true — и выезды за документами.
+export const isDocsTrip = (a) => !!a && a.purpose === 'docs';
+export function assignmentsOf(typeId, ocId, { live = true, docs = false } = {}) {
+  return visA().filter((a) => a.typeId === typeId && a.ocId === ocId && (!live || isLive(a)) && (docs || !isDocsTrip(a)));
 }
 // Досрочный осмотр (kernel/earlyInspection.js) берёт живые назначения объекта отсюда — регистрацией, без круга импортов.
 setEarlyAssigns((typeId, ocId) => assignmentsOf(typeId, ocId).map((a) => ({ person: a.person, state: a.state, plannedAt: a.plannedAt || '',
@@ -181,7 +186,7 @@ export const coversOi = (a, oiId) => !a.oiIds || !a.oiIds.length || a.oiIds.incl
 
 // Действующие осмотрщики ОИ — для сводки совместного осмотра (kernel/inspectionResults.js, mergeOf): не снятые
 // назначения объекта, покрывающие ОИ. Значения снятого с ОИ в разных значениях не участвуют.
-setCoActive((typeId, ocId, oiId) => [...new Set(assignmentsOf(typeId, ocId, { live: false })
+setCoActive((typeId, ocId, oiId) => [...new Set(assignmentsOf(typeId, ocId, { live: false, docs: true })
   .filter((a) => a.state !== 'removed' && coversOi(a, oiId)).map((a) => a.person))]);
 
 // --- запись в объект оценки ----------------------------------------------------
@@ -279,19 +284,20 @@ export function changed() {
 // прежнее снимается, новое заводится (история у обоих остаётся).
 // invParts — часть описи у этого назначения: { id описи: { by, values } } (kernel/inventories.js,
 // PART_KINDS); нет — вся опись.
-export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [], plannedAt = '', note = '', prevId = '', invParts = {} }) {
+export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [], plannedAt = '', note = '', prevId = '', invParts = {}, purpose = '' }) {
   if (!typeId || !ocId || !person) return null;
   if (firedOn(person, plannedAt || localIso(new Date()))) return null;
   if (!Array.isArray(docs)) docs = defaultDocIds(typeId, ocId);
   const prev = prevId ? assignmentById(prevId) : null;
   if (prev && isLive(prev) && prev.person !== person) setAssignState(prev.id, 'removed');
-  const sameOi = (a) => String([...(a.oiIds || [])].sort()) === String([...oiIds].sort());
+  const sameOi = (a) => String([...(a.oiIds || [])].sort()) === String([...oiIds].sort()) && (a.purpose || '') === (purpose || '');
   let a = prev && isLive(prev) && prev.person === person ? prev
     : assignments.find((x) => isLive(x) && x.typeId === typeId && x.ocId === ocId && x.person === person && sameOi(x));
   if (a) {
     // «Было → стало» (решение пользователя 05.11.2026 на вопрос «Автор и «было → стало» в истории назначений»).
     const diff = changesOf(a, { oiIds, docs, inventories, plannedAt, note });
     Object.assign(a, { oiIds: [...oiIds], docs: [...docs], inventories: [...inventories], invParts: { ...invParts }, plannedAt, note, updatedAt: now() });
+    if (purpose === 'docs') a.purpose = 'docs'; else delete a.purpose;
     // Пометка досрочного — и при правке (аудит 24.11.2026: ставилась только при создании назначения).
     const recs0 = recordsOf(typeId);
     if (!a.early && recs0 && earlySent(recs0.loadRecord(ocId))) a.early = true;
@@ -306,6 +312,7 @@ export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [
       invParts: { ...invParts },
       plannedAt,
       note,
+      ...(purpose === 'docs' ? { purpose: 'docs' } : {}),
       by: session.state.person,
       at: now(),
       state: 'assigned',
@@ -375,7 +382,7 @@ export function returnOis(typeId, ocId, oiIds, reason, { person = '' } = {}) {
 // разные ОИ, и отметка одного не должна закрывать осмотр другого.
 // Свои назначения осмотрщика на объект — действующие и законченные.
 export const myAssignsOn = (person, typeId, ocId) =>
-  assignmentsOf(typeId, ocId, { live: false }).filter((a) => a.person === person && a.state !== 'removed');
+  assignmentsOf(typeId, ocId, { live: false, docs: true }).filter((a) => a.person === person && a.state !== 'removed');
 
 // Первый ввод осмотрщика: «Назначено» → «В работе» (событие для истории,
 // статистики и «не начат N дн.»).

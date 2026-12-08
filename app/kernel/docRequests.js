@@ -19,13 +19,13 @@ import { session } from './session.js';
 import { getType } from './registry.js';
 import { esc } from './dom.js';
 import { toast } from './toast.js';
-import { assignmentsOf, createCadRequest, cadRequest, putCadRequest, cadResultLabel, changed } from './inspections.js';
+import { assignmentsOf, createCadRequest, cadRequest, putCadRequest, cadResultLabel, closeCadRequest, changed } from './inspections.js';
 import { cardDocs, pendingDocsOf, setDocRequestCard } from './partyDocs.js';
 import { DOC_PAGES, pagesOf, pageOf } from './docPages.js';
 
 export const DOC_REQ_STATES = [
   { key: 'review', label: 'На проверке у регионала', tone: 'amber' },
-  { key: 'approved', label: 'Подтверждён — ушёл на осмотр', tone: 'green' },
+  { key: 'approved', label: 'Открыт', tone: 'green' },
   { key: 'rejected', label: 'Отклонён регионалом', tone: 'red' },
   { key: 'withdrawn', label: 'Отозван ЦОД', tone: 'gray' },
 ];
@@ -72,6 +72,47 @@ export const docRequest = (id) => reqs.find((r) => r.id === id) || null;
 export const docRequestsOf = (typeId, ocId) => reqs.filter((r) => r.typeId === typeId && r.ocId === ocId);
 export const docRequestsToReview = () => reqs.filter((r) => r.state === 'review');
 
+// Без подтверждения регионалом (пользователь 08.12.2026: «как будто регионалу такие запросы не надо подтверждать. Он
+// может их дополнить при назначении и все»): запрос ЦОД сразу открыт — «Документы на месте» осмотрщикам действующих
+// назначений объекта (и выезда за документами); назначения нет — ждёт его. Регионал видит такие карточки в
+// «Планировании» отбором «Документы» — в любом статусе — и при назначении дописывает строки (addDocRequestRows).
+// Запросы, сохранённые «На проверке» до этого решения, открываются при первом чтении.
+function openReview() {
+  reqs.filter((r) => r.state === 'review' && r.rows.length).forEach((r) => approveDocRequest(r.id));
+}
+// Открытый запрос — есть строка без ответа осмотрщика.
+export function openDocRequests() {
+  openReview();
+  return reqs.filter((r) => {
+    if (r.state !== 'approved' || !r.cadId) return false;
+    const cad = cadRequest(r.cadId);
+    return !!cad && !cad.closedAt && cad.rows.some((x) => !x.result);
+  });
+}
+export const openDocRequestsOf = (typeId, ocId) => openDocRequests().filter((r) => r.typeId === typeId && r.ocId === ocId);
+// Строки без ответа — счётчик у карточки в «Планировании».
+export const openDocRowsOf = (typeId, ocId) => openDocRequestsOf(typeId, ocId)
+  .reduce((n, r) => n + docReqRowsState(r).filter((x) => !x.cad || !x.cad.result).length, 0);
+
+// Регионал дописывает строки при назначении: в запрос ЦОД и в его «Документы на месте» (строки по порядку — ход
+// по строкам сверяется по номеру, docReqRowsState).
+export function addDocRequestRows(id, rows) {
+  const r = docRequest(id);
+  const cad = r && r.cadId ? cadRequest(r.cadId) : null;
+  const list = (rows || []).map(rowOf).filter((x) => x.type && !pageRowBad(x));
+  if (!r || r.state !== 'approved' || !cad || cad.closedAt || !list.length) return null;
+  list.forEach((x) => {
+    r.rows.push(x);
+    cad.rows.push(cadRowOf(r, x, cad.id + '-' + x.id));
+  });
+  r.log.push({ at: now(), by: me(), kind: 'edit', text: `регионал добавил: ${list.map(docReqRowLabel).join(', ')}` });
+  changed();
+  return r;
+}
+const cadRowOf = (r, x, id) => ({ ...(id ? { id } : {}), typeId: r.typeId, ocId: r.ocId, inst: r.inst, eni: r.eni, doc: docReqRowLabel(x), result: '',
+  note: [x.issuer, x.note].filter(Boolean).join(' · '), ...(x.party ? { party: { ...x.party } } : {}),
+  spec: { kind: x.kind, type: x.type, no: x.no, date: x.date, issuer: x.issuer, ...(x.kind === 'page' ? { pages: [...x.pages], ...(x.ref ? { ref: x.ref } : {}) } : {}) } });
+
 // Строки по умолчанию для нового запроса: «Не подтверждён документом» участников карточки.
 // Строки, уже ждущие в открытом запросе (на проверке или подтверждён, а скан ещё не принят), — не повторяются.
 export function defaultDocReqRows(rec, typeId = '') {
@@ -92,7 +133,7 @@ export function createDocRequest({ typeId, ocId, rows = [], note = '' }) {
     state: 'review', note, at: now(), by: me(), rows: list, log: [{ at: now(), by: me(), kind: 'create' }],
   };
   reqs.unshift(r);
-  changed();
+  approveDocRequest(r.id);
   return r;
 }
 
@@ -114,13 +155,10 @@ export function approveDocRequest(id) {
   const r = docRequest(id);
   if (!r || r.state !== 'review' || !r.rows.length) return null;
   const people = peopleOf(r);
-  const cad = createCadRequest({
-    person: people[0] || '', kind: 'site', note: r.note, from: r.id,
-    rows: r.rows.map((x) => ({ typeId: r.typeId, ocId: r.ocId, inst: r.inst, eni: r.eni, doc: docReqRowLabel(x),
-      note: [x.issuer, x.note].filter(Boolean).join(' · '), party: x.party, spec: { kind: x.kind, type: x.type, no: x.no, date: x.date, issuer: x.issuer, ...(x.kind === 'page' ? { pages: [...x.pages], ...(x.ref ? { ref: x.ref } : {}) } : {}) } })),
-  });
+  r.state = 'approved';
+  const cad = createCadRequest({ person: people[0] || '', kind: 'site', note: r.note, from: r.id, rows: r.rows.map((x) => cadRowOf(r, x)) });
   if (cad && people.length > 1) cad.people = people;
-  Object.assign(r, { state: 'approved', decidedAt: now(), decidedBy: me(), cadId: cad ? cad.id : '' });
+  Object.assign(r, { decidedAt: now(), decidedBy: me(), cadId: cad ? cad.id : '' });
   r.log.push({ at: now(), by: me(), kind: 'approve' });
   changed();
   return r;
@@ -129,7 +167,7 @@ export function approveDocRequest(id) {
 // Осмотрщики действующих назначений объекта — все: объект, разделённый по ОИ, осматривают несколько человек, и запрос
 // «Документы на месте» видят все они (пользователь 04.12.2026, «Да, правь»); строки общие — ответ одного закрывает
 // строку для всех.
-const peopleOf = (r) => [...new Set(assignmentsOf(r.typeId, r.ocId).map((a) => a.person).filter(Boolean))];
+const peopleOf = (r) => [...new Set(assignmentsOf(r.typeId, r.ocId, { docs: true }).map((a) => a.person).filter(Boolean))];
 
 // Подтверждённый запрос следует за назначением (пользователь 04.12.2026): объект переназначили — запрос «Документы на
 // месте» переезжает к новому осмотрщику; подтверждён до назначения — достаётся назначенному. Пока осмотрщик запроса
@@ -165,12 +203,18 @@ export function rejectDocRequest(id, reason) {
   return r;
 }
 
-// Отозвать запрос, пока он у регионала (проверка жизненного цикла 08.12.2026: «Кроме карточки в архиве все правим»):
-// составивший ЦОД передумал — регионал его больше не видит. back — вернуть отозванный на проверку (отмена).
+// Отозвать запрос (проверка жизненного цикла 08.12.2026: «Кроме карточки в архиве все правим»): составивший ЦОД
+// передумал — пока осмотрщик не ответил ни по одной строке; «Документы на месте» закрываются. back — отмена отзыва.
+export const canWithdrawDocRequest = (r) => {
+  const cad = r && r.cadId ? cadRequest(r.cadId) : null;
+  return !!r && (r.state === 'review' || (r.state === 'approved' && (!cad || (!cad.closedAt && !cad.rows.some((x) => x.result)))));
+};
 export function withdrawDocRequest(id, back = false) {
   const r = docRequest(id);
-  if (!r || r.state !== (back ? 'withdrawn' : 'review')) return null;
-  r.state = back ? 'review' : 'withdrawn';
+  if (!r || (back ? r.state !== 'withdrawn' : !canWithdrawDocRequest(r))) return null;
+  const cad = r.cadId ? cadRequest(r.cadId) : null;
+  if (cad) closeCadRequest(cad.id, !back);
+  r.state = back ? (r.cadId ? 'approved' : 'review') : 'withdrawn';
   r.log.push({ at: now(), by: me(), kind: back ? 'unwithdraw' : 'withdraw' });
   changed();
   return r;
@@ -183,7 +227,7 @@ export function docReqRowsState(r) {
     const c = cad ? cad.rows[i] : null;
     const rv = c && c.review;
     const label = !cad ? '' : rv && rv.state === 'accepted' ? 'Принят ЦОД' : rv && rv.state === 'returned' ? 'Возвращён на пересъёмку'
-      : rv && rv.state === 'rejected' ? 'Отклонён ЦОД' : c && c.result === 'got' ? 'Снят — ждёт разбора ЦОД' : c && c.result ? cadResultLabel(c.result) : 'Ждёт осмотра';
+      : rv && rv.state === 'rejected' ? 'Отклонён ЦОД' : c && c.result === 'got' ? 'Снят — ждёт разбора ЦОД' : c && c.result ? cadResultLabel(c.result) : cad.person ? 'Ждёт осмотрщика' : 'Ждёт назначения выезда';
     return { row: x, cad: c, label, scanKey: c && c.result === 'got' && cad ? `cad|${cad.id}|${c.id}` : '' };
   });
 }
@@ -204,7 +248,9 @@ function seedDemo() {
   const t = getType('civil');
   if (!t) return;
   const rows = t.records.queryRecords({ filter: {}, offset: 0, limit: 60 }).rows.map((x) => x.id);
-  const pick = ['oc-cv-1', ...rows.filter((id) => id !== 'oc-cv-1' && assignmentsOf('civil', id).length)].slice(0, 3);
+  // Второй — на объекте без назначения: запрос ЦОД ждёт выезда (отбор «Документы» в «Планировании»).
+  const other = rows.filter((id) => id !== 'oc-cv-1');
+  const pick = ['oc-cv-1', other.find((id) => !assignmentsOf('civil', id, { docs: true }).length), other.find((id) => assignmentsOf('civil', id).length)].filter(Boolean);
   const plan = [
     { state: 'approved', unc: [{ id: 'u-demo-1', type: 'Постановление', no: '123-т', date: '2025-06-19', issuer: 'мэрия г. Бишкек' }],
       extra: [{ kind: 'page', type: 'Техпаспорт', pages: ['eksplikaciya', 'poetazh'], note: 'последней инвентаризации' }, { type: 'Договор аренды', note: 'на часть помещений' }], missing: 2 },
@@ -280,6 +326,7 @@ function pageRowHTML(x, i, docs) {
 
 export function docRequestCardHTML(typeId, rec) {
   if (!rec || !rec.id) return '';
+  openReview();
   const list = docRequestsOf(typeId, rec.id);
   const u = ui.get(rec.id);
   const pend = defaultDocReqRows(rec, typeId).length;
@@ -289,14 +336,14 @@ export function docRequestCardHTML(typeId, rec) {
     const rows = r.state === 'approved' ? docReqRowsState(r) : r.rows.map((x) => ({ row: x, label: '' }));
     return `<div class="dq-req" data-dq-req="${esc(r.id)}"><div class="dq-req-h"><b>Запрос № ${esc(String(r.no))}</b>
       <span class="dq-st dq-${st.tone}">${esc(st.label)}</span><small>${esc(dateRu(String(r.at).slice(0, 10)))}${r.by ? ' · ' + esc(r.by) : ''}</small>
-      ${r.state === 'review' ? `<button type="button" class="pd-act dq-withdraw" data-dq-withdraw="${esc(r.id)}">Отозвать</button>` : ''}</div>
+      ${canWithdrawDocRequest(r) ? `<button type="button" class="pd-act dq-withdraw" data-dq-withdraw="${esc(r.id)}">Отозвать</button>` : ''}</div>
       ${r.reason ? `<p class="dq-why">Причина: ${esc(r.reason)}</p>` : ''}
       <ul class="dq-rows">${rows.map(({ row, label, scanKey }) => `<li><span>${esc(docReqRowLabel(row))}${row.party ? ` <small>· ${esc(row.party.name || '')}</small>` : ''}</span>
         ${label ? `<span class="dq-row-st">${esc(label)}</span>` : ''}
         ${scanKey ? `<a class="dq-link" href="#/scans?key=${encodeURIComponent(scanKey)}">Скан</a>` : ''}</li>`).join('')}</ul></div>`;
   };
   const form = u && u.open ? `<div class="dq-form" data-dq-form>
-      <p class="dq-hint">По умолчанию — документы, отмеченные «Документа нет в системе». Запрос уйдёт регионалу на проверку.</p>
+      <p class="dq-hint">По умолчанию — документы, отмеченные «Документа нет в системе». Запрос уйдёт осмотрщику объекта; нет назначения — регионал назначит выезд.</p>
       ${u.rows.map((x, i) => (x.kind === 'page' ? pageRowHTML(x, i, docs) : `<div class="dq-frow" data-dq-row="${i}" data-dq-kind="doc">
         <input class="input" data-dq-k="type" value="${esc(x.type)}" placeholder="Вид документа" aria-label="Вид документа" list="pd-types">
         <input class="input" data-dq-k="note" value="${esc(x.note || (x.party ? x.party.name : ''))}" placeholder="Пояснение" aria-label="Пояснение"${x.party ? ' readonly' : ''}>
@@ -304,10 +351,10 @@ export function docRequestCardHTML(typeId, rec) {
       <datalist id="dq-pg-types">${DOC_PAGES.filter((d) => d.pages.length > 1).map((d) => `<option value="${esc(d.label)}"></option>`).join('')}</datalist>
       <div class="dq-adds"><button type="button" class="pd-act" data-dq-add>+ документ</button>
         <button type="button" class="pd-act" data-dq-add-page>+ страница документа</button></div>
-      <textarea class="input dq-note" data-dq-note rows="2" placeholder="Комментарий регионалу" aria-label="Комментарий регионалу">${esc(u.note || '')}</textarea>
+      <textarea class="input dq-note" data-dq-note rows="2" placeholder="Комментарий осмотрщику" aria-label="Комментарий осмотрщику">${esc(u.note || '')}</textarea>
       <p class="dq-err" data-dq-err hidden></p>
       <div class="dq-acts"><button type="button" class="btn btn-ghost btn-sm" data-dq-cancel>Отмена</button>
-        <button type="button" class="btn btn-primary btn-sm" data-dq-send>Отправить регионалу</button></div></div>` : '';
+        <button type="button" class="btn btn-primary btn-sm" data-dq-send>Отправить</button></div></div>` : '';
   return `<div class="dq" data-dq="${esc(typeId)}|${esc(rec.id)}"><div class="sec-h dq-h"><span>Запросить документы</span>
       ${u && u.open ? '' : `<button type="button" class="pd-act" data-dq-new>Запросить документы${pend ? ` · ${pend}` : ''}</button>`}</div>
     ${form}${list.map(reqHTML).join('')}</div>`;
@@ -374,7 +421,7 @@ export function bindDocRequestCard(ctx, typeId, rec) {
       return;
     }
     ui.delete(rec.id);
-    if (ctx.toast) ctx.toast(`Запрос № ${r.no} отправлен регионалу`, 'ok');
+    if (ctx.toast) ctx.toast(r.cadId && cadRequest(r.cadId) && cadRequest(r.cadId).person ? `Запрос № ${r.no} отправлен осмотрщику` : `Запрос № ${r.no} ждёт назначения выезда`, 'ok');
     ctx.render();
   });
 }

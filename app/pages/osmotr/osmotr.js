@@ -161,7 +161,7 @@ function kindChips(list, f, v, keep = {}) {
 // (пользователь 20.11.2026: «почему здесь нет адреса и учреждения» — у ТС без адреса учреждение пряталось).
 function objRow(o) {
   const ask = o.state !== 'done' && !o.car ? askCount(o) : 0;
-  const meta = [o.early ? '<b class="om-site-n om-t-amber">Досрочно</b>' : '', o.eni ? esc(fmtEni(o.eni) || o.eni) : '', o.docs.length ? `${ico('docs', 14)} Документы · ${o.docs.length}` : '',
+  const meta = [o.docsOnly ? '<b class="om-site-n om-t-blue">За документами</b>' : '', o.early ? '<b class="om-site-n om-t-amber">Досрочно</b>' : '', o.eni ? esc(fmtEni(o.eni) || o.eni) : '', o.docs.length ? `${ico('docs', 14)} Документы · ${o.docs.length}` : '',
     ask ? `<b class="om-site-n om-t-violet">Запросить документы · ${ask}</b>` : '',
     o.plannedAt && o.state !== 'done' ? `на ${esc(shortDate(o.plannedAt))}` : '', o.deadline && o.state !== 'done' ? `срок ${esc(shortDate(o.deadline))}` : '']
     .filter(Boolean).map((x) => `<span>${x}</span>`).join('');
@@ -575,6 +575,7 @@ function taskBlock(o, rec, ui = {}) {
   const facts = [
     o.address && o.institution ? ['Учреждение', o.institution] : null,
     o.early ? ['Направление', 'Досрочно'] : null,
+    o.docsOnly ? ['Цель', 'За документами — осмотр по желанию'] : null,
     ...(o.facts || []).map((f) => [f.label, f.value]),
     o.plannedAt ? ['Выезд', shortDate(o.plannedAt)] : null,
     o.deadline ? ['Срок', shortDate(o.deadline)] : null,
@@ -1286,6 +1287,8 @@ function outcomeOf(o, reason, note) {
 // перенос — запрос регионалу с датой и причиной из справочника (06.11.2026). Без окон поверх: панели на месте.
 const OUTCOMES = ['Не на месте', 'Нет доступа', 'Объект закрыт', 'Другое ТС', 'Другое'];
 function missingOf(o) {
+  // Выезд за документами: обязательное осмотра не требуется (пользователь 08.12.2026, «Документы + форма по желанию»).
+  if (o.docsOnly) return [];
   const rows = [...(o.ois || []), ...(o.entity === 'real' ? foundOi(o.typeId, o.ocId).map(foundRow) : [])];
   return rows.map((x) => { const c = oiCtx(o, x.id); const p = c && progressOf(c); return p && p.requiredLeft ? `${oiHead(x).name} — не заполнено: ${p.requiredLeft}` : ''; }).filter(Boolean);
 }
@@ -1293,7 +1296,7 @@ function finishBlock(o, ui) {
   if (o.removed) return '<p class="om-muted om-finish-note">Назначение снято или передано другому осмотрщику.</p>';
   const r = resultsOf(o.typeId, o.ocId).outcome;
   const last = r && r.reason ? `<p class="om-warn">Осмотр не состоялся: ${esc(r.reason)}${r.note ? ' — ' + esc(r.note) : ''} · ${esc(shortDate(String(r.at).slice(0, 10)))}</p>` : '';
-  if (o.state === 'done') return `<section class="om-finish">${last}<p class="om-muted">Осмотр закончен — объект на проверке ЦОД.</p><button type="button" class="om-btn" data-reopen>Вернуть в работу</button></section>`;
+  if (o.state === 'done') return `<section class="om-finish">${last}<p class="om-muted">${o.docsOnly ? 'Выезд за документами закончен.' : 'Осмотр закончен — объект на проверке ЦОД.'}</p><button type="button" class="om-btn" data-reopen>Вернуть в работу</button></section>`;
   const miss = ui.asking ? missingOf(o) : [];
   const next = nextWorkday(session.state.person, isoDay());
   // Документы по запросу без ответа — сначала вопрос «Найдены ли?» (пользователь 23.11.2026: «Просто спрашиваем при
@@ -1307,8 +1310,8 @@ function finishBlock(o, ui) {
       <div class="om-shoot-act"><button type="button" class="om-btn om-btn-primary" data-docs-attach>Прикрепить</button>
       <button type="button" class="om-btn" data-docs-none>Документов нет</button></div></div></section>`;
   }
-  const ask = ui.asking ? `<div class="om-card om-ask" role="alert"><b>${miss.length ? 'Заполнено не всё обязательное' : 'Закончить осмотр?'}</b>
-      ${miss.length ? `<ul>${miss.map((m) => `<li>${esc(m)}</li>`).join('')}</ul><p class="om-muted">Осмотрено частично: выезд целиком перейдёт на ${esc(shortDate(next))} — заполненное сохранится, регионал получит уведомление.</p>` : '<p class="om-muted">Снятое уйдёт в E•state, объект — на проверку ЦОД.</p>'}
+  const ask = ui.asking ? `<div class="om-card om-ask" role="alert"><b>${miss.length ? 'Заполнено не всё обязательное' : o.docsOnly ? 'Закончить выезд?' : 'Закончить осмотр?'}</b>
+      ${miss.length ? `<ul>${miss.map((m) => `<li>${esc(m)}</li>`).join('')}</ul><p class="om-muted">Осмотрено частично: выезд целиком перейдёт на ${esc(shortDate(next))} — заполненное сохранится, регионал получит уведомление.</p>` : (o.docsOnly ? '<p class="om-muted">Сканы документов уйдут в ЦОД.</p>' : '<p class="om-muted">Снятое уйдёт в E•state, объект — на проверку ЦОД.</p>')}
       <div class="om-shoot-act"><button type="button" class="om-btn om-btn-primary" data-finish="${miss.length ? 'partial' : 'full'}">${miss.length ? `Остаток на ${esc(shortDate(next))}` : 'Закончить'}</button>
       <button type="button" class="om-btn" data-finish-cancel>${miss.length ? 'Дозаполнить' : 'Отмена'}</button></div>
       ${miss.length ? `<details class="om-more-act om-hand"><summary>Сдать с причиной</summary><form class="om-found-add" data-hand novalidate>
@@ -1318,7 +1321,7 @@ function finishBlock(o, ui) {
         <p class="om-hint">Объект уйдёт на проверку с пометкой «неполный» и этой причиной — её увидят регионал и ЦОД.</p>
         <p class="om-err" data-hand-err hidden>Выберите причину или напишите свою</p>
         <button class="om-btn om-btn-primary" type="submit">Сдать с причиной</button></form></details>` : ''}</div>`
-    : '<button type="button" class="om-btn om-btn-primary om-btn-wide" data-finish-ask>Осмотр закончен</button>';
+    : `<button type="button" class="om-btn om-btn-primary om-btn-wide" data-finish-ask>${o.docsOnly ? 'Выезд закончен' : 'Осмотр закончен'}</button>`;
   // «Перенести» и «Осмотр не состоялся» — один блок (пользователь 17.11.2026: «перенос и осмотр не состоялся объединяем
   // в 1 поле. осмотр не состоялся»): причина, пояснение и, если нужно, новая дата — её подтверждает регионал (06.11.2026).
   const mv = o.moveReq ? `<p class="om-muted">Перенос запрошен на ${esc(shortDate(o.moveReq.date))}: ${esc(o.moveReq.reason)} — ждёт регионала.</p>` : '';

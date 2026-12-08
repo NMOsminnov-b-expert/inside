@@ -23,7 +23,7 @@
 // Просмотр ничего не создаёт (peekResults, reviewOf); пишут только решения.
 import { esc } from '../../kernel/dom.js';
 import { ensureStyle } from '../../kernel/css.js';
-import { allAssignments, ASSIGN_STATES, coversOi, logEvent, changed, returnOis, DONE_STATUS, SENT_STATUS } from '../../kernel/inspections.js';
+import { allAssignments, isDocsTrip, ASSIGN_STATES, coversOi, logEvent, changed, returnOis, DONE_STATUS, SENT_STATUS } from '../../kernel/inspections.js';
 import { peekResults, reviewOf, setReview, setPersonReview, mergeOf, peekPersonValues, layerPeople, setPick, syncSummary } from '../../kernel/inspectionResults.js';
 import { getValue } from '../../kernel/fieldSchema.js';
 import { setInspectionTab, focusInspectionOi, takeInspectionFocus } from '../../kernel/inspectionTab.js';
@@ -50,7 +50,8 @@ const OBJ = '__obj';
 // «Осмотрен» — шаг шкалы ОЦ после приёмки всех ОИ (kernel/inspections.js).
 const ddmm = (iso) => (iso ? new Date(iso).toLocaleDateString('ru-RU') : '');
 const dt = (iso) => (iso ? new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
-const assignsOf = (typeId, ocId) => allAssignments().filter((a) => a.typeId === typeId && a.ocId === ocId && a.state !== 'removed');
+// Выезд за документами — не осмотр: в приёмку не идёт (kernel/inspections.js isDocsTrip).
+const assignsOf = (typeId, ocId) => allAssignments().filter((a) => a.typeId === typeId && a.ocId === ocId && a.state !== 'removed' && !isDocsTrip(a));
 const stateText = (a) => {
   const label = (ASSIGN_STATES.find((s) => s.key === a.state) || {}).label || a.state;
   return a.state === 'done' && a.incomplete ? `${label} · неполный` : label;
@@ -876,7 +877,7 @@ function stepNote(typeId, rec) {
 // Осмотрщики объекта по назначениям: «Айдай — Литер А, Навес» или «Айдай — весь объект».
 function inspectors(rec) {
   if (!rec) return [];
-  const list = allAssignments().filter((a) => a.ocId === rec.id && a.state !== 'removed' && !a.demo);
+  const list = allAssignments().filter((a) => a.ocId === rec.id && a.state !== 'removed' && !a.demo && !isDocsTrip(a));
   const by = new Map();
   list.forEach((a) => {
     const ois = a.oiIds && a.oiIds.length ? a.oiIds.map((id) => { const o = (rec.oi || []).find((x) => x.id === id); return o ? oiLabel(o) : id; }) : ['весь объект'];

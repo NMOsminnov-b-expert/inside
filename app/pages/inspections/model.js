@@ -6,7 +6,7 @@
 import { sortedTypes, getType } from '../../kernel/registry.js';
 import { eniRegion } from '../../kernel/fmt.js';
 import {
-  allAssignments, assignmentsOf, isLive, isDefaultDoc, ASSIGN_STATES, eventsOf, regionsOf,
+  allAssignments, assignmentsOf, isLive, isDocsTrip, isDefaultDoc, ASSIGN_STATES, eventsOf, regionsOf,
   workdayOf, absenceOn, profileOf, profileNames, absenceLabel, deadlineOf, stallOf,
   dayReport, reportTime, activitiesOn, activityKind, planOf, allCadRequests, SENT_STATUS,
 } from '../../kernel/inspections.js';
@@ -18,6 +18,7 @@ import { inventoriesForRecord, progressOf, allInventories, inventoryById } from 
 import { allNodes, regionOf as nodeRegion } from '../../kernel/institutions.js';
 import { inventoryHolders, firedOn } from '../../kernel/inspections.js';
 import { hasResults } from '../../kernel/inspectionResults.js';
+import { openDocRequests, openDocRowsOf } from '../../kernel/docRequests.js';
 
 export { READY_STATUS };
 
@@ -27,7 +28,9 @@ const key = (typeId, ocId) => `${typeId}|${ocId}`;
 export const stateLabel = (x) => {
   const k = x && typeof x === 'object' ? x.state : x;
   const label = (ASSIGN_STATES.find((s) => s.key === k) || {}).label || k;
-  return x && typeof x === 'object' && x.state === 'done' && x.incomplete ? `${label} · неполный${x.incompleteReason ? ': ' + x.incompleteReason : ''}` : label;
+  // Выезд за документами — пометкой у состояния (пользователь 08.12.2026).
+  const docs = isDocsTrip(x) ? ' · за документами' : '';
+  return x && typeof x === 'object' && x.state === 'done' && x.incomplete ? `${label}${docs} · неполный${x.incompleteReason ? ': ' + x.incompleteReason : ''}` : label + docs;
 };
 
 // Сводки всех записей — одним проходом на отрисовку данных: панель смотрит
@@ -143,7 +146,8 @@ export function coverageOf(typeId, ocId) {
   const total = Math.max(ids.length, 1);
   const by = new Map();       // ОИ → { kind: 'done' | 'live', a }
   allAssignments().forEach((a) => {
-    if (a.typeId !== typeId || a.ocId !== ocId) return;
+    // Выезд за документами ОИ не покрывает: объект остаётся к назначению на осмотр.
+    if (a.typeId !== typeId || a.ocId !== ocId || isDocsTrip(a)) return;
     const kind = a.state === 'done' ? 'done' : isLive(a) ? 'live' : '';
     if (!kind) return;
     const cover = a.oiIds && a.oiIds.length ? a.oiIds : (ids.length ? ids : ['']);
@@ -551,6 +555,25 @@ export function queueBase(all) {
     // partial — осмотр начат и снят (переназначение — «Передать новому», ответ пользователя 30.10.2026): введённое ждёт
     // нового осмотрщика; метка «осмотр начат ранее» (до 24.11.2026 метку ставила только неиспользуемая queueRows).
     out.push({ ...s, cov, deadline, due: dueOf(deadline), place: placeOf(s), early: isEarlySent(s), sentAt: sentAtOf(s), partial: hasResults(s.typeId, s.id) });
+  });
+  return out;
+}
+
+// Отбор «Документы» (пользователь 08.12.2026: «Добавь фильтр документы в назначения. При выборе отображаются ВСЕ
+// карточки в любых статусах, где есть запросы»): карточки с открытым запросом документов ЦОД — без отбора по статусу
+// и покрытию ОИ; dq — строк без ответа, insp — осмотрщики, которые уже поедут на объект (запрос у них).
+export function docsBase(all) {
+  const out = [];
+  const seen = new Set();
+  openDocRequests().forEach((r) => {
+    const k = key(r.typeId, r.ocId);
+    const s = all.get(k);
+    if (!s || seen.has(k)) return;
+    seen.add(k);
+    const deadline = deadlineOf(s.typeId, s.id);
+    const insp = [...new Set(assignmentsOf(s.typeId, s.id, { docs: true }).map((a) => a.person))];
+    out.push({ ...s, cov: coverageOf(s.typeId, s.id), deadline, due: dueOf(deadline), place: placeOf(s), early: isEarlySent(s), sentAt: sentAtOf(s),
+      partial: hasResults(s.typeId, s.id), dq: openDocRowsOf(s.typeId, s.id), insp });
   });
   return out;
 }

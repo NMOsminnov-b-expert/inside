@@ -2459,3 +2459,11 @@ body[data-page="inspections"] .ip-parcels .ip-seg{margin:2px 0 8px;max-width:100
 body[data-page="inspections"] .ip-parcel-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:6px 0 0;font-size:12.5px}
 body[data-page="inspections"] .ip-parcel-dl dt{color:var(--muted)}
 body[data-page="inspections"] .ip-parcel-dl dd{margin:0;color:var(--ink)}
+
+/* Панель назначения: документы по запросу ЦОД, регионал дописывает строку (08.12.2026). */
+body[data-page="inspections"] .ip-dq-req{display:flex;flex-direction:column;gap:4px}
+body[data-page="inspections"] .ip-dq-list{list-style:none;margin:0;padding:4px 10px;border-radius:10px;background:var(--fill-hover);display:flex;flex-direction:column;gap:2px}
+body[data-page="inspections"] .ip-dq-list li{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;min-width:0}
+body[data-page="inspections"] .ip-dq-list small{color:var(--muted);flex:none}
+body[data-page="inspections"] .ip-dq-addrow{display:flex;gap:6px}
+body[data-page="inspections"] .ip-dq-addrow .input{flex:1;min-width:0}
