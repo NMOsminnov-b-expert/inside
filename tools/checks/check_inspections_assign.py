@@ -2,10 +2,10 @@
 """Назначения на осмотр (kernel/inspections.js), шаг (а) ТЗ панели осмотров.
 
 Что ловит сценарий:
-  * роли «Региональный менеджер» нет в переключателе, или ей не видна кнопка
-    «Назначить осмотрщика» в реестре;
-  * массовое назначение из реестра пишет только resp.insp и не заводит
-    назначение (у осмотрщика не будет ни документов, ни истории);
+  * роли «Региональный менеджер» нет в переключателе, или в реестре снова
+    появилась кнопка «Назначить осмотрщика» (08.12.2026: осмотрщик в реестре —
+    только сведения, назначения идут от регионалов);
+  * назначение регионала не пишет осмотрщика в запись;
   * назначение не попадает в журнал событий или не переживает перезагрузку;
   * снятие назначения не очищает осмотрщика в записи;
   * экран осмотрщика не видит задачу, назначенную на отдельный ОИ (поле
@@ -30,21 +30,19 @@ def run(t):
     pg.check('input[name="um-role"][value="rm"]')
     pg.keyboard.press('Escape')
 
-    # --- массовое назначение из реестра ----------------------------------------------
+    # --- в реестре назначать нельзя; назначение — как у регионала -------------------
     row = pg.locator('.reg-tr[data-row]').first
     type_id, oc_id = row.get_attribute('data-row').split('|')
     row.locator('input[data-select]').check()
-    if not t.ck(t.wait_for('[data-bulk="insp"]'), 'региональному менеджеру не видна кнопка «Назначить осмотрщика»'):
-        return
-    pg.click('[data-bulk="insp"]')
-    t.wait_for('[data-modal-opt]')
-    person = pg.locator('[data-modal-opt]').first.get_attribute('data-modal-opt')
-    pg.locator('[data-modal-opt]').first.click()
+    pg.wait_for_timeout(300)
+    t.ck(pg.locator('[data-bulk="insp"]').count() == 0, 'в реестре есть кнопка «Назначить осмотрщика»')
+    person = pg.evaluate("""async ([typeId, ocId]) => { const m = await import('./app/kernel/inspections.js');
+      const p = m.profileNames()[0]; m.assign({ typeId, ocId, person: p }); return p; }""", [type_id, oc_id])
 
     got = pg.evaluate("""async ([typeId, ocId]) => { const m = await import('./app/kernel/inspections.js');
       const a = m.assignmentsOf(typeId, ocId).filter((x) => !x.demo); const ev = m.eventsOf({ typeId, ocId }).filter((x) => !x.demo);
       return { n: a.length, person: a[0] && a[0].person, by: a[0] && a[0].by, ev: ev.map((e) => e.kind) }; }""", [type_id, oc_id])
-    t.ck(got['n'] == 1 and got['person'] == person, 'назначение из реестра не заведено: %s' % got)
+    t.ck(got['n'] == 1 and got['person'] == person, 'назначение не заведено: %s' % got)
     t.ck('assigned' in got['ev'], 'назначение не попало в журнал событий: %s' % got)
 
     resp = """async ([typeId, ocId]) => { const r = (await import('./app/kernel/registry.js')).getType(typeId).records.loadRecord(ocId);

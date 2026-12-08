@@ -22,7 +22,6 @@ import { bindColumnResize, bindColumnReorder, bindColumnsMenu, normalizeOrder, a
 import { previewHTML } from './preview.js';
 import { legendHTML } from './legend.js';
 import { registerPersisted } from '../../kernel/persist.js';
-import { assignFromRegistry } from '../../kernel/inspections.js';
 import { canSendEarly, sendEarly } from '../../kernel/earlyInspection.js';
 import { geoByEni, eniByAddress, centerOf } from '../../kernel/cadastreGeo.js';
 import { eniCodesOf } from '../../kernel/eniField.js';
@@ -274,7 +273,6 @@ export function mountOcMenu(host) {
         <b>Выбрано ${sel.toLocaleString('ru')}</b><span class="reg-bulk-of">из ${total.toLocaleString('ru')}</span>
         ${sel < total && total <= EXPORT_LIMIT ? `<button class="reg-bulk-link" data-select-all>выбрать все ${total.toLocaleString('ru')}</button>` : ''}
         <span class="reg-bulk-sep"></span>
-        ${perms.assignInsp ? '<button class="btn btn-sm" data-bulk="insp">Назначить осмотрщика</button>' : ''}
         ${perms.setStatus ? '<button class="btn btn-sm" data-bulk="status">Сменить статус</button>' : ''}
         ${perms.early ? '<button class="btn btn-sm" data-bulk="early" title="Флаг «Досрочно направлен на осмотр»: статус не меняется, объект появляется у регионала">Досрочно на осмотр</button>' : ''}
         <button class="btn btn-sm" data-export>Экспорт выбранных</button>
@@ -724,7 +722,6 @@ export function mountOcMenu(host) {
 
     if (kind === 'clear') { state.selected.clear(); renderData(); return; }
     if (kind === 'geo') { geoBulk(ids); return; }
-    if (kind === 'insp' && !perms.assignInsp) return;
     if (kind === 'status' && !perms.setStatus) return;
     if (kind === 'early' && !perms.early) return;
 
@@ -743,17 +740,6 @@ export function mountOcMenu(host) {
       }));
       const skip = ids.length - sent;
       host.toast(`Досрочно на осмотр: ${sent}${skip ? ` · пропущено ${skip}` : ''}`, sent ? 'ok' : 'warn');
-    }
-
-    if (kind === 'insp') {
-      const people = Object.keys(lastFacets.insp || {}).filter(Boolean).sort();
-      const person = await selectDialog({ title: `Назначить осмотрщика (${ids.length})`, options: people });
-      if (!person) return;
-      // Через назначения на осмотр, а не прямо в resp.insp: иначе у осмотрщика
-      // не будет ни назначенных документов, ни строки в истории
-      // (kernel/inspections.js).
-      ids.forEach(([id, typeId]) => assignFromRegistry(typeId, id, person));
-      host.toast(`Осмотрщик назначен: ${person} (${ids.length})`, 'ok');
     }
 
     if (kind === 'status') {

@@ -17,16 +17,17 @@ export { ROLES };
 // Что роли можно делать в реестре — какие срезы «мне…» видны и какие
 // действия доступны. «any» и «admin» — видно как администратору.
 const ROLE_PERMS = {
-  any: { slices: ['my-insp', 'my-appr', 'my-cod', 'my-cod-insp', 'my-cod-scans', 'my-all'], create: true, assignInsp: true, setStatus: true, early: true },
-  insp: { slices: ['my-insp', 'my-all'], create: false, assignInsp: false, setStatus: false, early: false },
-  appr: { slices: ['my-appr', 'my-all'], create: false, assignInsp: false, setStatus: false, early: false },
-  cod: { slices: ['my-cod', 'my-cod-insp', 'my-cod-scans', 'my-all'], create: true, assignInsp: true, setStatus: true, early: true },
-  // Региональный менеджер назначает осмотры (ТЗ панели осмотров, 12.10.2026);
+  any: { slices: ['my-insp', 'my-appr', 'my-cod', 'my-cod-insp', 'my-cod-scans', 'my-all'], create: true, setStatus: true, early: true },
+  insp: { slices: ['my-insp', 'my-all'], create: false, setStatus: false, early: false },
+  appr: { slices: ['my-appr', 'my-all'], create: false, setStatus: false, early: false },
+  cod: { slices: ['my-cod', 'my-cod-insp', 'my-cod-scans', 'my-all'], create: true, setStatus: true, early: true },
+  // Региональный менеджер назначает осмотры на экране осмотров (ТЗ панели осмотров, 12.10.2026); осмотрщик в реестре —
+  // только сведения (ответ 08.12.2026: «Это теперь сугубо информационное поле. Назначения идут от регионалов.»);
   // объекты не заводит и статус не ставит — «Осмотрен» ставит ЦОД.
   // Досрочно на осмотр направляют ЦОД и регионал (ответ пользователя 23.11.2026, kernel/earlyInspection.js).
-  rm: { slices: ['my-all'], create: false, assignInsp: true, setStatus: false, early: true },
-  gov: { slices: ['my-all'], create: true, assignInsp: false, setStatus: false, early: false },
-  admin: { slices: ['my-insp', 'my-appr', 'my-cod', 'my-cod-insp', 'my-cod-scans', 'my-all'], create: true, assignInsp: true, setStatus: true, early: true },
+  rm: { slices: ['my-all'], create: false, setStatus: false, early: true },
+  gov: { slices: ['my-all'], create: true, setStatus: false, early: false },
+  admin: { slices: ['my-insp', 'my-appr', 'my-cod', 'my-cod-insp', 'my-cod-scans', 'my-all'], create: true, setStatus: true, early: true },
 };
 
 export function rolePerms(key) {

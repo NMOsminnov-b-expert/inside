@@ -7,8 +7,11 @@ import { localIso } from './fmt.js';
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: история статусов — журналом на сервере (кто, когда, откуда куда), а не полем записи.
 export function setRecStatus(rec, to) {
   if (!rec) return rec;
-  if ((rec.status || '') !== to && to) rec.statusAt = { ...(rec.statusAt || {}), [to]: localIso() };
+  const from = rec.status || '';
+  if (from !== to && to) rec.statusAt = { ...(rec.statusAt || {}), [to]: localIso() };
   rec.status = to;
+  // Смена статуса — событием: ядро осмотров предупреждает об откате при живом назначении (kernel/inspections.js).
+  if (from !== (to || '') && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('inside:status', { detail: { rec, from, to } }));
   return rec;
 }
 

@@ -28,6 +28,7 @@ import {
 } from './inspectionsDicts.js';
 import { setEarlyAssigns, earlyOf } from './earlyInspection.js';
 import { testDataOn } from './testData.js';
+import { toast } from './toast.js';
 import { setInspectorsOf } from './inspectors.js';
 
 // Перечни «Осмотров» — из раздела «Справочники» (группа «Осмотры», решение
@@ -227,6 +228,30 @@ function syncResp(typeId, ocId) {
   if (((rec.resp || {}).insp || '') === person) return;
   recs.assignResponsible(ocId, 'insp', person);
 }
+
+// Откат статуса ниже «Направлен на осмотр» при живом назначении (форма, смена статуса в реестре): назначение не
+// снимается, а пользователь предупреждается (ответ 08.12.2026 «Предупредить, не снимать»). Несколько записей разом
+// (смена статуса в реестре) — одно уведомление.
+const rolledBack = new Map();
+window.addEventListener('inside:status', (e) => {
+  const { rec, to } = e.detail || {};
+  if (!rec || !rec.id || !rec.typeId) return;
+  const main = flowOf((getType(rec.typeId) || { manifest: {} }).manifest).main;
+  const i = main.indexOf(to);
+  const sent = main.indexOf(SENT_STATUS);
+  if (i < 0 || sent < 0 || i >= sent) return;
+  const people = [...new Set(assignmentsOf(rec.typeId, rec.id).map((a) => a.person).filter(Boolean))];
+  if (!people.length) return;
+  if (!rolledBack.size) queueMicrotask(() => {
+    const list = [...rolledBack.values()];
+    rolledBack.clear();
+    const who = [...new Set(list.flatMap((x) => x.people))].join(', ');
+    toast(list.length === 1
+      ? `Статус «${list[0].to}», назначение на осмотр не снято: ${who}`
+      : `Статус изменён у объектов с назначением на осмотр (${list.length}), назначения не сняты: ${who}`, 'warn', { ms: 7000 });
+  });
+  rolledBack.set(rec.id, { to, people });
+});
 
 // Возврат на доосмотр: принятый осмотр («Осмотрен») снова «Направлен на осмотр». С этапов оценки
 // («Удостоверен после осмотра», «Готов к оценке», «В процессе оценки») статус ОЦ не меняется — возврат
@@ -450,12 +475,6 @@ export function transferOi(id, oiId, person) {
     inventories: [...(a.inventories || [])], plannedAt: a.plannedAt || '', note: a.note || '' });
   if (b) logEvent('received', b, { oiId, from: a.person, text: `от: ${a.person}` });
   return b;
-}
-
-// Назначение из реестра («Назначить осмотрщика» у ЦОД): объект целиком,
-// документы — по умолчанию.
-export function assignFromRegistry(typeId, ocId, person) {
-  return assign({ typeId, ocId, person });
 }
 
 // id документов записи и её ОИ, отмеченных по умолчанию. Документы берутся
