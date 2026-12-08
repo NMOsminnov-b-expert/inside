@@ -24,7 +24,7 @@ import { toast } from '../../kernel/toast.js';
 import { session, seesInspectors } from '../../kernel/session.js';
 import { persistView } from '../../kernel/viewState.js';
 import {
-  allAssignments, profileOf, saveProfile, addAbsence, removeAbsence, restoreAbsence, absenceKinds, absenceLabel, WEEKDAYS, whatsappLink, absenceOn, dayReport, moveRequests, decideMove,
+  allAssignments, profileOf, saveProfile, addAbsence, removeAbsence, restoreAbsence, absenceKinds, absenceLabel, WEEKDAYS, whatsappLink, absenceOn, dayReport, moveRequests, decideMove, movesDecidedOn, canUndoMove, undoMove,
   deadlineOf, setDeadline, reassignMany, moveDateMany, unassignMany, restoreMany, stallOf, workdayOf,
   FIELD_KINDS, allCustomFields, addCustomField, removeCustomField, restoreCustomField, poaDaysLeft, reportTime, profileNames,
   addActivity, removeActivity, activitiesOn, eventsOf, activityKind, carFuels, handReasons, setHandReasons,
@@ -3119,6 +3119,9 @@ export function mountInspections(host) {
       away: active.map((p) => ({ p, ab: absenceOn(p.name, todayD), n: allAssignments().filter((a) => a.person === p.name && isLive(a) && a.plannedAt === todayD).length })).filter((x) => x.ab),
       trips: active.map((p) => ({ p, r: dayReport(p.name, todayD) })).filter((x) => x.r.trips),
       moves: moveRequests().filter((a) => ofMine(a.person) && objInSlice(objOf(a.typeId, a.ocId))),
+      // Решённые сегодня — историей под ожидающими, с «Отменить» (ответ пользователя 08.12.2026); в число дел не входят.
+      movesDone: movesDecidedOn(todayD).filter((a) => ofMine(a.person) && objInSlice(objOf(a.typeId, a.ocId)))
+        .sort((x, y) => String(y.moveDecided.decidedAt).localeCompare(String(x.moveDecided.decidedAt))),
       dqs: docRequestsToReview().filter((r) => objInSlice(objOf(r.typeId, r.ocId)) || !objOf(r.typeId, r.ocId)),
     };
   }
@@ -3142,6 +3145,11 @@ export function mountInspections(host) {
         <span class="ip-err" data-ip-move-err role="alert"></span>
         <span class="ip-today-acts"><button type="button" class="btn btn-danger btn-sm" data-ip-move-refuse="${esc(a.id)}">Отклонить перенос</button>
         <button type="button" class="btn btn-ghost btn-sm" data-ip-move-cancel>Отмена</button></span></span>` : ''}</li>`;
+    // Решённая сегодня просьба: что просили, решение, кто и когда; «Отменить» — пока выезд не начат.
+    const moveDoneLi = (a) => { const d = a.moveDecided; return `<li class="ip-today-move ip-today-mvd" data-ip-move-done="${esc(a.id)}"><span class="ip-today-a">${esc((all.get(a.typeId + '|' + a.ocId) || {}).title || '—')}</span>
+      <span class="ip-today-s">${esc(a.person)} · ${esc(d.from ? fmtDate(d.from) : 'без даты')} → ${esc(fmtDate(d.date))} · ${esc(d.reason)}${d.note ? ` — ${esc(d.note)}` : ''}</span>
+      <span class="ip-today-s"><b class="ip-mvd-${d.ok ? 'ok' : 'no'}">${d.ok ? 'Разрешён' : 'Отклонён'}</b>${d.ok ? '' : ` · ${esc(d.why || 'без причины')}`} · ${esc(d.decidedBy || '—')} · ${esc(String(d.decidedAt).slice(11, 16))}</span>
+      ${canUndoMove(a, todayD) ? `<span class="ip-today-acts"><button type="button" class="btn btn-ghost btn-sm" data-ip-move-undo="${esc(a.id)}">Отменить</button></span>` : ''}</li>`; };
     // Запросы ЦОД «Запросить документы» — проверка регионалом (пользователь 23.11.2026: «Регионал может и править и
     // менять и отклонять список»): строки правятся на месте, «Подтвердить» отправляет запрос на осмотр.
     // Каждый документ — блоком с подписями всех полей (пользователь 26.11.2026: «глянь формат документа. Надо все поля
@@ -3186,7 +3194,9 @@ export function mountInspections(host) {
     // Разобранное дело уходит (ответ пользователя 07.12.2026: «Надо уведомить и повесить в дела. Регионал потом сам разберет»).
     const doneRow = (n) => noteRow(n).replace(/^<li>/, '<li class="ip-today-dn">')
       .replace(/<\/li>$/, `<button type="button" class="btn btn-ghost btn-sm ip-today-done" data-ip-today-done="${esc(n.id)}" title="Убрать из дел; событие останется в журнале">Разобрано</button></li>`);
-    const sec = (key, group, title, list, row, empty, text) => ({ key, group, title, list, row, empty, text });
+    // hist — решённое (история под списком, в число не входит): раздел с одной историей тоже открывается.
+    const sec = (key, group, title, list, row, empty, text, hist = []) => ({ key, group, title, list, row, empty, text, hist });
+    const has = (x) => x.list.length || x.hist.length;
     const objTitle = (x) => (objOf(x.typeId, x.ocId) || {}).title || x.title || '—';
     // В «Обзоре дня» первый запрос ЦОД или перенос раскрыт формой сразу (autoOpen), остальные — строкой.
     let autoOpen = '';
@@ -3206,7 +3216,7 @@ export function mountInspections(host) {
       // Назначения уволенного после даты увольнения — первым: их надо переназначить или снять (пользователь 07.12.2026).
       sec('fired', G_ACT, 'Назначения уволенных — переназначить или снять', L.fired, noteRow, 'Назначений у уволенных нет.', nText),
       sec('dq', G_ACT, 'ЦОД просит получить документы на месте', dqs, dqRow, 'Запросов ЦОД на проверке нет.', (r) => [objTitle(r), r.by, r.no, ...r.rows.map((x) => x.type)].join(' ')),
-      sec('mv', G_ACT, 'Осмотрщики просят перенести выезд', moves, mvRow, 'Запросов переноса нет.', (a) => [objTitle(a), a.person, a.moveReq.reason].join(' ')),
+      sec('mv', G_ACT, 'Осмотрщики просят перенести выезд', moves, mvRow, 'Запросов переноса нет.', (a) => [objTitle(a), a.person, (a.moveReq || a.moveDecided).reason].join(' '), L.movesDone),
       sec('early', G_ACT, 'Досрочно направлены ЦОД — осмотрщик не назначен', earlyQ, (s) => li(`data-ip-today-q="${esc(s.typeId + '|' + s.id)}"`, s.title,
         [s.typeLabel, s.sentAt ? `направлен ${fmtDate(s.sentAt)}` : ''].filter(Boolean).join(' · ')), 'Досрочно направленных без назначения нет.', sText),
       sec('failed', G_ACT, 'Осмотр не состоялся', L.failed, doneRow, 'Несостоявшихся осмотров нет.', nText),
@@ -3255,19 +3265,19 @@ export function mountInspections(host) {
     };
     const facetsOf = (x) => FACETS[x.key] || { dims: [D_PERSON, D_REGION, D_DAY], f: noteF };
     // Открыт выбранный раздел; не выбран или пуст — первый непустой (сверху — то, что требует действия).
-    const cur = SECS.find((x) => x.key === view.todaySec && x.list.length) || SECS.find((x) => x.list.length) || SECS[0];
+    const cur = SECS.find((x) => x.key === view.todaySec && has(x)) || SECS.find((x) => x.list.length) || SECS[0];
     const fc = facetsOf(cur);
     const groups = [...new Set(SECS.map((x) => x.group))];
     const urgent = new Set([G_ACT, G_DUE]);
     // «Обзор дня» (ответ пользователя 03.12.2026: «Сегодня выглядит сейчас очень слабо» — вариант «Обзор дня»): раздел
     // не выбран или опустел — обзор: плитки групп, «Требует действия» с формами на месте, «Люди сегодня».
-    const overview = !SECS.some((x) => x.key === view.todaySec && x.list.length);
+    const overview = !SECS.some((x) => x.key === view.todaySec && has(x));
     const aside = `<aside class="ip-people" aria-label="Разделы дел">
       <ul class="ip-people-list ip-note-kinds ip-today-secs">
         <li class="ip-person ip-today-ov ${overview ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="" aria-current="${overview}"><span class="ip-person-name">Все дела</span></button></li>
         ${groups.map((g) => { const tot = SECS.filter((x) => x.group === g).reduce((s0, x) => s0 + x.list.length, 0); return `<li class="ip-today-zone" role="presentation">
           <div class="ip-today-g">${esc(g)} <b>${tot}</b></div><ul class="ip-today-zl">
-          ${SECS.filter((x) => x.group === g).map((x) => `<li class="ip-person ${!overview && x === cur ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="${x.key}" ${x.list.length ? '' : 'disabled'} aria-current="${!overview && x === cur}">
+          ${SECS.filter((x) => x.group === g).map((x) => `<li class="ip-person ${!overview && x === cur ? 'on' : ''}"><button class="ip-person-main" data-ip-today-sec="${x.key}" ${has(x) ? '' : 'disabled'} aria-current="${!overview && x === cur}">
             <span class="ip-person-name">${esc(x.title)}</span><span class="ip-person-load"><span><b class="${x.list.length ? '' : 'is-zero'}">${x.list.length}</b></span></span></button></li>`).join('')}</ul></li>`; }).join('')}
       </ul>
     </aside>`;
@@ -3289,7 +3299,7 @@ export function mountInspections(host) {
         ${vals.map((v) => `<option value="${esc(v)}" ${v === curV ? 'selected' : ''}>${esc(dim === 'day' ? dayWord(v) : v || '—')} · ${cnt.get(v)}</option>`).join('')}</select>`;
     }).join('');
     const PH = { trips: 'ФИО осмотрщика', away: 'ФИО осмотрщика' }[cur.key] || 'Адрес, ЕНИ, учреждение, ФИО, текст';
-    const tools = cur.list.length ? `<div class="itoolbar ip-toolbar ip-today-q">${search(PH)}${selects}</div>` : '';
+    const tools = has(cur) ? `<div class="itoolbar ip-toolbar ip-today-q">${search(PH)}${selects}</div>` : '';
     const q = (view.q || '').trim().toLowerCase();
     const found = q ? pick.filter((x) => String(cur.text(x) || '').toLowerCase().includes(q)) : pick;
     const page = found.slice(0, Math.max(view.shown, STEP));
@@ -3300,6 +3310,9 @@ export function mountInspections(host) {
         ? [...new Set(page.map((x) => dayOf2(dayFn(x))))].map((d) => `<section class="ip-note-day"><h3>${esc(dayWord(d))}</h3>
             <ul class="ip-today-list">${page.filter((x) => dayOf2(dayFn(x)) === d).map(cur.row).join('')}</ul></section>`).join('')
         : `<ul class="ip-today-list">${page.map(cur.row).join('')}</ul>`;
+    const histFound = q ? cur.hist.filter((x) => String(cur.text(x) || '').toLowerCase().includes(q)) : cur.hist;
+    const histHTML = histFound.length ? `<section class="ip-note-day ip-today-hist"><h3>Решено сегодня · ${histFound.length}</h3>
+        <ul class="ip-today-list">${histFound.map(moveDoneLi).join('')}</ul></section>` : '';
     const wd = WDL[new Date(todayD + 'T00:00:00').getDay()];
     const sub = `Сегодня, ${esc(wd)}, ${esc(fmtDate(todayD))}${[view.peopleMode === 'mine' ? 'мои осмотрщики' : '', view.region ? zoneLabel(view.region) : '', view.inst ? `учреждение «${view.inst}»` : ''].filter(Boolean).map((x) => ' · ' + esc(x)).join('')}`;
     if (overview) {
@@ -3351,7 +3364,7 @@ export function mountInspections(host) {
         <div class="ip-today-detail">
           ${fl.length || q ? `<div class="ip-today-dh"><b>${fl.length ? fl.map(([d, v]) => esc(DIM_ONE[d]) + ': ' + esc(d === 'day' ? dayWord(v) : v || '—')).join(' · ') : 'Найдено'}</b> · ${found.length}
             ${fl.length ? '<button type="button" class="btn btn-ghost btn-sm" data-ip-today-slice="">Снять отбор</button>' : ''}</div>` : ''}
-          ${listHTML}${found.length ? more(page.length, found.length) : ''}</div>
+          ${listHTML}${found.length ? more(page.length, found.length) : ''}${histHTML}</div>
       </div>
     </section>`;
     return { cls: 'ip-peoplesec ip-todaysec', html: aside + card };
@@ -4176,7 +4189,14 @@ export function mountInspections(host) {
     nav({ section: 'assign', tab: 'assigned', aPerson: name, q: '' });
     openPday(name, todayD);
   });
-  scope.on('click', '[data-ip-move-ok]', (e, b) => { decideMove(b.dataset.ipMoveOk, true); toast('Перенос разрешён', 'ok'); redraw(); });
+  // После решения — «Отменить» в уведомлении; то же — у строки в «Решено сегодня» (пользователь 08.12.2026).
+  const moveUndoAct = (id) => ({ action: { label: 'Отменить', run: () => { if (undoMove(id)) toast('Решение отменено — просьба снова ждёт ответа', 'ok'); redraw(); } } });
+  scope.on('click', '[data-ip-move-ok]', (e, b) => { decideMove(b.dataset.ipMoveOk, true); toast('Перенос разрешён', 'ok', moveUndoAct(b.dataset.ipMoveOk)); redraw(); });
+  scope.on('click', '[data-ip-move-undo]', (e, b) => {
+    const a = undoMove(b.dataset.ipMoveUndo);
+    toast(a ? 'Решение отменено — просьба снова ждёт ответа' : 'Отменить нельзя: выезд уже начат или прошёл', a ? 'ok' : 'warn');
+    redraw();
+  });
   // Отказ — с обязательной причиной (пользователь 09.11.2026: «Да, обязательна»): поле прямо в строке, без окна.
   // Запросы ЦОД на проверке: строки — из полей на месте; правка сохраняется при смене поля.
   const dqOf = (el) => el.closest('[data-ip-dq]');
@@ -4227,7 +4247,7 @@ export function mountInspections(host) {
     if (!why) { const er = scope.$('[data-ip-move-err]'); if (er) er.textContent = 'Укажите причину — её увидит осмотрщик'; if (f) { f.setAttribute('aria-invalid', 'true'); f.focus(); } return; }
     decideMove(id, false, why);
     moveRefusing = '';
-    toast('Перенос отклонён — выезд на прежней дате', 'ok');
+    toast('Перенос отклонён — выезд на прежней дате', 'ok', moveUndoAct(id));
     redraw();
   });
   // Часть описи в форме назначения — видна у отмеченной описи; «Позиции по номерам» — поле номеров.

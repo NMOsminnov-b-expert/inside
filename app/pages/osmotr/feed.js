@@ -11,7 +11,7 @@ import { loadTask } from '../inspection/tasks.js';
 import { titleOf } from './data.js';
 
 const LABEL = { assigned: 'Новое назначение', returned: 'Возврат на доосмотр', removed: 'Снято регионалом', moveAllowed: 'Перенос разрешён',
-  moveRefused: 'Перенос отклонён', updated: 'Назначение изменено', moved: 'Перенесена дата' };
+  moveRefused: 'Перенос отклонён', moveUndone: 'Решение о переносе отменено', updated: 'Назначение изменено', moved: 'Перенесена дата' };
 
 export function feedOf(person) {
   const since = (() => { const d = new Date(); d.setDate(d.getDate() - 14); return d.toISOString(); })();

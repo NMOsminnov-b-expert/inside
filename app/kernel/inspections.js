@@ -814,6 +814,7 @@ export function requestMove(id, { date, reason, note = '' }) {
   const a = assignmentById(id);
   if (!a || !isLive(a) || !date || !reason) return null;
   a.moveReq = { date, reason, note, from: a.plannedAt || '', by: session.state.person, at: now() };
+  delete a.moveDecided;
   a.updatedAt = now();
   logEvent('moveRequested', a, { date, text: `${a.plannedAt || 'без даты'} → ${date}: ${reason}${note ? ` — ${note}` : ''}` });
   changed();
@@ -824,6 +825,9 @@ export function decideMove(id, ok, why = '') {
   if (!a || !a.moveReq) return null;
   const r = a.moveReq;
   delete a.moveReq;
+  // Решение помнится (a.moveDecided) — для истории решённых в «Делах на сегодня» и отмены (пользователь 08.12.2026:
+  // «нужна история… Например что бы действие можно было отменить»).
+  a.moveDecided = { ...r, ok: !!ok, why: ok ? '' : why, decidedBy: session.state.person, decidedAt: now() };
   if (ok) {
     a.plannedAt = r.date;
     logEvent('moveAllowed', a, { date: r.date, text: `${r.from || 'без даты'} → ${r.date}` });
@@ -836,6 +840,30 @@ export function decideMove(id, ok, why = '') {
   return a;
 }
 export const moveRequests = () => visA().filter((a) => isLive(a) && a.moveReq);
+// Решённые за день (по дате решения) — «Дела на сегодня» держат решённые сегодня (ответ пользователя 08.12.2026).
+export const movesDecidedOn = (day) => visA().filter((a) => a.moveDecided && String(a.moveDecided.decidedAt).slice(0, 10) === day);
+// Отменить решение можно, пока выезд не начат (ответ пользователя 08.12.2026): осмотр не начат, дата выезда не прошла
+// и не менялась после решения (иначе отмена затёрла бы новую дату).
+export function canUndoMove(a, today = localIso(new Date())) {
+  const d = a && a.moveDecided;
+  if (!d || a.state !== 'assigned' || a.moveReq) return false;
+  const trip = d.ok ? d.date : d.from;
+  return (a.plannedAt || '') === (trip || '') && (!trip || trip >= today);
+}
+// Отмена: просьба снова ждёт решения, разрешённый перенос — на прежней дате.
+export function undoMove(id) {
+  const a = assignmentById(id);
+  if (!canUndoMove(a)) return null;
+  const { ok, why, decidedBy, decidedAt, ...req } = a.moveDecided;
+  if (ok) a.plannedAt = req.from || '';
+  else delete a.moveRefused;
+  a.moveReq = req;
+  delete a.moveDecided;
+  a.updatedAt = now();
+  logEvent('moveUndone', a, { date: req.date, text: `${ok ? 'перенос был разрешён' : 'перенос был отклонён'}; ${req.from || 'без даты'} → ${req.date}` });
+  changed();
+  return a;
+}
 
 // Вернуть снятое с дня (указание пользователя 14.10.2026: «Снятое тоже
 // должна быть возможность заново назначить»): снятие отменяется — дата
