@@ -13,12 +13,16 @@
   * берёт схему полей осмотра этого ОИ (pages/inspection/form.js) — поля есть;
   * вносит значения (до трёх полей: выбор — первым вариантом, число — 3) и
     снимок, завершает осмотр;
-  * открывает карточку ОЦ у ЦОД: вкладка «Результаты осмотра» есть, у каждого
-    ОИ — свой блок с внесёнными значениями и снимком, осмотр «закончен».
+  * открывает карточку ОЦ у ЦОД: закладка «С осмотров» есть (с 14.12.2026 вместо
+    вкладки «Результаты осмотра»; у механизмов-ОЦ — по-прежнему вкладка), у каждого
+    ОИ — свой раздел с внесёнными значениями и снимком, осмотр сдан (в шапке —
+    «Удостоверить после осмотра»).
 Механизмов-ОЦ в демо нет — запись заводится в сценарии. Форму у осмотрщика
 сценарий прежде открывал на экране #/insp; экран убран 16.11.2026, осмотрщики
 работают в приложении «Осмотр» (его проверяет веб-страница осмотрщика, check_osmotr_web*.py).
 """
+from card_review import BOX, open_review, close_review, open_section, section, reopen
+
 NAME = 'осмотры: все типы ОЦ и ОИ'
 
 TOUCHES = (
@@ -37,6 +41,8 @@ FILL = """async ([ty, id, who]) => {
   const I = await import('./app/kernel/inspectionResults.js'); const S = await import('./app/kernel/fieldSchema.js');
   const F = await import('./app/pages/inspection/form.js'); const T = await import('./app/pages/inspection/tasks.js');
   const rec = R.getType(ty).records.loadRecord(id);
+  // Осмотр одного осмотрщика: прежние (демо) назначения записи сняты — иначе приёмка ждёт и их осмотрщиков.
+  K.assignmentsOf(ty, id).forEach((a) => K.unassign(a.id));
   K.assign({ typeId: ty, ocId: id, person: who });
   const out = [];
   for (const oi of T.ownOis(rec)) {
@@ -106,29 +112,64 @@ def run(t):
             # Схема полей осмотра каждого ОИ.
             for oi in done:
                 t.ck(oi['fields'] > 0, '%s %s · %s: у формы осмотра нет полей' % (p['label'], oc, oi['label']))
-            # Вкладка у ЦОД.
-            t.open('#/oc/%s/%s?tab=inspection' % (ty, oc), wait='[data-oc-head]')
-            t.ck(pg.locator('[data-tab="inspection"]').count() == 1, '%s %s: нет вкладки «Результаты осмотра»' % (p['label'], oc))
-            t.ck(t.wait_until("() => !!document.querySelector('.ir')"), '%s %s: вкладка не открылась' % (p['label'], oc))
-            items = pg.evaluate("() => [...document.querySelectorAll('.ir [data-ir-sel]')].map((b) => b.dataset.irSel)")
-            for oi in done:
-                t.ck(oi['id'] in items, '%s %s: нет ОИ «%s» в списке вкладки' % (p['label'], oc, oi['label']))
-                if oi['id'] not in items:
-                    continue
-                pg.click('.ir [data-ir-sel="%s"]' % oi['id'])
-                t.wait_until("(id) => !!document.querySelector('.ir-det[data-oi=\"' + id + '\"]')", oi['id'])
-                b = pg.evaluate("""(id) => { const c = document.querySelector('.ir-det[data-oi="' + id + '"]');
-                  return c && { dd: c.querySelectorAll('.ir-cmp td[data-l="На осмотре"]').length, ph: +(((document.querySelector('.viewer [data-vmode=photo]') || {}).textContent || '').replace(/\\D/g, '') || 0) }; }""", oi['id'])
-                t.ck(b, '%s %s: подробности ОИ «%s» не открылись' % (p['label'], oc, oi['label']))
-                if b:
-                    t.ck(b['dd'] >= min(oi['filled'], 1), '%s · %s: значения осмотра не показаны (%d из %d)' % (p['label'], oi['label'], b['dd'], oi['filled']))
-                    t.ck(b['ph'] >= 1, '%s · %s: снимок не показан' % (p['label'], oi['label']))
-            t.ck('Осмотр закончен' in pg.inner_text('.ir'), '%s %s: осмотр не «закончен» во вкладке' % (p['label'], oc))
-            # Узкая и широкая ширина — у каждого типа ОЦ.
-            for w in (760, 1920):
-                pg.set_viewport_size({'width': w, 'height': 900})
-                m = pg.evaluate("""() => { const d = document.scrollingElement;
-                  const cut = [...document.querySelectorAll('.ir dt, .ir dd, .ir th, .ir td, .ir .card-head h3, .ir-rowbtn')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim().slice(0, 30));
-                  return { hscroll: d.scrollWidth > d.clientWidth, cut }; }""")
-                t.ck(not m['hscroll'] and not m['cut'], '%s %s, %d: вбок или обрезано: %s' % (p['label'], oc, w, m))
-            pg.set_viewport_size({'width': 1600, 'height': 900})
+            if ty == 'mechanisms':
+                tab_check(t, pg, p, oc, done)
+            else:
+                card_check(t, pg, p, oc, done)
+
+
+def card_check(t, pg, p, oc, done):
+    """Закладка «С осмотров» карточки ОЦ: раздел каждого ОИ со значениями и снимком; ширины."""
+    ty = p['ty']
+    reopen(t, '#/oc/%s/%s' % (ty, oc))
+    t.ck(pg.locator('[data-cr-certify]').count() == 1, '%s %s: осмотр не сдан — в шапке нет «Удостоверить после осмотра»' % (p['label'], oc))
+    if not t.ck(open_review(t, '#/oc/%s/%s' % (ty, oc)), '%s %s: нет закладки «С осмотров»' % (p['label'], oc)):
+        return
+    for oi in done:
+        key = '%s|%s|%s' % (ty, oc, oi['id'])
+        if not t.ck(open_section(t, key), '%s %s: нет ОИ «%s» в закладке' % (p['label'], oc, oi['label'])):
+            continue
+        sec = section(pg, key)
+        rows, ph = sec.locator('.cr-row').count(), sec.locator('.cr-thumb').count()
+        t.ck(rows >= min(oi['filled'], 1), '%s · %s: значения осмотра не показаны (%d из %d)' % (p['label'], oi['label'], rows, oi['filled']))
+        t.ck(ph >= 1, '%s · %s: снимок не показан' % (p['label'], oi['label']))
+    # Узкая и широкая ширина — у каждого типа ОЦ.
+    for w in (760, 1920):
+        pg.set_viewport_size({'width': w, 'height': 900})
+        t.wait_until("() => document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth")
+        m = pg.evaluate("""() => { const d = document.scrollingElement;
+          const cut = [...document.querySelectorAll('#drawerNotes .cr .cr-sec-t, #drawerNotes .cr .cr-row-l, #drawerNotes .cr .btn')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim().slice(0, 30));
+          return { hscroll: d.scrollWidth > d.clientWidth, cut }; }""")
+        t.ck(not m['hscroll'] and not m['cut'], '%s %s, %d: вбок или обрезано: %s' % (p['label'], oc, w, m))
+    pg.set_viewport_size({'width': 1600, 'height': 900})
+    close_review(t)
+
+
+def tab_check(t, pg, p, oc, done):
+    """Механизмы-ОЦ: вкладка «Результаты осмотра» (приёмка по описи осталась во вкладке)."""
+    ty = p['ty']
+    t.open('#/oc/%s/%s?tab=inspection' % (ty, oc), wait='[data-oc-head]')
+    t.ck(pg.locator('[data-tab="inspection"]').count() == 1, '%s %s: нет вкладки «Результаты осмотра»' % (p['label'], oc))
+    t.ck(t.wait_until("() => !!document.querySelector('.ir')"), '%s %s: вкладка не открылась' % (p['label'], oc))
+    items = pg.evaluate("() => [...document.querySelectorAll('.ir [data-ir-sel]')].map((b) => b.dataset.irSel)")
+    for oi in done:
+        t.ck(oi['id'] in items, '%s %s: нет ОИ «%s» в списке вкладки' % (p['label'], oc, oi['label']))
+        if oi['id'] not in items:
+            continue
+        pg.click('.ir [data-ir-sel="%s"]' % oi['id'])
+        t.wait_until("(id) => !!document.querySelector('.ir-det[data-oi=\"' + id + '\"]')", oi['id'])
+        b = pg.evaluate("""(id) => { const c = document.querySelector('.ir-det[data-oi="' + id + '"]');
+          return c && { dd: c.querySelectorAll('.ir-cmp td[data-l="На осмотре"]').length, ph: +(((document.querySelector('.viewer [data-vmode=photo]') || {}).textContent || '').replace(/\\D/g, '') || 0) }; }""", oi['id'])
+        t.ck(b, '%s %s: подробности ОИ «%s» не открылись' % (p['label'], oc, oi['label']))
+        if b:
+            t.ck(b['dd'] >= min(oi['filled'], 1), '%s · %s: значения осмотра не показаны (%d из %d)' % (p['label'], oi['label'], b['dd'], oi['filled']))
+            t.ck(b['ph'] >= 1, '%s · %s: снимок не показан' % (p['label'], oi['label']))
+    t.ck('Осмотр закончен' in pg.inner_text('.ir'), '%s %s: осмотр не «закончен» во вкладке' % (p['label'], oc))
+    # Узкая и широкая ширина — у каждого типа ОЦ.
+    for w in (760, 1920):
+        pg.set_viewport_size({'width': w, 'height': 900})
+        m = pg.evaluate("""() => { const d = document.scrollingElement;
+          const cut = [...document.querySelectorAll('.ir dt, .ir dd, .ir th, .ir td, .ir .card-head h3, .ir-rowbtn')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim().slice(0, 30));
+          return { hscroll: d.scrollWidth > d.clientWidth, cut }; }""")
+        t.ck(not m['hscroll'] and not m['cut'], '%s %s, %d: вбок или обрезано: %s' % (p['label'], oc, w, m))
+    pg.set_viewport_size({'width': 1600, 'height': 900})
