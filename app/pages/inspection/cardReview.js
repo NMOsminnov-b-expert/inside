@@ -30,7 +30,7 @@ import { scheduleSave } from '../../kernel/persist.js';
 import { localIso } from '../../kernel/fmt.js';
 import { session } from '../../kernel/session.js';
 import { STATUS_MAIN } from '../../kernel/status/flow.js';
-import { earlyOf } from '../../kernel/earlyInspection.js';
+import { earlyOf, EARLY_FROM } from '../../kernel/earlyInspection.js';
 import { completeRichDemo } from '../../kernel/inspectionsDemo.js';
 import { assignsOf, itemsOf, toAccept, scansHolding, isEmptyOi, stepOi, OI_DONE, OI_FILLED, confirmFound, decideFound, acceptAll, voicesHTML, shown, norm, OBJ, compareSections } from './results.js';
 import { ownOis } from './tasks.js';
@@ -491,11 +491,13 @@ document.addEventListener('input', (e) => {
 
 // --- регистрация в ядре ---------------------------------------------------------------------------------------------
 const hasAny = (typeId, rec) => assignsOf(typeId, rec.id).length > 0 || !!peekResults(typeId, rec.id);
-// Кнопки шапки — пока осмотр не удостоверен: есть сданный осмотр или возвращённое; досрочно принятый — без кнопок.
+// Кнопки шапки — пока осмотр не удостоверен: есть сданный осмотр или возвращённое. Досрочно принятый — без кнопок, пока
+// объект не направлен на осмотр обычным порядком (после направления осмотр засчитывается сразу — results.js, acceptAll).
 function headActions(typeId, rec) {
   if (!hasAny(typeId, rec)) return '';
   const at = STATUS_MAIN.indexOf(rec.status || '');
-  if (at >= STATUS_MAIN.indexOf(AFTER_STATUS) || (earlyOf(rec) || {}).state === 'done') return '';
+  if (at >= STATUS_MAIN.indexOf(AFTER_STATUS)) return '';
+  if ((earlyOf(rec) || {}).state === 'done' && EARLY_FROM.includes(rec.status || '')) return '';
   const items = modelOf(typeId, rec);
   if (!items.some((x) => x.kind === 'oi' && (x.done || x.stage.key === 'returned'))) return '';
   const key = esc(`${typeId}|${rec.id}`);

@@ -65,3 +65,21 @@ def field(pg, label):
 
 def toasts(pg):
     return pg.inner_text('#toastWrap') if pg.locator('#toastWrap').count() else ''
+
+
+def last_toast(pg):
+    return pg.evaluate("() => { const l = document.querySelectorAll('#toastWrap .toast'); return l.length ? l[l.length - 1].textContent : ''; }")
+
+
+def certify(t, route):
+    """«Удостоверить после осмотра» в шапке карточки; возвращает текст сообщения (пусто — кнопки нет)."""
+    pg = t.page
+    t.open(route, wait='[data-oc-head]')
+    # Тот же адрес не перерисовывает карточку, а статус сценарий мог сменить из кода — перерисовать.
+    pg.evaluate("() => window.dispatchEvent(new CustomEvent('inside:redraw'))")
+    if not t.wait_until("() => !!document.querySelector('[data-cr-certify]')", timeout=3000):
+        return ''
+    n = pg.locator('#toastWrap .toast').count()
+    pg.click('[data-cr-certify]')
+    t.wait_until("([n]) => document.querySelectorAll('#toastWrap .toast').length > n", [n])
+    return last_toast(pg)
