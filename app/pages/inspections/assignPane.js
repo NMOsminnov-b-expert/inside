@@ -180,7 +180,7 @@ function contentsHTML(c, pick, prev, sid, ns = '0') {
   if (c.inv) {
     return wrap(`<section class="ip-sec"><h3>Опись</h3>${c.inventories.map((d) => docLine(d, pick.inv.has(d.id), 'data-ip-f-inv') + invPart(d)).join('')}</section>`);
   }
-  const inv = `<details class="ip-sec ip-fold" ${Object.keys(parts).length || pick.inv.size ? 'open' : ''}><summary><h3>Описи</h3><span class="ip-fold-n">${c.inventories.length ? `отмечено ${pick.inv.size} из ${c.inventories.length}` : 'нет'}</span></summary>
+  const inv = `<details class="ip-sec ip-fold" ${Object.keys(parts).length ? 'open' : ''}><summary><h3>Описи</h3><span class="ip-fold-n">${c.inventories.length ? `отмечено ${pick.inv.size} из ${c.inventories.length}` : 'нет'}</span></summary>
       ${c.inventories.length ? c.inventories.map((d) => docLine(d, pick.inv.has(d.id), 'data-ip-f-inv') + invPart(d)).join('')
         : '<p class="ip-hint">У учреждения записи описей в базе нет.</p>'}
     </details>`;
@@ -235,7 +235,7 @@ function purposeHTML(purpose) {
   return `<section class="ip-sec"><h3 id="ip-purpose-h">Цель</h3><div class="ip-segf" role="radiogroup" aria-labelledby="ip-purpose-h">${b('', 'Осмотр')}${b('docs', 'Документы')}</div></section>`;
 }
 
-export function paneHTML({ mode, people, person, target, targets = [], prev = null, plan = null, transfer = null, co = [], purpose = '', prio, prioOf = {}, link = null, withInv = [] }) {
+export function paneHTML({ mode, people, person, target, targets = [], prev = null, plan = null, transfer = null, co = [], purpose = '', prio, prioOf = {} }) {
   const docsTrip = purpose === 'docs';
   if (mode === 'none') {
     return `<aside class="ip-pane ip-pane-none" aria-label="Назначение"><div class="ip-pane-body"><p class="ip-hint">Выберите объект в списке.</p></div></aside>`;
@@ -272,7 +272,7 @@ export function paneHTML({ mode, people, person, target, targets = [], prev = nu
   const freeOi = freeOiIds(target.typeId, target.ocId);
   const pick = prev
     ? { oi: new Set(prev.oiIds || []), docs: new Set(prev.docs || []), inv: new Set(prev.inventories || []) }
-    : { oi: new Set(freeOi), docs: new Set(c.groups.flatMap((g) => g.docs).filter((d) => d.def).map((d) => d.id)), inv: new Set(c.inv ? [target.ocId] : withInv) };
+    : { oi: new Set(freeOi), docs: new Set(c.groups.flatMap((g) => g.docs).filter((d) => d.def).map((d) => d.id)), inv: new Set(c.inv ? [target.ocId] : []) };
   const coList = c.inv ? [] : co;
   const main = (prev && prev.person) || person;
   const others = c.taken.filter((a) => !prev || a.id !== prev.id);
@@ -315,7 +315,6 @@ export function paneHTML({ mode, people, person, target, targets = [], prev = nu
       ${c.inv ? '' : purposeHTML(purpose)}
       ${whoWhen(people, (prev && prev.person) || person, plan, [target], c.inv ? null : co, prio)}
       ${c.inv ? '' : docReqHTML(target, docsTrip)}
-      ${docsTrip || prev ? '' : linkHTML(link, pick)}
       ${docsTrip ? '' : `${coList.length ? `<h3 class="ip-set-h ip-set-h-main"><i class="h0" aria-hidden="true"></i>${esc(main || 'Выбранный осмотрщик')}</h3>` : ''}
       ${contentsHTML(c, pick, prev, `§${target.typeId}|${target.ocId}`)}
       ${coList.length ? `<section class="ip-sec">${coSetsHTML(coList, main, [{ t: target, c, pick }])}</section>` : ''}`}
@@ -331,19 +330,6 @@ export function paneHTML({ mode, people, person, target, targets = [], prev = nu
         : '<button class="btn btn-primary" data-ip-f-ok>Назначить</button>'}
     </footer>
   </aside>`;
-}
-
-// Связанное в «К назначению»: у ОЦ — его опись, у описи — её ОЦ (пользователь 14.12.2026). Отмеченная опись
-// предложением больше не показывается.
-function linkHTML(link, pick) {
-  if (!link) return '';
-  if (link.kind === 'inv') {
-    const rest = link.items.filter((d) => !pick.inv.has(d.id));
-    return rest.length ? `<section class="ip-sec ip-link"><h3>В «К назначению» и опись учреждения</h3>
-      ${rest.map((d) => `<p class="ip-line"><span class="ell">${esc(d.title)}</span><button type="button" class="btn btn-ghost btn-sm" data-ip-link-inv="${esc(d.id)}">Назначить вместе</button></p>`).join('')}</section>` : '';
-  }
-  return `<section class="ip-sec ip-link"><h3>В «К назначению» и ОЦ с этой описью</h3>
-    ${link.items.map((x) => `<p class="ip-line"><span class="ell">${esc(x.title)}</span><button type="button" class="btn btn-ghost btn-sm" data-ip-link-oc="${esc(x.key)}" data-ip-link-of="${esc(link.inv)}">Назначить вместе с ОЦ</button></p>`).join('')}</section>`;
 }
 
 // ТС назначения — передать другому осмотрщику отдельно от остальных ОИ

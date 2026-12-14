@@ -506,8 +506,8 @@ export function mountInspections(host) {
         <button class="btn btn-primary btn-sm" data-ip-qreset>Сбросить отборы</button></div>`;
     }
     const groups = queueGroups(queueShown(rows));
-    // Галочек «все» и у групп нет: за раз назначается один ОЦ (решение 12.12.2026, пользователь 14.12.2026: «не назначать
-    // несколько ОЦ за раз в экране регионала»).
+    const allKeys = (g) => g.rows.map((s) => s.typeId + '|' + s.id);
+    // «Без группировки»: строк групп нет — «Отметить показанные» в заголовке (было до 12.10.2026, data-ip-all).
     // Без карты (пользователь 07.12.2026: «Карта теперь не фон - а опция») — обычная таблица со столбцами и шапкой:
     // вид, учреждение и ЕНИ — своими столбцами, а не строкой под адресом; заголовок — порядок по столбцу.
     const wide = !view.planMap;
@@ -517,15 +517,18 @@ export function mountInspections(host) {
       const dir = on ? (view.qDir === 'desc' ? 'descending' : 'ascending') : 'none';
       return `<th class="${cls}" title="${esc(tip)}" aria-sort="${dir}"><button type="button" class="ip-sortb${on ? ' on' : ''}" data-ip-qsort-col="${k}">${esc(label)}<span aria-hidden="true">${on ? (view.qDir === 'desc' ? '▼' : '▲') : ''}</span></button></th>`;
     };
+    const flatAllHTML = (ks) => `<input type="checkbox" data-ip-all ${ks.length && ks.every((k) => checked.has(k)) ? 'checked' : ''} aria-label="Отметить показанные" title="Отметить показанные">`;
     return `<div class="icols ip-cols"><div class="ip-scroll"><table class="itbl ip-tbl ip-grouped${wide ? ' ip-wide' : ''}">
       <colgroup><col class="c-check"><col class="c-addr">${wide ? '<col class="c-kind"><col class="c-inst"><col class="c-eni">' : ''}<col class="c-docs"><col class="c-cov"><col class="c-x"></colgroup>
-      <thead><tr><th class="c-check"></th>
+      <thead><tr><th class="c-check">${groups.length === 1 && groups[0].flat ? flatAllHTML(allKeys(groups[0])) : ''}</th>
         ${sortTh('addr', 'Объект', wide ? 'Адрес' : 'Адрес; ниже — тип ОЦ, учреждение, ЕНИ')}${wide ? `${sortTh('type', 'Вид', 'Тип ОЦ')}${sortTh('inst', 'Учреждение', 'Учреждение; у описи — подведомственное')}${sortTh('eni', 'ЕНИ', 'ЕНИ объекта и его ОИ')}` : ''}
         ${sortTh('docs', 'Док.', 'Документов у объекта и его ОИ', 'num')}${sortTh('free', 'ОИ', 'Объекты имущества: осмотрено · назначено · свободно')}<th class="c-x"></th></tr></thead>
       ${groups.map((g) => {
+        const keys = allKeys(g);
+        const allOn = keys.every((k) => checked.has(k));
         const open = !collapsed.has(g.place);
         return `<tbody class="ip-grp-body">${g.flat ? '' : `<tr class="ip-grp">
-            <td class="c-check"></td>
+            <td class="c-check"><input type="checkbox" data-ip-gcheck="${esc(g.place)}" ${allOn ? 'checked' : ''} aria-label="${qGroupOf() === 'inst' ? 'Отметить объекты учреждения' : 'Отметить выезд целиком'}" title="${qGroupOf() === 'inst' ? 'Отметить объекты учреждения' : 'Отметить выезд целиком'}"></td>
             <td colspan="${ncol - 1}"><button class="ip-grp-t" data-ip-gtoggle="${esc(g.place)}" aria-expanded="${open}">
               <span class="ip-grp-chev">${open ? '▾' : '▸'}</span><b>${esc(g.title || g.place)}</b>
               ${g.where ? `<span class="ip-grp-where">${esc(g.where.slice(0, 3).join(', '))}${g.where.length > 3 ? ` и ещё ${g.where.length - 3}` : ''}</span>` : ''}
@@ -534,7 +537,7 @@ export function mountInspections(host) {
           ${open || g.flat ? g.rows.map((s) => {
             const k = s.typeId + '|' + s.id;
             return `<tr data-ip-row="${esc(k)}" draggable="true" data-cov="${s.cov.state}" class="${current === k ? 'cur' : ''} ${checked.has(k) ? 'sel' : ''}" aria-selected="${current === k}">
-              <td class="c-check"><input type="radio" data-ip-check="${esc(k)}" ${checked.has(k) ? 'checked' : ''} aria-label="Выбрать"></td>
+              <td class="c-check"><input type="checkbox" data-ip-check="${esc(k)}" ${checked.has(k) ? 'checked' : ''} aria-label="Отметить"></td>
               <td>${isInvRow(s) ? objCell(s, [wide ? '' : s.typeLabel, wide ? '' : s.podved || s.institution, s.cov.held.length ? `выдана: ${[...new Set(s.cov.held.map((h) => h.person))].join(', ')}` : 'не выдана'].filter(Boolean).join(' · ')) : objCell(s, [wide ? '' : s.typeLabel, wide ? '' : s.institution, wide ? '' : s.eniAll || s.eni, s.dq ? s.status || '' : '', s.dq && s.insp.length ? `едет: ${s.insp.join(', ')}` : '', !s.dq && s.sentAt ? `${s.early ? 'направлен досрочно' : 'на осмотр с'} ${fmtDate(s.sentAt)}` : ''].filter(Boolean).join(' · '), s.dq ? `документов по запросу: ${s.dq}` : s.partial ? 'осмотр начат ранее' : '', s.early)}</td>
               ${wide ? `<td class="ip-td-kind">${esc(s.typeLabel || '')}</td><td class="ip-td-inst">${esc((isInvRow(s) ? s.podved || s.institution : s.institution) || '—')}</td><td class="ip-td-eni mono">${esc((isInvRow(s) ? '' : s.eniAll || s.eni) || '—')}</td>` : ''}
               <td class="num ip-td-docs">${(s.metrics && s.metrics.docs) || '—'}</td>
@@ -2399,25 +2402,7 @@ export function mountInspections(host) {
     const t = k1 && target(k1);
     if (!t) return paneHTML({ mode: 'none' });
     ensureDraft('q:' + k1, pre, view.assignDay);
-    return paneHTML({ mode: 'one', people: pickable(draft.person), person: draft.person, prio: draft.prio, target: t, plan: planHTML([t], true), co: draft.co || [], purpose: draft.purpose,
-      link: view.section === 'assign' && view.tab === 'queue' && !view.qDocs ? linkOf(k1) : null, withInv: draft.withInv || [] });
-  }
-  // Связанное в «К назначению» (пользователь 14.12.2026: «можем опись от ОЦ или ОЦ связанный с описью назначить
-  // (предложение показываем если в к назначению и опись и ОЦ лежит)»). Связь — описи учреждения записи
-  // (inventoriesForRecord): у ОЦ — его описи в очереди, у описи — ОЦ в очереди, к которым она относится.
-  function linkOf(k) {
-    const s = all.get(k);
-    if (!s) return null;
-    const q = queueBase(all);
-    if (isInvRow(s)) {
-      const items = q.filter((x) => !isInvRow(x) && x.institution && x.institution === s.institution
-        && ((objectContents(x.typeId, x.id) || {}).inventories || []).some((d) => d.id === s.id))
-        .map((x) => ({ key: x.typeId + '|' + x.id, title: x.title || '—' }));
-      return items.length ? { kind: 'oc', inv: s.id, items } : null;
-    }
-    const ids = new Set(((objectContents(s.typeId, s.id) || {}).inventories || []).map((d) => d.id));
-    const items = q.filter((x) => isInvRow(x) && ids.has(x.id)).map((x) => ({ id: x.id, title: x.title || '—' }));
-    return items.length ? { kind: 'inv', items } : null;
+    return paneHTML({ mode: 'one', people: pickable(draft.person), person: draft.person, prio: draft.prio, target: t, plan: planHTML([t], true), co: draft.co || [], purpose: draft.purpose });
   }
 
 
@@ -2827,8 +2812,7 @@ export function mountInspections(host) {
   // Меню правой кнопки на карте не открывается.
   function boxSelect(el, map) {
     // Очередь и «Назначено» с выбранным сотрудником (там ключ точки — номер назначения, как у флажка строки).
-    // Рамка — только в «Назначено» выбранного осмотрщика: в очереди выбирается один объект.
-    const queueOn = () => view.section === 'assign' && view.tab === 'assigned' && !!view.aPerson;
+    const queueOn = () => view.section === 'assign' && (view.tab === 'queue' || (view.tab === 'assigned' && !!view.aPerson));
     el.addEventListener('contextmenu', (e) => { if (queueOn()) e.preventDefault(); });
     // События указателя и перехват до карты: MapLibre слушает pointerdown и гасит им «мышиные» события —
     // с живой мышью mousedown до рамки не доходил (пользователь 07.12.2026: «выделение через ctrl не работает на карте»).
@@ -2861,7 +2845,8 @@ export function mountInspections(host) {
         box.remove();
         map.dragPan.enable();
         const fs = map.queryRenderedFeatures([[Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1])], [Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])]], { layers: ['objs'] });
-        fs.forEach((f) => { const k = f.properties.k; if (!checked.has(k)) checked.set(k, null); });
+        const q = view.tab === 'queue';
+        fs.forEach((f) => { const k = f.properties.k; if (!checked.has(k)) checked.set(k, q ? target(k) : null); });
         scene.fromMap = true;
         redraw();
       };
@@ -2878,13 +2863,12 @@ export function mountInspections(host) {
     checked.set(k, target(k));
     planPop = true;
   }
-  // Выбор в очереди — один объект (решение 12.12.2026, пользователь 14.12.2026: «не назначать несколько ОЦ за раз в
-  // экране регионала»): щелчок — выбрать, повторный — снять. Вторым может быть только связанная опись или её ОЦ —
-  // предложением в панели (linkOf).
+  // Выбор в очереди: щелчок — добавить объект к выбору, повторный — снять (пользователь 07.12.2026: «одиночный клик
+  // не должен сбрасывать выбор», «повторное нажатие убирало метку с выбора. Как в меню так и в карте»).
+  // Снять всё — «Снять выбор».
   function pickKey(k) {
-    const on = checked.has(k);
-    checked.clear();
-    if (!on) checked.set(k, target(k));
+    if (checked.has(k)) checked.delete(k);
+    else checked.set(k, target(k));
   }
   function sceneClick(x, ev) {
     const now = Date.now();
@@ -4458,7 +4442,7 @@ export function mountInspections(host) {
   let dragKeys = null;
   scope.on('dragstart', '[data-ip-row]', (e, tr) => {
     const k = tr.dataset.ipRow;
-    dragKeys = { tab: view.tab, keys: view.tab !== 'queue' && checked.has(k) ? [...checked.keys()] : [k] };
+    dragKeys = { tab: view.tab, keys: checked.has(k) ? [...checked.keys()] : [k] };
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', dragKeys.keys.join('\n'));
     scope.$$('.ip-board').forEach((x) => x.classList.add('is-dragging'));
@@ -4823,6 +4807,22 @@ export function mountInspections(host) {
     scope.$$('[data-ip-acheck]').forEach((x) => { if (el.checked) checked.set(x.dataset.ipAcheck, null); else checked.delete(x.dataset.ipAcheck); });
     redraw();
   });
+  scope.on('change', '[data-ip-all]', (e, el) => {
+    scope.$$('[data-ip-check]').forEach((x) => { const k = x.dataset.ipCheck; if (el.checked) checked.set(k, target(k)); else checked.delete(k); });
+    if (checked.size) detail = [];
+    redraw();
+  });
+  scope.on('change', '[data-ip-gcheck]', (e, el) => {
+    const place = el.dataset.ipGcheck;
+    scope.$$('tbody.ip-grp-body').forEach((tb) => {
+      const head = tb.querySelector('[data-ip-gcheck]');
+      if (!head || head.dataset.ipGcheck !== place) return;
+      tb.querySelectorAll('[data-ip-check]').forEach((x) => { const k = x.dataset.ipCheck; if (el.checked) checked.set(k, target(k)); else checked.delete(k); });
+    });
+    // Свёрнутая группа: отмечаем по данным, а не по строкам на экране.
+    if (collapsed.has(place)) applyFilter(qBase(all).filter(objInSlice), QUEUE_FACETS, QUEUE_RANGES, view.qf, view.q).filter((s) => groupKey(s) === place).forEach((s) => { const k = s.typeId + '|' + s.id; if (el.checked) checked.set(k, target(k)); else checked.delete(k); });
+    redraw();
+  });
   scope.on('change', '[data-ip-adcheck]', (e, el) => {
     const addr = el.dataset.ipAdcheck;
     assignedRows(all, { q: '' }).filter(({ a, s }) => objInSlice(s) && ofMineOnly(a.person) && (view.aPerson === '*' || a.person === view.aPerson) && addrKey(s) === addr)
@@ -4949,12 +4949,12 @@ export function mountInspections(host) {
     // множественного выбора»). «Назначено» выбранного осмотрщика — так же: щелчок отмечает, повторный снимает.
     const q = view.section === 'assign' && view.tab === 'queue';
     const aq = view.section === 'assign' && view.tab === 'assigned' && !!view.aPerson;
-    if (aq && e.shiftKey && pickAnchor) {
+    if ((q || aq) && e.shiftKey && pickAnchor) {
       const ks = scope.$$('tr[data-ip-row]').map((r) => r.dataset.ipRow);
       const i = ks.indexOf(pickAnchor);
       const j = ks.indexOf(current);
       if (i >= 0 && j >= 0) {
-        ks.slice(Math.min(i, j), Math.max(i, j) + 1).forEach((x) => checked.set(x, null));
+        ks.slice(Math.min(i, j), Math.max(i, j) + 1).forEach((x) => checked.set(x, q ? target(x) : null));
       }
     } else if (q) { pickKey(current); pickAnchor = current; }
     else if (aq) { if (checked.has(current)) checked.delete(current); else checked.set(current, null); pickAnchor = current; }
@@ -4964,19 +4964,8 @@ export function mountInspections(host) {
   });
   scope.on('change', '[data-ip-check]', (e, el) => {
     const k = el.dataset.ipCheck;
-    current = k;
-    checked.clear();
-    if (el.checked) checked.set(k, target(k));
+    if (el.checked) checked.set(k, target(k)); else checked.delete(k);
     if (checked.size) detail = [];   // отмечают — чтобы назначить: справа панель назначения
-    redraw();
-  });
-  // Предложение связанного: у ОЦ — отметить опись в его назначении; у описи — перейти к ОЦ с отмеченной описью.
-  scope.on('click', '[data-ip-link-inv]', (e, b) => { draft.withInv = [...new Set([...(draft.withInv || []), b.dataset.ipLinkInv])]; redraw(); });
-  scope.on('click', '[data-ip-link-oc]', (e, b) => {
-    const { person, prio, purpose } = draft;
-    const k = b.dataset.ipLinkOc;
-    focusQueued(k);
-    draft = { key: 'q:' + k, person: person || '', date: '', purpose: purpose || '', prio, withInv: [b.dataset.ipLinkOf] };
     redraw();
   });
   scope.on('click', '[data-ip-bulk-clear]', () => { checked.clear(); planPop = false; redraw(); });
