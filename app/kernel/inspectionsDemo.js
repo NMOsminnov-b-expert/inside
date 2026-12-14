@@ -189,7 +189,6 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
         const photos = 6 + Math.floor(rnd() * 34);
         ev(a, 'photos', start, { count: photos });
         if (rnd() < 0.35) ev(a, 'note', dayAt(today, -back, 11 + j * 2), { text: pick(NOTES) });
-        if (rnd() < 0.15) ev(a, 'mismatch', dayAt(today, -back, 11 + j * 2), { field: 'Материал кровли' });
         if (rnd() < 0.08) ev(a, 'found', dayAt(today, -back, 11 + j * 2), { text: 'Навес у склада' });
         ev(a, 'done', done);
       }

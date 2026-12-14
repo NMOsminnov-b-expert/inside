@@ -1077,7 +1077,7 @@ export function stallOf(a) {
   const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
   if (a.plannedAt && a.plannedAt > today) return '';
   const age = (Date.now() - new Date(a.at).getTime()) / 864e5;
-  const own = events.some((e) => e.assignId === a.id && ['photos', 'note', 'progress', 'mismatch', 'found'].includes(e.kind));
+  const own = events.some((e) => e.assignId === a.id && ['photos', 'note', 'progress', 'found'].includes(e.kind));
   if (!own && age >= STALL_DAYS.notStarted) return `не начат ${Math.floor(age)} дн.`;
   if (own && age >= STALL_DAYS.notFinished) return `не закончен ${Math.floor(age)} дн.`;
   return '';

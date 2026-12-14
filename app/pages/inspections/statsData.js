@@ -13,6 +13,7 @@ import { allAssignments, eventsOf, deadlineOf, workdayOf, isLive } from '../../k
 import { dayOf, regionOf, queueBase, isOverdue, employeeSummary } from './model.js';
 import { inspectMinutes } from './route.js';
 import { allInventories, markOf } from '../../kernel/inventories.js';
+import { allResults, peekResults } from '../../kernel/inspectionResults.js';
 
 const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const parse = (iso) => new Date(iso + 'T00:00:00');
@@ -159,6 +160,13 @@ export function accountsFor(name, period) {
 
 // --- показатели осмотрщика ----------------------------------------------------------
 
+// «Выявлено» — ОИ, выявленные осмотрщиком на месте (ответ пользователя 14.12.2026: «Выявлено - количество выявленных на
+// месте ОИ»): строения, литеры в состав и автомобили — неразобранные и разобранные ЦОД; несохранённый черновик
+// автомобиля не считается. Дата — когда выявлено (foundAt «ДД.ММ.ГГГГ чч:мм»).
+const foundDay = (f) => { const m = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(String(f.foundAt || '')); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+const foundItems = (r) => [...((r && r.found) || []).filter((f) => !f.unsaved), ...((r && r.foundDecided) || [])];
+const foundCount = (list, name, inRange) => list.filter((f) => f.foundBy === name && inRange(foundDay(f))).length;
+
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
 const ratio = (n, d) => (d ? n / d : null);
 
@@ -173,14 +181,13 @@ function personStats(ctx, name) {
   const oi = done.reduce((n, a) => n + ((a.oiIds && a.oiIds.length) || 1), 0);
   const objects = new Set(done.map((a) => a.typeId + '|' + a.ocId)).size;
 
-  const t = { photos: 0, notes: 0, mismatch: 0, found: 0 };
+  const t = { photos: 0, notes: 0, found: 0 };
   eventsOf({ person: name }).forEach((e) => {
     if (!inRange(dayOf(e.at))) return;
     if (e.kind === 'photos') t.photos += e.count || 0;
     if (e.kind === 'note') t.notes++;
-    if (e.kind === 'mismatch') t.mismatch++;
-    if (e.kind === 'found') t.found++;
   });
+  t.found = allResults().reduce((n, r) => n + foundCount(foundItems(r), name, inRange), 0);
 
   // Рабочие дни периода — по графику, без отпусков, больничных и до приёма.
   let workdays = 0;
@@ -233,7 +240,7 @@ export function statsFor(all, names, period) {
   const rows = names.map((n) => personStats(ctx, n));
   const median = {};
   METRICS.forEach((m) => { median[m.key] = medianOf(rows.map((r) => r[m.key])); });
-  const total = { objects: 0, oi: 0, photos: 0, notes: 0, mismatch: 0, found: 0, km: 0, litres: 0, repOnTime: 0, repLate: 0, repMissed: 0, kinds: {} };
+  const total = { objects: 0, oi: 0, photos: 0, notes: 0, found: 0, km: 0, litres: 0, repOnTime: 0, repLate: 0, repMissed: 0, kinds: {} };
   rows.forEach((r) => {
     Object.keys(total).forEach((k) => { if (k !== 'kinds') total[k] += r[k] || 0; });
     Object.entries(r.kinds).forEach(([k, v]) => { total.kinds[k] = (total.kinds[k] || 0) + v; });
@@ -356,10 +363,10 @@ const kindHead = OI_KINDS.map(([, l]) => l);
 const kindCells = (kinds) => OI_KINDS.map(([k]) => kinds[k] || 0);
 
 function summaryRows(st) {
-  return st.rows.map((r) => [r.name, r.workdays, r.photos, r.notes, r.mismatch, r.found, ...kindCells(r.kinds),
+  return st.rows.map((r) => [r.name, r.workdays, r.photos, r.notes, r.found, ...kindCells(r.kinds),
     ...METRICS.map((m) => metricCell(m, r[m.key])), num(r.km), num(r.litres), r.repOnTime, r.repLate, r.repMissed]);
 }
-const SUMMARY_HEAD = () => ['Осмотрщик', 'Рабочих дней', 'Снимков', 'Заметок', 'Расхождений', 'Выявлено', ...kindHead,
+const SUMMARY_HEAD = () => ['Осмотрщик', 'Рабочих дней', 'Снимков', 'Заметок', 'Выявлено', ...kindHead,
   ...METRICS.map(metricHead), 'Пробег, км', 'Литры', 'Отчётов вовремя', 'Отчётов поздно', 'Отчётов не сдано'];
 
 function seriesRows(names, period) {
@@ -378,8 +385,8 @@ export function allSheets(all, people, period) {
   const kindRows = OI_KINDS.map(([k, l]) => [l, ...st.rows.map((r) => r.kinds[k] || 0), st.total.kinds[k] || 0]);
   return [
     { name: 'Сводка', head: SUMMARY_HEAD(), rows: [...summaryRows(st),
-      ['Медиана команды', '', '', '', '', '', ...OI_KINDS.map(() => ''), ...METRICS.map((m) => metricCell(m, st.median[m.key])), '', '', '', '', '']],
-    widths: [34, 10, 10, 10, 12, 10, ...OI_KINDS.map(() => 10), ...METRICS.map(() => 14), 11, 9, 11, 11, 11] },
+      ['Медиана команды', '', '', '', '', ...OI_KINDS.map(() => ''), ...METRICS.map((m) => metricCell(m, st.median[m.key])), '', '', '', '', '']],
+    widths: [34, 10, 10, 10, 10, ...OI_KINDS.map(() => 10), ...METRICS.map(() => 14), 11, 9, 11, 11, 11] },
     seriesRows(names, period),
     { name: 'По областям', head: ['Область', 'Осмотрено объектов', 'Осмотрено ОИ', 'Ждёт назначения', 'Просрочено', 'Осмотрщиков'],
       rows: regionRows(all, people, period).map((r) => [r.region, r.objects, r.oi, r.waiting, r.overdue, r.people]), widths: [26, 14, 12, 14, 12, 12] },
@@ -403,20 +410,20 @@ export function personSheets(all, people, name, period) {
     const of = (kind) => evs.filter((e) => e.assignId === a.id && e.kind === kind);
     return [ddmmyyyy(dayOf(a.doneAt)), ddmmyyyy(a.plannedAt), ddmmyyyy(deadlineOf(a.typeId, a.ocId)), s.eniAll || s.eni || '', s.title || '',
       regionOf(s) || '', (a.oiIds && a.oiIds.length) || 1, OI_KINDS.filter(([x]) => k[x]).map(([x, l]) => `${l} ${k[x]}`).join(', '),
-      of('photos').reduce((n, e) => n + (e.count || 0), 0), of('mismatch').length, of('found').length];
+      of('photos').reduce((n, e) => n + (e.count || 0), 0), foundItems(peekResults(a.typeId, a.ocId)).filter((f) => f.foundBy === name).length];
   });
   const days = (st.rows.length ? employeeSummary(all, [name], period.from, period.upto)[0].days : []).slice().reverse();
   return [
     { name: 'Сводка', head: ['Показатель', 'Значение', 'Медиана команды'], rows: [
-      ['Рабочих дней', me.workdays, ''], ['Снимков', me.photos, ''], ['Заметок', me.notes, ''], ['Расхождений', me.mismatch, ''], ['Выявлено', me.found, ''],
+      ['Рабочих дней', me.workdays, ''], ['Снимков', me.photos, ''], ['Заметок', me.notes, ''], ['Выявлено', me.found, ''],
       ...OI_KINDS.map(([k, l]) => [`ОИ: ${l}`, me.kinds[k] || 0, '']),
       ...METRICS.map((m) => [metricHead(m), metricCell(m, me[m.key]), metricCell(m, st.median[m.key])]),
       ['Пробег, км', num(me.km), ''], ['Литры', num(me.litres), ''],
       ['Отчётов вовремя', me.repOnTime, ''], ['Отчётов поздно', me.repLate, ''], ['Отчётов не сдано', me.repMissed, ''],
     ], widths: [36, 14, 16] },
     seriesRows([name], period),
-    { name: 'Осмотренные объекты', head: ['Осмотрен', 'Плановая дата', 'Срок осмотра', 'ЕНИ', 'Объект', 'Область', 'ОИ', 'Виды ОИ', 'Снимков', 'Расхождений', 'Выявлено'],
-      rows: objRows, widths: [11, 13, 13, 22, 40, 18, 6, 26, 9, 12, 10] },
+    { name: 'Осмотренные объекты', head: ['Осмотрен', 'Плановая дата', 'Срок осмотра', 'ЕНИ', 'Объект', 'Область', 'ОИ', 'Виды ОИ', 'Снимков', 'Выявлено'],
+      rows: objRows, widths: [11, 13, 13, 22, 40, 18, 6, 26, 9, 10] },
     { name: 'Отчёты дня', head: ['Дата', 'Утренний', 'Вечерний', 'Пробег, км', 'Литры', 'Объектов в плане', 'Осмотрено по отчёту'],
       rows: days.map(({ date, d, planned, inspected }) => [ddmmyyyy(date),
         d.morning ? (d.late ? 'поздно' : 'вовремя') : d.missingMorning ? 'не сдан' : '',

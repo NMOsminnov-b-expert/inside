@@ -17,7 +17,7 @@ import { institutionChain } from '../../kernel/contacts.js';
 import { inventoriesForRecord, progressOf, allInventories, inventoryById } from '../../kernel/inventories.js';
 import { allNodes, regionOf as nodeRegion } from '../../kernel/institutions.js';
 import { inventoryHolders, firedOn } from '../../kernel/inspections.js';
-import { hasResults } from '../../kernel/inspectionResults.js';
+import { hasResults, peekResults } from '../../kernel/inspectionResults.js';
 import { openDocRequests, openDocRowsOf } from '../../kernel/docRequests.js';
 
 export { READY_STATUS };
@@ -314,7 +314,7 @@ export const EVENT_LABELS = {
   assigned: 'назначен на осмотр', updated: 'назначение изменено', progress: 'начал осмотр',
   earlySent: 'досрочно направил на осмотр', earlyEdited: 'изменил досрочное направление', earlyCancelled: 'отозвал досрочное направление',
   done: 'закончил осмотр', removed: 'назначение снято', restored: 'снятие назначения отменено', moved: 'перенесена дата',
-  photos: 'загрузил снимки', note: 'внёс заметку', mismatch: 'отметил расхождение', found: 'отметил выявленное',
+  photos: 'загрузил снимки', note: 'внёс заметку', found: 'отметил выявленное',
   transferred: 'ОИ передан другому осмотрщику', received: 'ОИ передан от другого осмотрщика',
   // Приёмка ЦОД во вкладке «Результаты осмотра» (решение 02.11.2026).
   returned: 'ЦОД вернул ОИ на доосмотр', accepted: 'ЦОД принял ОИ', applied: 'значение осмотра перенесено в карточку',
@@ -493,8 +493,9 @@ export function tripsOfDay(all, person, day) {
       oi: a.oiIds && a.oiIds.length && c ? c.oi.filter((o) => a.oiIds.includes(o.id)).map((o) => o.label) : [],
       photos: mine.filter((e) => e.kind === 'photos').reduce((n, e) => n + (e.count || 0), 0),
       notes: mine.filter((e) => e.kind === 'note').map((e) => e.text),
-      mismatch: mine.filter((e) => e.kind === 'mismatch').map((e) => e.field),
-      found: mine.filter((e) => e.kind === 'found').map((e) => e.text),
+      // Выявленные на месте ОИ этого осмотрщика по объекту (ответ пользователя 14.12.2026), а не события.
+      found: (() => { const r = peekResults(a.typeId, a.ocId); return [...((r && r.found) || []).filter((f) => !f.unsaved), ...((r && r.foundDecided) || [])]
+        .filter((f) => f.foundBy === a.person).map((f) => f.name || f.letter || ''); })(),
     });
   });
   return out.sort((x, y) => x.a.person.localeCompare(y.a.person, 'ru'));

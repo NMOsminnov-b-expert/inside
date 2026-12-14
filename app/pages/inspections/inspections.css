@@ -313,7 +313,6 @@ body[data-page="inspections"] .ipc-ev > span{white-space:nowrap;overflow:hidden;
 body[data-page="inspections"] .ipc-ev-who{font-weight:600}
 body[data-page="inspections"] .ipc-ev-obj{color:var(--muted)}
 body[data-page="inspections"] .ipc-ev-what.k-done{color:var(--teal-700);font-weight:600}
-body[data-page="inspections"] .ipc-ev-what.k-mismatch,
 body[data-page="inspections"] .ipc-ev-what.k-found{color:#a3361c}
 body[data-page="inspections"] .ipc-ev-what.k-removed{color:var(--muted)}
 
