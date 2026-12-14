@@ -454,7 +454,7 @@ export function inventoryReportSheets(invId) {
 // items — позиции описи ({ id, name, qty, cost — первоначальная стоимость строки, priority — из описи }), shot(it) —
 // сфотографирована ли строка. Возвращает Map id → { p, exact, orange, n, m }; позиции без приоритета в описи — p 0.
 export const PRIORITY_KEEP_FROM = 1500000;
-const sameKey = (name) => String(name || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+export const sameKey = (name) => String(name || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 export function itemPriorities(items, shot) {
   const qty = (it) => Math.max(1, Number(it.qty) || 1);
   const groups = new Map();

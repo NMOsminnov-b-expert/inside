@@ -302,24 +302,18 @@ textarea.om-input{resize:vertical;line-height:1.4}
 /* Такие же позиции описи уже сфотографированы (приоритет описи, 14.12.2026): строка оранжевая — на неё можно не тратить время */
 .om-invrow.om-dup{background:var(--t50);box-shadow:inset 3px 0 0 var(--t)}
 .om-dup-n{color:var(--t);font-weight:600}
-.om-check{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid #9aa8b8;background:#fff;cursor:pointer;display:grid;place-items:center}
-.om-check[aria-pressed="true"]{background:var(--om-blue);border-color:var(--om-blue)}
-.om-check[aria-pressed="true"]::after{content:"";width:10px;height:6px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
-.om-picked{background:var(--om-blue-50)}
-/* Панель выбора — внизу колонки, как нижняя панель разделов */
-.om-selbar{position:sticky;bottom:8px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:18px;
-  background:var(--om-glass);border:1px solid var(--om-glass-line);box-shadow:var(--om-glass-sh);backdrop-filter:blur(18px)}
-.om-selbar span{flex:1 1 100%;font-weight:600;font-size:14px}
-.om-selbar .om-btn{flex:1 1 auto}
-/* Карточка: позиции, снимки, рекомендация */
+/* Снимок прямо из строки описи (14.12.2026): синяя кнопка с камерой, нажатие — отклик */
+.om-row-shoot{cursor:pointer;color:var(--om-blue);background:#fff;border-color:var(--om-blue-200);box-shadow:none;backdrop-filter:none;transition:transform .12s,background .12s}
+.om-row-shoot:active{transform:scale(.92);background:var(--om-blue-50)}
+/* Карточка позиции; «Такие же в описи» — только просмотр, со снимками */
 .om-members{margin-top:4px}
 .om-member{padding:12px 16px;display:flex;flex-direction:column;gap:8px}
 .om-member+.om-member{border-top:1px solid #e3eaf2}
-.om-member-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.om-x{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--om-line);background:#fff;font-size:20px;line-height:1;color:var(--om-muted);cursor:pointer}
 .om-opt-broken[aria-pressed="true"]{background:#fff1f0;border-color:#c02626;color:#c02626}
-.om-similar{margin-top:10px;color:var(--om-blue-700);border-color:var(--om-blue-200);white-space:normal}
-.om-members+.om-btn-wide,.om-similar+.om-btn-wide{margin-top:10px}
+.om-members+.om-btn-wide{margin-top:10px}
+.om-similar-row{flex-wrap:wrap}
+.om-similar-row>a.om-row-tx{color:var(--om-ink);min-width:0;flex:1}
+.om-similar-row .om-thumbs{flex:1 1 100%;grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
 .om-btn:disabled{opacity:.5;cursor:default;box-shadow:none}
 .om-found-n{margin:-4px 2px 10px;font-size:13px}
 .om-found-n a{color:var(--om-blue-700);font-weight:600}

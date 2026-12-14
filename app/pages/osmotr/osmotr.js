@@ -34,7 +34,7 @@ import { resultsOf, personValuesOf, peekPersonValues, coPeopleOf, saveResults, a
 import { ODO_UNITS, dayLegs, legsTotals, carryOver, nextWorkday, handReasons, takeForDay, planOf, absenceOn, absenceLabel, startWork, myAssignsOn, finishWork, requestMove, logEvent, eventsOf, changed, isLive, assignmentsOfPerson, reportOf, saveReport, lateWorkdays, LATE_REPORT_WORKDAYS, workdayOf, offBySchedule, allCadRequests, cadOfPerson, cadBranch, cadKindLabel, cadResultLabel, answerCadRow, detachCadFile, cadFileAccepted } from '../../kernel/inspections.js';
 import { osrmKm, dayPoints } from '../inspections/route.js';
 import { periodOf, statsFor, fmtMetric, accountsFor, ACCOUNTS } from '../inspections/statsData.js';
-import { markItem, markOf, addItemPhoto, removeItemPhoto, extrasOf, addExtra, itemPriorities } from '../../kernel/inventories.js';
+import { markItem, markOf, addItemPhoto, removeItemPhoto, extrasOf, addExtra, itemPriorities, sameKey } from '../../kernel/inventories.js';
 import { getValue, setValue, isFilled } from '../../kernel/fieldSchema.js';
 import { addScan, removeScan, replaceScan } from '../inspection/tasks.js';
 import { isDocHolderOi } from '../../kernel/scanQueue.js';
@@ -1045,9 +1045,9 @@ function viewCar(o, q, ui) {
 // Пользователь 16.11.2026: «Осмотрщик на месте заполняет только если нерабочее. найдено/не найдено смотрится на
 // основе описи… Система рекомендаций оттуда нужна, нужно так же иметь возможность самому несколько инвентарников
 // в 1 категорию собирать и потом к ним всем фото прикреплять. В таком случае эти инвентарники попадают в 1
-// карточку». Осмотрено — есть снимки позиции (своей карточки) или отметка «осмотрено ранее»; «Нерабочее» — только
-// после снимков. Карточка — несколько позиций с общими снимками и комментарием; рекомендация «Такие же в описи» —
-// то же наименование (слова в любом порядке) и цена за штуку в пределах 1 % (Inventory.isLike). Для опознания —
+// карточку». С 14.12.2026 — иначе: «1 инвентарник - 1 карточка. Распределить можем на этапе приемки ЦОД»; «Отметить
+// осмотренным — вырезаем»; «Такие же… — посмотреть, не добавить». Осмотрено — есть снимки позиции, «Списано» или
+// прежняя отметка «осмотрено ранее» (в данных остаётся); «Нерабочее» — только после снимков. Для опознания —
 // инв. номер, модель, тип имущества, место, МОЛ, отдел (16.11.2026: «МОЛ, Модель средства, Тип имущества»).
 // У описи учреждения — отметки описи (kernel/inventories.js, markItem: state 'seen', cond, group, earlier); у
 // механизмов-ОИ — значения единиц в «Результатах осмотра» (u.<единица>.found / state / group / earlier).
@@ -1063,11 +1063,8 @@ function rawMark(o, inv, it) {
   const m = markOf(inv.id, it.id) || {};
   return { state: m.state || '', cond: m.cond || '', group: m.group || '', earlier: !!m.earlier, off: !!m.off, comment: m.comment || '', photos: m.photos || [] };
 }
-// Позиции карточки: общая группа или одна позиция.
-function cardOf(o, inv, it) {
-  const g = rawMark(o, inv, it).group;
-  return g ? inv.items.filter((x) => rawMark(o, inv, x).group === g) : [it];
-}
+// Один инвентарный номер — одна карточка (14.12.2026: «1 инвентарник - 1 карточка. Распределить можем на этапе
+// приемки ЦОД»). Прежние отметки group в данных остаются, но карточку не собирают.
 function photosOfCard(o, inv, members) {
   if (inv.kind === 'mech') {
     const ids = new Set(members.map((x) => x.id));
@@ -1084,9 +1081,8 @@ function photosOfCard(o, inv, members) {
 // отфильтровать по ним»; ответы — «уже списано, на месте нет», отдельная вкладка).
 function statusOf(o, inv, it) {
   const m = rawMark(o, inv, it);
-  const members = m.group ? cardOf(o, inv, it) : [it];
-  const shot = photosOfCard(o, inv, members).length > 0;
-  return { shot, off: m.off, earlier: !shot && (m.earlier || m.state === 'seen'), inspected: shot || m.off || m.earlier || m.state === 'seen', broken: shot && m.cond === BROKEN, group: m.group, size: members.length, comment: m.comment };
+  const shot = photosOfCard(o, inv, [it]).length > 0;
+  return { shot, off: m.off, earlier: !shot && (m.earlier || m.state === 'seen'), inspected: shot || m.off || m.earlier || m.state === 'seen', broken: shot && m.cond === BROKEN, comment: m.comment };
 }
 function markSet(o, inv, it, patch) {
   const person = session.state.person;
@@ -1102,18 +1098,12 @@ function markSet(o, inv, it, patch) {
   const a = myAssignsOn(person, o.typeId, o.ocId)[0];
   markItem(inv.id, it.id, patch, { by: person, assignId: a ? a.id : '' });
 }
-const nameKey = (it) => foldSearch(String(it.name || '')).split(/[^0-9a-zа-яё]+/i).filter(Boolean).sort().join(' ');
-const unitPrice = (it) => { const c = Number(it.cost) || 0; const q = Number(it.qty) || 1; return c ? c / q : null; };
-const pricesClose = (a, b) => (a == null || b == null ? a == null && b == null : Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 0.01 + 0.005);
-// «Такие же в описи» — ещё не осмотренные, не в этой карточке, свои.
-function similarOf(o, inv, members) {
-  const ids = new Set(members.map((x) => x.id));
-  return inv.items.filter((x) => !ids.has(x.id) && x.own !== false && !OUT_OF_SCOPE.test(x.list || '') && !statusOf(o, inv, x).inspected
-    && members.some((h) => nameKey(h) === nameKey(x) && pricesClose(unitPrice(h), unitPrice(x))));
-}
-function addToCard(o, inv, lead, items) {
-  const g = rawMark(o, inv, lead).group || 'g-' + lead.id;
-  [lead, ...items].forEach((x) => markSet(o, inv, x, { group: g }));
+// «Такие же в описи» — позиции этой описи с тем же наименованием (как «такие же» в приоритете, sameKey ядра),
+// для просмотра: что уже снято у них (14.12.2026: «Такие же… — посмотреть, не добавить. (с возможностью
+// посмотреть уже прикрепленное к тем карточкам)»).
+function similarOf(o, inv, it) {
+  const key = sameKey(it.name);
+  return inv.items.filter((x) => x.id !== it.id && !OUT_OF_SCOPE.test(x.list || '') && sameKey(x.name) === key);
 }
 const statusChip = (s) => (s.off ? '<span class="om-chip om-t-slate">Списано</span>' : s.broken ? `<span class="om-chip om-t-rose">${BROKEN}</span>` : s.shot ? '<span class="om-chip om-t-green">Снято</span>'
   : s.earlier ? '<span class="om-chip om-t-teal">Осмотрено ранее</span>' : '');
@@ -1127,8 +1117,8 @@ function invRow(o, x) {
 }
 
 const INV_FILTERS = [['', 'Все'], ['none', 'Не осмотрено'], ['done', 'Осмотрено'], ['broken', 'Нерабочие'], ['off', 'Списано']];
-// Опись: поиск, отбор, выбор нескольких позиций «в одну карточку» (sel — выбранные; to — добавление в карточку).
-function viewInv(o, q, sel, filtersOpen, ui = {}) {
+// Опись: поиск, отбор, снимок из строки.
+function viewInv(o, q, filtersOpen, ui = {}) {
   const inv = o && inventoryOf(session.state.person, o.id, q.inv);
   if (!inv) return `${back(o ? href({ v: 'obj', id: o.id }) : href({ v: 'trips' }), o ? o.title : 'Выезды')}<div class="om-card om-empty">Опись не назначена</div>`;
   // Разбивка описи по спискам — осмотрщик видит все, кроме «Вне ТЗ» (пользователь 16.11.2026: «осмотрщик видит
@@ -1174,13 +1164,7 @@ function viewInv(o, q, sel, filtersOpen, ui = {}) {
     q.sort === 'cost' ? 'по стоимости' : q.sort === 'no' ? 'по №' : ''].filter(Boolean);
   const nOn = onList.length;
   const ro = !!o.removed || o.state === 'done';
-  const target = q.to ? inv.items.find((x) => x.id === q.to) : null;
-  const picking = !ro && (target || sel.size);
-  const bar = target ? `<div class="om-selbar"><span>В карточку «${esc(target.name)}»: отмечено ${sel.size}</span>
-      <button type="button" class="om-btn om-btn-primary" data-sel-add${sel.size ? '' : ' disabled'}>Добавить</button><a class="om-btn" href="${href({ v: 'item', id: o.id, inv: inv.id, it: target.id })}">Отмена</a></div>`
-    : sel.size ? `<div class="om-selbar"><span>Отмечено: ${sel.size}</span><button type="button" class="om-btn om-btn-primary" data-sel-group${sel.size > 1 ? '' : ' disabled'}>В одну карточку (${sel.size})</button>
-      <button type="button" class="om-btn" data-sel-clear>Снять выбор</button></div>` : '';
-  return `${back(target ? href({ v: 'item', id: o.id, inv: inv.id, it: target.id }) : href({ v: 'obj', id: o.id }), target ? 'Карточка' : o.title)}
+  return `${back(href({ v: 'obj', id: o.id }), o.title)}
     <p class="om-kicker">Опись${inv.part ? ' · ' + esc(inv.part) : ''} · <span class="${cnt.none ? '' : 'om-ok'}">осмотрено ${cnt.done} из ${own.length}</span>${ro ? ' · только просмотр' : ''}</p>
     <h1 class="om-title om-title-inv">${esc(inv.title)}</h1>
     <div class="om-invtools">
@@ -1201,22 +1185,23 @@ function viewInv(o, q, sel, filtersOpen, ui = {}) {
     </div>` : ''}
     ${nOn ? `<p class="om-muted om-found-n">${esc(onList.join(' · '))} · показано ${list.length} из ${rows.length} · <a href="${href({ ...q, p: '', l: '', mol: '', acc: '', min: '', max: '', sort: '' })}">сбросить</a></p>` : ''}
     ${list.length ? `<div class="om-group">${list.slice(0, INV_LIMIT).map(({ it, s }) => {
-    const can = !ro && it.own !== false && !(target && cardOf(o, inv, target).some((x) => x.id === it.id));
+    const can = !ro && it.own !== false;
     // В строке — приоритет («П1»), а не список «Основной / Резерв» (пользователь 19.11.2026: «нужно убрать основной
     // резерв и так далее, заменить его на цифру приоритета»); МОЛ — в строке (14.12.2026: «МОЛ-а отображаем в списках»).
     // Модели нет: в описях её не будет (14.12.2026). Оранжевая строка — такие же уже сфотографированы.
     const P = pr(it);
     const dup = P.orange && !s.inspected;
-    return `<div class="om-row om-invrow${it.own === false ? ' om-off' : ''}${sel.has(it.id) ? ' om-picked' : ''}${dup ? ' om-dup om-t-amber' : ''}">
-      ${can ? `<button type="button" class="om-check" data-sel="${esc(it.id)}" aria-pressed="${sel.has(it.id)}" aria-label="Отметить: ${esc(it.name)}"></button>` : `<span class="om-invno">${esc(String(it.no))}</span>`}
-      <a class="om-row-tx" href="${picking ? '#' : href({ v: 'item', id: o.id, inv: inv.id, it: it.id })}"${picking ? ` data-sel="${esc(it.id)}"` : ''}><b>${esc(it.name)}</b>
-        <small>${esc([it.inv || 'без инв. номера', it.mol, P.p ? 'П' + P.p : ''].filter(Boolean).join(' · '))}${dup ? ` · <span class="om-dup-n">снято таких же ${P.n} из ${P.m}</span>` : ''}${s.size > 1 ? ` · в карточке ${s.size} шт` : ''}${it.own === false ? ' · осматривает ' + esc(it.who) : ''}</small></a>
-      ${statusChip(s)}</div>`;
+    // Снимок прямо из строки — не проваливаясь в карточку; после снимка остаёмся в описи (14.12.2026: «Добавить
+    // кнопку фотографирования прямо в список описи в мобилке. Что бы не надо было проваливаться внутрь»).
+    return `<div class="om-row om-invrow${it.own === false ? ' om-off' : ''}${dup ? ' om-dup om-t-amber' : ''}">
+      <span class="om-invno">${esc(String(it.no))}</span>
+      <a class="om-row-tx" href="${href({ v: 'item', id: o.id, inv: inv.id, it: it.id })}"><b>${esc(it.name)}</b>
+        <small>${esc([it.inv || 'без инв. номера', it.mol, P.p ? 'П' + P.p : ''].filter(Boolean).join(' · '))}${dup ? ` · <span class="om-dup-n">снято таких же ${P.n} из ${P.m}</span>` : ''}${it.own === false ? ' · осматривает ' + esc(it.who) : ''}</small></a>
+      ${statusChip(s)}${can && !s.off ? `<label class="om-icon om-row-shoot" title="Снять" aria-label="Снять: ${esc(it.name)}">${ico('camera', 20)}<input type="file" accept="image/*" capture="environment" multiple hidden data-mk-shoot="${esc(it.id)}"></label>` : ''}</div>`;
   }).join('')}</div>${list.length > INV_LIMIT ? `<p class="om-muted om-more">Показаны первые ${INV_LIMIT} из ${list.length} — уточните поиск</p>` : ''}`
     : '<div class="om-card om-empty">Позиций не найдено</div>'}
-    ${inv.kind === 'inv' && !target ? extrasBlock(o, inv, ro) : ''}
-    ${inv.kind === 'mech' && !target ? scanBlock(o, inv.oiId, ui) : ''}
-    ${bar}`;
+    ${inv.kind === 'inv' ? extrasBlock(o, inv, ro) : ''}
+    ${inv.kind === 'mech' ? scanBlock(o, inv.oiId, ui) : ''}`;
 }
 
 // Отбор описи списком значений (МОЛ, код учёта): «Все» и значения с числом своих позиций; значений нет — поле пустое.
@@ -1238,51 +1223,51 @@ function extrasBlock(o, inv, ro) {
       <button class="om-btn" type="submit">Добавить</button></form>`}</section>`;
 }
 
-// Карточка: позиции (одна или собранные вместе), общие снимки и комментарий, рекомендация «Такие же в описи».
+// Карточка позиции: одна позиция описи — одна карточка; снимки, комментарий, «Нерабочее», «Списано»; ниже —
+// «Такие же в описи» только для просмотра, с их снимками.
 function viewItem(o, q) {
   const inv = o && inventoryOf(session.state.person, o.id, q.inv);
   const it = inv && inv.items.find((x) => x.id === q.it && !OUT_OF_SCOPE.test(x.list || ''));
   if (!it) return `${back(o ? href({ v: 'obj', id: o.id }) : href({ v: 'trips' }), o ? o.title : 'Выезды')}<div class="om-card om-empty">Позиции нет</div>`;
-  const members = cardOf(o, inv, it);
-  const photos = photosOfCard(o, inv, members);
+  const photos = photosOfCard(o, inv, [it]);
   const ro = !!o.removed || o.state === 'done' || it.own === false;
   const dis = ro ? ' disabled' : '';
-  const lead = members[0];
-  const comment = rawMark(o, inv, lead).comment;
-  const similar = ro ? [] : similarOf(o, inv, members);
-  const allOff = members.every((x) => rawMark(o, inv, x).off);
+  const m = rawMark(o, inv, it);
+  const s = statusOf(o, inv, it);
+  const similar = similarOf(o, inv, it);
   // Поля — те, что есть в обработанных описях (14.12.2026: «правим данные. Ибо в описях ты сам видел что лежит»):
   // модели у позиций описи нет (у единиц механизмов — из карточки механизма); «Статус в описи» — На оценку / На рассмотрении.
   const som = (v) => (Number(v) ? Number(v).toLocaleString('ru-RU') : '');
-  const facts = (x) => [['Инв. номер', x.inv], ['Модель', x.model], ['Тип имущества', x.kind], ['МОЛ', x.mol], ['Подразделение', x.dept], ['Статус в описи', x.list],
-    ['Код учёта', x.acc], ['Кол-во', x.qty > 1 ? x.qty : ''], ['Первоначальная стоимость, сом', inv.kind === 'mech' ? '' : som(x.cost)],
-    ['Балансовая стоимость, сом', som(x.balance)]].filter(([, v]) => v);
-  const memberHTML = (x) => {
-    const s = statusOf(o, inv, x);
-    const m = rawMark(o, inv, x);
-    return `<div class="om-member"><div class="om-member-head"><b>${esc(x.name)}</b>${members.length > 1 && !ro ? `<button type="button" class="om-x" data-card-remove="${esc(x.id)}" aria-label="Убрать из карточки" title="Убрать из карточки">×</button>` : ''}</div>
-      <dl class="om-dl">${facts(x).map(([l, v]) => `<dt>${esc(l)}</dt><dd>${esc(String(v))}</dd>`).join('')}</dl>
-      ${ro || s.off ? (statusChip(s) ? `<div class="om-ms">${statusChip(s)}</div>` : '') : `<div class="om-ms">
-        <button type="button" class="om-opt om-opt-broken" data-mk-broken="${esc(x.id)}" aria-pressed="${s.broken}"${photos.length ? '' : ' disabled'}>${s.broken ? 'Нерабочее, на списание' : photos.length ? 'Отметить: нерабочее' : 'Нерабочее — сначала снимки'}</button>
-        ${photos.length ? '' : `<button type="button" class="om-opt" data-mk-earlier="${esc(x.id)}" aria-pressed="${m.earlier || m.state === 'seen'}">${m.earlier || m.state === 'seen' ? 'Осмотрено — снять отметку' : 'Отметить осмотренным'}</button>`}</div>`}</div>`;
-  };
+  const facts = [['Инв. номер', it.inv], ['Модель', it.model], ['Тип имущества', it.kind], ['МОЛ', it.mol], ['Подразделение', it.dept], ['Статус в описи', it.list],
+    ['Код учёта', it.acc], ['Кол-во', it.qty > 1 ? it.qty : ''], ['Первоначальная стоимость, сом', inv.kind === 'mech' ? '' : som(it.cost)],
+    ['Балансовая стоимость, сом', som(it.balance)]].filter(([, v]) => v);
+  const thumbs = (list, x) => `<div class="om-thumbs">${list.map((p) => `<a class="om-thumb" href="${href({ v: 'file', src: 'inv', id: o.id, inv: inv.id, it: x.id, ph: p.id })}" aria-label="Открыть снимок"><img src="${esc(p.dataUrl)}" alt="Снимок позиции" loading="lazy"></a>`).join('')}</div>`;
+  // Такие же — снятые сначала; у каждой — инв. номер, МОЛ, отметка и её снимки; переход в её карточку.
+  const simRows = similar.map((x) => ({ x, s: statusOf(o, inv, x), ph: photosOfCard(o, inv, [x]) })).sort((a, b) => b.ph.length - a.ph.length || a.x.no - b.x.no);
+  const shotN = simRows.filter((r) => r.ph.length).length;
   return `${back(href({ v: 'inv', id: o.id, inv: inv.id }), inv.title)}
-    <p class="om-kicker">${members.length > 1 ? `Карточка · ${members.length} позиции` : `Позиция № ${esc(String(it.no))}`}</p>
-    <h1 class="om-title om-title-oi">${esc(lead.name)}${members.length > 1 ? ` <small class="om-muted">(${members.length} шт)</small>` : ''}</h1>
+    <p class="om-kicker">Позиция № ${esc(String(it.no))}</p>
+    <h1 class="om-title om-title-oi">${esc(it.name)}</h1>
     <div class="om-idrow"><span class="om-saved" role="status" aria-live="polite"></span>${it.own === false ? `<span class="om-muted">Осматривает ${esc(it.who)} — только просмотр</span>` : o.state === 'done' ? '<span class="om-muted">Осмотр закончен — только просмотр</span>' : ''}</div>
-    ${instrHint([instrForItem(lead.name), instrForItem(lead.kind || '')].filter(Boolean).slice(0, 1))}
-    <div class="om-group om-members">${members.map(memberHTML).join('')}</div>
-    ${ro ? '' : `<button type="button" class="om-btn om-btn-wide om-off-btn" data-mk-off aria-pressed="${allOff}">${allOff ? 'Списано — снять отметку' : members.length > 1 ? `Списано — все ${members.length}` : 'Списано'}</button>`}
-    ${similar.length ? `<button type="button" class="om-btn om-btn-wide om-similar" data-card-similar>+ Такие же в описи: ${similar.length} — добавить сюда</button>` : ''}
-    ${ro ? '' : `<a class="om-btn om-btn-wide" href="${href({ v: 'inv', id: o.id, inv: inv.id, to: lead.id })}">Добавить из описи</a>`}
+    ${instrHint([instrForItem(it.name), instrForItem(it.kind || '')].filter(Boolean).slice(0, 1))}
+    <div class="om-group om-members"><div class="om-member">
+      <dl class="om-dl">${facts.map(([l, v]) => `<dt>${esc(l)}</dt><dd>${esc(String(v))}</dd>`).join('')}</dl>
+      ${ro || s.off ? (statusChip(s) ? `<div class="om-ms">${statusChip(s)}</div>` : '') : `<div class="om-ms">
+        <button type="button" class="om-opt om-opt-broken" data-mk-broken="${esc(it.id)}" aria-pressed="${s.broken}"${photos.length ? '' : ' disabled'}>${s.broken ? 'Нерабочее, на списание' : photos.length ? 'Отметить: нерабочее' : 'Нерабочее — сначала снимки'}</button></div>`}</div></div>
+    ${ro ? '' : `<button type="button" class="om-btn om-btn-wide om-off-btn" data-mk-off aria-pressed="${!!m.off}">${m.off ? 'Списано — снять отметку' : 'Списано'}</button>`}
     <div class="om-group om-form om-item">
-      <div class="om-field"><span class="om-flabel">Снимки${members.length > 1 ? ' карточки' : ''}${photos.length ? ' · ' + photos.length : ''}</span>
-        ${photos.length ? `<div class="om-thumbs">${photos.map((p) => `<a class="om-thumb" href="${href({ v: 'file', src: 'inv', id: o.id, inv: inv.id, it: it.id, ph: p.id })}" aria-label="Открыть снимок"><img src="${esc(p.dataUrl)}" alt="Снимок позиции" loading="lazy"></a>`).join('')}</div>` : ''}
+      <div class="om-field"><span class="om-flabel">Снимки${photos.length ? ' · ' + photos.length : ''}</span>
+        ${photos.length ? thumbs(photos, it) : ''}
         ${ro ? '' : `<div class="om-shoot-act"><label class="om-btn om-btn-primary">${ico('camera', 18)}Снять<input type="file" accept="image/*" capture="environment" multiple hidden data-mk-shoot></label>
           <label class="om-btn">${ico('photo', 18)}Из галереи<input type="file" accept="image/*" multiple hidden data-mk-shoot></label></div>`}</div>
       <div class="om-field"><label class="om-flabel" for="om-mk-comment">Комментарий</label>
-        <textarea class="om-input" id="om-mk-comment" rows="2" maxlength="300" data-mk-comment${dis}>${esc(comment)}</textarea></div>
-    </div>`;
+        <textarea class="om-input" id="om-mk-comment" rows="2" maxlength="300" data-mk-comment${dis}>${esc(m.comment)}</textarea></div>
+    </div>
+    ${simRows.length ? `<h2 class="om-cap om-sec">Такие же в описи · снято ${shotN} из ${simRows.length}</h2>
+    <div class="om-group om-similar-list">${simRows.map(({ x, s: st, ph }) => `<div class="om-oi om-similar-row">
+      <a class="om-row-tx" href="${href({ v: 'item', id: o.id, inv: inv.id, it: x.id })}"><b>№ ${esc(String(x.no))} · ${esc(x.inv || 'без инв. номера')}</b>
+        <small>${esc([x.mol, x.qty > 1 ? x.qty + ' шт' : '', x.own === false ? 'осматривает ' + x.who : ''].filter(Boolean).join(' · '))}</small></a>${statusChip(st)}
+      ${ph.length ? thumbs(ph, x) : ''}</div>`).join('')}</div>` : ''}`;
 }
 
 // Осмотр не состоялся: событие регионалу (без повтора того же исхода в тот же день) и последний исход в
@@ -1601,7 +1586,7 @@ function viewFile(all, q, ui) {
     const it = inv && inv.items.find((x) => x.id === q.it);
     backTo = href({ v: 'item', id: q.id, inv: q.inv, it: q.it });
     backLabel = it ? it.name : 'Позиция описи';
-    const ph = it && photosOfCard(o, inv, cardOf(o, inv, it)).find((x) => x.id === q.ph);
+    const ph = it && photosOfCard(o, inv, [it]).find((x) => x.id === q.ph);
     if (ph) {
       f = { name: ph.name || 'Снимок позиции', mime: 'image/*', dataUrl: ph.dataUrl, size: ph.size };
       if (o.state !== 'done' && it.own !== false) detach = { key: 'view', ask: ui.detachAsk === 'view', label: 'Удалить снимок', attr: `data-inv-ph-del="${esc(ph.id)}"`, text: 'Удалить снимок позиции?' };
@@ -1827,9 +1812,6 @@ export function mountOsmotr(host) {
   const ui = { tripFilters: false, heads: new Map(), asking: false, askFor: '', filters: false, cadRow: '', contactOpen: false, take: '', takeDay: '', detachAsk: '', literOpen: false, literErr: '', literDraft: {}, carLeave: '', carErr: '', carFor: '', scanDel: '', sample: null };
   // Оглавление инструкций — сразу: подсказки «Инструкция: …» у ОИ и позиций описи.
   instrIndex(() => { const v = q.v || 'today'; if (v === 'oi' || v === 'item' || v === 'instr') render(); });
-  // Выбранные позиции описи (в одну карточку) — по описи; сменилась опись — выбор снимается.
-  const sel = new Set();
-  let selFor = '';
   // Раскрытые разделы ОИ — «ОИ|раздел»; адрес с &s= (прежний экран раздела) раскрывает свой.
   const opened = new Set();
   let cur = null; // объект на экране (obj, doc, oi, sec)
@@ -1854,12 +1836,11 @@ export function mountOsmotr(host) {
     cur = o || null;
     if (ui.askFor !== q.id) ui.asking = false;
     if (ui.carFor !== (v === 'car' ? q.id + '|' + q.car : '')) { ui.carFor = v === 'car' ? q.id + '|' + q.car : ''; ui.carLeave = ''; ui.carErr = ''; }
-    if (selFor !== q.id + '|' + q.inv + '|' + (q.to || '')) { sel.clear(); selFor = q.id + '|' + q.inv + '|' + (q.to || ''); }
     const screen = v === 'trips' ? viewTrips(withCars(all), q, unread, ui) : v === 'menu' ? viewMenu(all, unread)
       : v === 'notes' ? viewNotes(notes, ui.listFrom) : v === 'obj' ? viewObj(o, q, ui) : v === 'doc' ? viewDoc(o, q)
         : v === 'oi' || v === 'sec' ? viewOi(o, q, opened, savedAt, ui) : v === 'ph' ? viewPhoto(o, q)
           : v === 'report' ? viewReport(q, routeCame, ui.listFrom) : v === 'cad' ? viewCad(q, ui.cadRow, ui.detachAsk, ui.listFrom) : v === 'file' ? viewFile(all, q, ui) : v === 'plans' ? viewPlans(all, ui) : v === 'stats' ? viewStats(q, ui.listFrom) : v === 'instr' ? viewInstr(q, () => { if ((q.v || '') === 'instr') render(); })
-          : v === 'inv' ? viewInv(o, q, sel, ui.filters, ui) : v === 'item' ? viewItem(o, q) : v === 'car' ? viewCar(o, q, ui) : viewToday(all, q, unread);
+          : v === 'inv' ? viewInv(o, q, ui.filters, ui) : v === 'item' ? viewItem(o, q) : v === 'car' ? viewCar(o, q, ui) : viewToday(all, q, unread);
     const openParcel = !!(scope.$('.om-parcel') && scope.$('.om-parcel').open);
     const asBar = session.state.role !== 'insp'
       ? `<div class="om-asbar" role="status"><span>Вы смотрите как: осмотрщик</span><a href="#/">Вернуться</a></div>` : '';
@@ -1967,11 +1948,11 @@ export function mountOsmotr(host) {
     const k = q.oi + '|' + sum.parentElement.dataset.sec;
     if (sum.parentElement.open) opened.delete(k); else opened.add(k);
   });
-  // --- опись: выбор «в одну карточку», нерабочее, осмотрено ранее, снимки карточки, «Нет в описи», поиск ---
+  // --- опись: нерабочее, списано, снимки позиции (из карточки и из строки описи), «Нет в описи», поиск ---
   const curInv = () => (cur && q.inv ? inventoryOf(session.state.person, cur.id, q.inv) : null);
-  const curItem = () => {
+  const curItem = (id = q.it) => {
     const inv = curInv();
-    const it = inv && inv.items.find((x) => x.id === q.it);
+    const it = inv && inv.items.find((x) => x.id === id);
     return it && it.own !== false && cur.state !== 'done' ? { inv, it } : null;
   };
   const marked = () => {
@@ -1979,89 +1960,36 @@ export function mountOsmotr(host) {
     const st = scope.$('.om-saved');
     if (st) st.textContent = `Сохранено ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
-  scope.on('click', '[data-sel]', (e, b) => {
-    e.preventDefault();
-    const id = b.dataset.sel;
-    if (sel.has(id)) sel.delete(id); else sel.add(id);
-    render();
-  });
   scope.on('click', '[data-filters]', () => { ui.filters = !ui.filters; render(); });
-  scope.on('click', '[data-sel-clear]', () => { sel.clear(); render(); });
-  // Выбранные — в одну карточку: карточка первой, у кого она уже есть, иначе — первой выбранной (Inventory.group).
-  scope.on('click', '[data-sel-group]', () => {
-    const inv = curInv(); if (!inv || cur.state === 'done') return;
-    const items = inv.items.filter((x) => sel.has(x.id) && x.own !== false);
-    if (items.length < 2) return;
-    const lead = items.find((x) => rawMark(cur, inv, x).group) || items[0];
-    addToCard(cur, inv, lead, items.filter((x) => x !== lead));
-    sel.clear();
-    location.hash = href({ v: 'item', id: cur.id, inv: inv.id, it: lead.id });
-  });
-  scope.on('click', '[data-sel-add]', () => {
-    const inv = curInv(); if (!inv || cur.state === 'done') return;
-    const lead = inv.items.find((x) => x.id === q.to);
-    const items = inv.items.filter((x) => sel.has(x.id) && x.own !== false);
-    if (!lead || !items.length) return;
-    addToCard(cur, inv, lead, items);
-    sel.clear();
-    location.hash = href({ v: 'item', id: cur.id, inv: inv.id, it: lead.id });
-  });
-  scope.on('click', '[data-card-similar]', () => {
-    const x = curItem(); if (!x) return;
-    const members = cardOf(cur, x.inv, x.it);
-    addToCard(cur, x.inv, members[0], similarOf(cur, x.inv, members));
-    render(); marked();
-  });
-  scope.on('click', '[data-card-remove]', (e, b) => {
-    const x = curItem(); if (!x) return;
-    const it = x.inv.items.find((y) => y.id === b.dataset.cardRemove);
-    if (!it) return;
-    markSet(cur, x.inv, it, { group: '' });
-    // Убрали ту, с которой открыта карточка, — открыть карточку с оставшимися.
-    if (it.id === q.it) { const rest = x.inv.items.find((y) => y.id !== it.id && rawMark(cur, x.inv, y).group && rawMark(cur, x.inv, y).group === rawMark(cur, x.inv, x.it).group); location.hash = href({ v: 'item', id: cur.id, inv: x.inv.id, it: rest ? rest.id : it.id }); return; }
-    render(); marked();
-  });
   scope.on('click', '[data-mk-broken]', (e, b) => {
     const x = curItem(); if (!x) return;
     const it = x.inv.items.find((y) => y.id === b.dataset.mkBroken);
-    if (!it || !photosOfCard(cur, x.inv, cardOf(cur, x.inv, it)).length) return;
+    if (!it || !photosOfCard(cur, x.inv, [it]).length) return;
     markSet(cur, x.inv, it, { cond: rawMark(cur, x.inv, it).cond === BROKEN ? '' : BROKEN, state: 'seen' });
     render(); marked();
   });
-  // «Списано» — на всю карточку: одна позиция или группа, собранная «в одну карточку».
   scope.on('click', '[data-mk-off]', () => {
     const x = curItem(); if (!x) return;
-    const members = cardOf(cur, x.inv, x.it);
-    const on = !members.every((y) => rawMark(cur, x.inv, y).off);
-    members.forEach((y) => markSet(cur, x.inv, y, { off: on }));
-    render(); marked();
-  });
-  scope.on('click', '[data-mk-earlier]', (e, b) => {
-    const x = curItem(); if (!x) return;
-    const it = x.inv.items.find((y) => y.id === b.dataset.mkEarlier);
-    if (!it) return;
-    const m = rawMark(cur, x.inv, it);
-    const on = !(m.earlier || m.state === 'seen');
-    markSet(cur, x.inv, it, { earlier: on, state: on ? 'seen' : '' });
+    markSet(cur, x.inv, x.it, { off: !rawMark(cur, x.inv, x.it).off });
     render(); marked();
   });
   scope.on('input', '[data-mk-comment]', (e, el) => {
     const x = curItem(); if (!x) return;
-    markSet(cur, x.inv, cardOf(cur, x.inv, x.it)[0], { comment: el.value });
+    markSet(cur, x.inv, x.it, { comment: el.value });
     marked();
   });
-  // Снимки — карточке: засчитываются всем её позициям, позиции — осмотрены.
+  // Снимки — позиции, позиция — осмотрена. Из строки описи позиция — в data-mk-shoot; после снимка остаёмся,
+  // где были (в описи или в карточке).
   scope.on('change', '[data-mk-shoot]', (e, input) => {
-    const x = curItem(); if (!x) return;
+    const x = curItem(input.dataset.mkShoot || q.it); if (!x) return;
     const person = session.state.person;
     const a = myAssignsOn(person, cur.typeId, cur.ocId)[0];
-    const members = cardOf(cur, x.inv, x.it);
     [...(input.files || [])].forEach((f) => {
-      if (x.inv.kind === 'mech') addResultPhoto(cur.typeId, cur.ocId, f, { oiId: x.inv.oiId, cat: members[0].name, units: members.map((u) => u.id), by: person, at: new Date().toISOString() });
-      else addItemPhoto(x.inv.id, members[0].id, f, { by: person, assignId: a ? a.id : '' });
+      if (x.inv.kind === 'mech') addResultPhoto(cur.typeId, cur.ocId, f, { oiId: x.inv.oiId, cat: x.it.name, units: [x.it.id], by: person, at: new Date().toISOString() });
+      else addItemPhoto(x.inv.id, x.it.id, f, { by: person, assignId: a ? a.id : '' });
     });
     input.value = '';
-    members.forEach((u) => { if (rawMark(cur, x.inv, u).state !== 'seen') markSet(cur, x.inv, u, { state: 'seen' }); });
+    if (rawMark(cur, x.inv, x.it).state !== 'seen') markSet(cur, x.inv, x.it, { state: 'seen' });
     startWork(person, cur.typeId, cur.ocId);
     saveResults();
     render(); marked();
@@ -2273,7 +2201,7 @@ export function mountOsmotr(host) {
     const inv = o && inventoryOf(session.state.person, o.id, q.inv);
     const it = inv && inv.items.find((x) => x.id === q.it);
     if (!it) return;
-    const ph = photosOfCard(o, inv, cardOf(o, inv, it)).find((x) => x.id === b.dataset.invPhDel);
+    const ph = photosOfCard(o, inv, [it]).find((x) => x.id === b.dataset.invPhDel);
     if (!ph) return;
     if (inv.kind === 'mech') removePhoto(o.typeId, o.ocId, ph.id);
     else removeItemPhoto(inv.id, ph.itemId, ph.id, { by: session.state.person });
