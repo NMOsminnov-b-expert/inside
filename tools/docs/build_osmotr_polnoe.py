@@ -12,6 +12,7 @@
 import datetime
 import html
 import os
+import sys
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -21,6 +22,7 @@ from docx.shared import Cm, Pt, RGBColor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT_DOCX = os.path.join(ROOT, 'docs', 'осмотры', 'osmotr-polnoe-opisanie.docx')
+OUT_DIAG = os.path.join(ROOT, 'docs', 'осмотры', 'osmotr-polnoe-s-diagrammami.docx')
 OUT_XHTML = os.path.join(ROOT, 'docs', 'осмотры', 'confluence', 'osmotr-polnoe.xhtml')
 
 # Блоки: ('h1', текст) — глава; ('h2', текст) — раздел; ('p', текст); ('ul', [пункты]); ('ol', [пункты]);
@@ -34,6 +36,7 @@ def p(t): B.append(('p', t))
 def ul(*items): B.append(('ul', list(items)))
 def ol(*items): B.append(('ol', list(items)))
 def t(head, *rows): B.append(('t', head, list(rows)))
+def img(key, caption): B.append(('img', key, caption))  # схема — только в docx с диаграммами
 
 
 # Текст — по файлу на подстраницу в tools/docs/osmotr_tekst/ (развёрнуто, правило 14.12.2026
@@ -50,7 +53,7 @@ PAGE_FILES = [
     ('Осмотр: уведомления', 'p7_uvedomleniya.py'),
 ]
 PAGE_BLOCKS = []
-_ns = {'h1': h1, 'h2': h2, 'p': p, 'ul': ul, 'ol': ol, 't': t}
+_ns = {'h1': h1, 'h2': h2, 'p': p, 'ul': ul, 'ol': ol, 't': t, 'img': img}
 for _title, _fn in PAGE_FILES:
     _start = len(B)
     with open(os.path.join(TEXT_DIR, _fn), encoding='utf-8') as _f:
@@ -76,7 +79,7 @@ def set_cell_bg(cell, hexcolor):
     tcpr.append(shd)
 
 
-def to_docx(path):
+def to_docx(path, images=None):
     doc = Document()
     sec = doc.sections[0]
     sec.left_margin = sec.right_margin = Cm(2)
@@ -89,8 +92,23 @@ def to_docx(path):
     m = doc.add_paragraph('Осмотры, регионалы и осмотрщики: экраны, действия и правила. Состояние на %s.'
                           % datetime.date.today().strftime('%d.%m.%Y'))
     m.runs[0].italic = True
+    fig = 0
     for b in B:
         k = b[0]
+        if k == 'img':
+            if images:
+                from PIL import Image
+                from docx.enum.text import WD_ALIGN_PARAGRAPH
+                w, h = Image.open(images[b[1]]).size
+                doc.add_picture(images[b[1]], width=Cm(min(16.5, 23.5 * w / h)))
+                doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+                doc.paragraphs[-1].paragraph_format.keep_with_next = True
+                fig += 1
+                cap = doc.add_paragraph('Рисунок %d. %s' % (fig, b[2]))
+                cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                cap.runs[0].italic = True
+                cap.runs[0].font.size = Pt(10)
+            continue
         if k == 'h1':
             doc.add_heading(b[1], 1)
         elif k == 'h2':
@@ -200,13 +218,20 @@ def words():
             n += len(b[1].split())
         elif b[0] in ('ul', 'ol'):
             n += sum(len(x.split()) for x in b[1])
-        else:
+        elif b[0] == 't':
             n += sum(len(v.split()) for r in [b[1]] + b[2] for v in r)
     return n
 
 
 if __name__ == '__main__':
     to_docx(OUT_DOCX)
+    if '--diagrams' in sys.argv:
+        import tempfile
+        sys.path.insert(0, os.path.dirname(__file__))
+        from build_processy_osmotrov import render, SPECS
+        folder = tempfile.mkdtemp(prefix='osm_diag_')
+        to_docx(OUT_DIAG, render(SPECS, folder))
+        print(OUT_DIAG)
     to_xhtml(OUT_XHTML)
     to_pages(os.path.dirname(OUT_XHTML))
     print(OUT_DOCX)
