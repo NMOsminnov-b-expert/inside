@@ -14,17 +14,20 @@
     законченная поездка не даёт карточку механизмов из группы;
   * окно «Прикрепить к ОЦ» предлагает ОЦ не из поддерева учреждения карточки или ТС и механизмы; после прикрепления
     в ОЦ нет ОИ механизмов с составом карточки, карточка остаётся в реестре «Оборудование» или без ссылки на ОЦ;
-  * «Принять осмотр» проходит при скане объекта без разбора;
-  * «Принять осмотр» проходит при неразобранном выявленном; отклонение проходит без причины; подтверждённое здание
-    не становится ОИ состава (без буквы литеры, origin 'found') или отклонённое не уходит из черновиков.
+  * «Удостоверить после осмотра» (шапка карточки ОЦ, с 14.12.2026 вместо «Принять осмотр» во вкладке) проходит при
+    скане объекта без разбора;
+  * «Удостоверить после осмотра» проходит при неразобранном выявленном; отклонение в закладке «С осмотров» проходит
+    без причины; подтверждённое здание не становится ОИ состава (без буквы литеры, origin 'found') или отклонённое
+    не уходит из черновиков; после разбора приёмка не называет ОИ из выявленного.
 """
-from ip_plan import open_pane
+from ip_plan import open_pane, pick_person
+from card_review import open_review, close_review, act, certify, reopen
 
 NAME = 'опись без объекта, прикрепление к ОЦ, приёмка ждёт сканов и выявленного'
 
 TOUCHES = ('app/pages/inspections/*', 'app/pages/osmotr/data.js', 'app/pages/osmotr/osmotr.js', 'app/modules/mechanisms/attach.js',
            'app/modules/mechanisms/records.js', 'app/modules/mechanisms/view.js', 'app/modules/mechanisms/ctrl.js',
-           'app/pages/inspection/results.js', 'app/kernel/scanQueue.js')
+           'app/pages/inspection/results.js', 'app/pages/inspection/cardReview.js', 'app/kernel/scanQueue.js')
 
 K = "await import('./app/kernel/inspections.js')"
 I = "await import('./app/kernel/inventories.js')"
@@ -57,7 +60,7 @@ def run(t):
     pg.click(row + ' td:nth-child(3)')
     open_pane(t, pg)
     t.ck(t.wait_for('[data-ip-f-inv="%s"]:checked' % inv['id']), 'окно назначения описи не отмечает опись')
-    pg.select_option('[data-ip-f-person]', ME)
+    t.ck(pick_person(t, pg, ME), 'в окне назначения не выбрать осмотрщика %s' % ME)
     pg.click('[data-ip-f-ok]')
     t.ck(t.wait_until("([sel]) => /выдана: Осминнов/.test((document.querySelector(sel) || {}).textContent || '')", [row]),
          'после назначения у строки описи нет «выдана: Осминнов Н.»')
@@ -121,15 +124,14 @@ def run(t):
       K.assign({ typeId: 'civil', ocId: s.id, person: 'Айдай' });
       T.ownOis(rec).forEach((o) => IR.setReview('civil', s.id, o.id, { state: 'accepted', by: 'проверка' }));
       IR.addResultScan('civil', s.id, [new File([new Uint8Array([137, 80, 78, 71])], 'скан.png', { type: 'image/png' })], { title: 'Акт проверки', by: 'Айдай' });
+      K.finishWork('Айдай', 'civil', s.id, true);
       return s.id; }""" % K)
     if not t.ck(oc, 'нет нежилого здания «Удостоверен по документам» без назначений'):
         return
-    t.open('#/oc/civil/%s?tab=inspection' % oc, wait='.ir')
-    pg.click('[data-ir-accept-all]')
-    t.ck(t.wait_until("() => /после разбора сканов/.test((document.querySelector('.ir-msg') || {}).textContent || '')"),
-         '«Принять осмотр» не остановлен сканом без разбора: %r' % (pg.inner_text('.ir-msg') if pg.locator('.ir-msg').count() else ''))
+    m = certify(t, '#/oc/civil/%s' % oc)
+    t.ck('разберите сканы' in m, '«Удостоверить после осмотра» не остановлено сканом без разбора: %r' % m)
     st = pg.evaluate("async ([id]) => (await import('./app/kernel/registry.js')).getType('civil').records.loadRecord(id).status", [oc])
-    t.ck(st != 'Осмотрен', 'ОЦ «Осмотрен» при скане без разбора')
+    t.ck(st != 'Удостоверен после осмотра', 'ОЦ «Удостоверен после осмотра» при скане без разбора')
 
     # --- Выявленное: приёмка ждёт разбора; подтвердить — ОИ состава, отклонить — с причиной ---
     f = pg.evaluate("""async () => { const R = await import('./app/kernel/registry.js'); const K = %s; const T = await import('./app/pages/inspection/tasks.js');
@@ -144,22 +146,20 @@ def run(t):
       return { oc: s.id, f1: f1.id, f2: f2.id }; }""" % K)
     if not t.ck(f, 'нет второго нежилого здания «Удостоверен по документам» без назначений'):
         return
-    t.open('#/oc/civil/%s?tab=inspection' % f['oc'], wait='.ir')
-    msg = "() => (document.querySelector('.ir-msg') || {}).textContent || ''"
-    pg.click('[data-ir-accept-all]')
-    t.ck(t.wait_until("() => /после разбора выявленного/.test((document.querySelector('.ir-msg') || {}).textContent || '')"),
-         '«Принять осмотр» не остановлен неразобранным выявленным: %r' % pg.evaluate(msg))
-    pg.click('[data-ir-sel="%s"]' % f['f1'])
-    t.ck(t.wait_for('[data-ir-found-ok]'), 'у выявленного нет «Подтвердить»')
-    pg.click('[data-ir-found-ok]')
-    t.ck(t.wait_until("() => /подтверждено/.test((document.querySelector('.ir-msg') || {}).textContent || '')"), 'подтверждение выявленного без отклика')
-    pg.click('[data-ir-sel="%s"]' % f['f2'])
-    pg.click('[data-ir-found-no]')
-    pg.click('[data-ir-found-no-go]')
-    t.ck(t.wait_until("() => /Укажите причину/.test((document.querySelector('.ir-msg') || {}).textContent || '')"), 'отклонение без причины не остановлено')
-    pg.fill('[data-ir-reason]', 'Временный навес')
-    pg.click('[data-ir-found-no-go]')
-    t.ck(t.wait_until("() => /отклонено/.test((document.querySelector('.ir-msg') || {}).textContent || '')"), 'отклонение выявленного без отклика')
+    m = certify(t, '#/oc/civil/%s' % f['oc'])
+    t.ck('разберите выявленное' in m, '«Удостоверить после осмотра» не остановлено неразобранным выявленным: %r' % m)
+    open_review(t, '#/oc/civil/%s' % f['oc'])
+    key = 'civil|%s' % f['oc']
+    t.ck(t.wait_for('[data-cr-found-ok="%s|%s"]' % (key, f['f1'])), 'у выявленного нет «Подтвердить»')
+    m = act(t, '[data-cr-found-ok="%s|%s"]' % (key, f['f1']))
+    t.ck('подтверждено' in m, 'подтверждение выявленного без отклика: %r' % m)
+    pg.click('[data-cr-found-no="%s|%s"]' % (key, f['f2']))
+    m = act(t, '[data-cr-found-no-go="%s|%s"]' % (key, f['f2']))
+    t.ck('Укажите причину' in m, 'отклонение без причины не остановлено: %r' % m)
+    pg.fill('[data-cr-why="%s"]' % key, 'Временный навес')
+    m = act(t, '[data-cr-found-no-go="%s|%s"]' % (key, f['f2']))
+    t.ck('отклонено' in m, 'отклонение выявленного без отклика: %r' % m)
+    close_review(t)
     res = pg.evaluate("""async ([oc, f1, f2]) => { const R = await import('./app/kernel/registry.js'); const IR = await import('./app/kernel/inspectionResults.js');
       const rec = R.getType('civil').records.loadRecord(oc); const r = IR.resultsOf('civil', oc); const oi = (rec.oi || []).find((o) => o.id === f1);
       return { oi: oi && { card: oi.card, letter: oi.letter || '', origin: oi.origin }, found: r.found.length,
@@ -167,6 +167,7 @@ def run(t):
     t.ck(res['oi'] == {'card': 'building', 'letter': '', 'origin': 'found'}, 'подтверждённое здание не стало ОИ состава: %s' % res)
     t.ck(res['found'] == 0, 'разобранное осталось в черновиках выявленного: %s' % res)
     t.ck(res['rej'] == [['rejected', 'Временный навес']], 'отклонение не записано с причиной: %s' % res)
-    pg.click('[data-ir-accept-all]')
-    t.ck(t.wait_until("() => /Не приняты/.test((document.querySelector('.ir-msg') || {}).textContent || '')"),
-         'после разбора «Принять осмотр» не просит принять ОИ из выявленного: %r' % pg.evaluate(msg))
+    # Разобрано — приёмка называет ОИ из выявленного: он вошёл в состав, а снимков и значений по нему нет.
+    m = certify(t, '#/oc/civil/%s' % f['oc'])
+    st = pg.evaluate("async ([id]) => (await import('./app/kernel/registry.js')).getType('civil').records.loadRecord(id).status", [f['oc']])
+    t.ck('Склад у ворот' in m and st != 'Удостоверен после осмотра', 'после разбора приёмка не назвала ОИ из выявленного: %s · %r' % (st, m))

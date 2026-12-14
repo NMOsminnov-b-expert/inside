@@ -90,3 +90,12 @@ def reopen(t, route):
     t.open(route, wait='[data-oc-head]')
     t.page.evaluate("() => window.dispatchEvent(new CustomEvent('inside:redraw'))")
     t.wait_for('[data-oc-head]')
+
+
+def act(t, sel):
+    """Щелчок по кнопке приёмки; возвращает текст появившегося сообщения."""
+    pg = t.page
+    n = pg.locator('#toastWrap .toast').count()
+    pg.click(sel)
+    t.wait_until("([n]) => document.querySelectorAll('#toastWrap .toast').length > n", [n])
+    return last_toast(pg)

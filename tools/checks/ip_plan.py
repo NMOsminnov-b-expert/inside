@@ -21,3 +21,16 @@ def pick_row(t, pg, key, cell=3):
     pg.locator('tr[data-ip-row="%s"] td:nth-child(%d)' % (key, cell)).click()
     t.wait_for('tr.cur[data-ip-row="%s"]' % key)
     return open_pane(t, pg)
+
+
+def pick_person(t, pg, name):
+    """Осмотрщик в окне назначения: из подбора (поиском по фамилии) или из списка, если подбора нет."""
+    if pg.locator('select[data-ip-f-person]').count():
+        pg.select_option('select[data-ip-f-person]', name)
+        return True
+    pg.fill('[data-ip-who-q]', name.split()[0])
+    sel = '[data-ip-pick-person="%s"]' % name
+    if not t.wait_for(sel):
+        return False
+    pg.click(sel)
+    return t.wait_until("([n]) => (document.querySelector('[data-ip-f-person]') || {}).value === n", [name])
