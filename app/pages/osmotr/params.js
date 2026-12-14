@@ -60,7 +60,9 @@ const building = () => [
 ];
 
 const land = () => [
-  { key: 'type', title: 'Тип земельного участка', fields: [{ key: LAND_TYPE, label: 'Тип земельного участка', opts: [AGRI, 'Несельскохозяйственный'] }] },
+  // Тип участка осмотрщик не указывает (14.12.2026: «при осмотрах ЗУ осмотрщик НЕ указывает тип ЗУ») — он из карточки
+  // ОЦ (pwaDefaults), плашкой без правки; по нему — сельхоз-характеристики или инженерные сети.
+  { key: 'type', title: 'Тип земельного участка', fixed: true, fields: [{ key: LAND_TYPE, label: 'Тип земельного участка', opts: [AGRI, 'Несельскохозяйственный'], counted: false }] },
   { key: 'place', title: 'Основные параметры', fields: [
     { key: 'locationFeatures', label: 'Особенности местоположения', long: true, rows: 2 },
     { key: 'form', label: 'Форма участка', opts: LAND_FORM },
@@ -123,5 +125,6 @@ export function pwaDefaults(oi) {
   if (oi.card === 'apartment') return { [OBJ_KIND]: FLAT };
   if (oi.card === 'aux') return { [OBJ_KIND]: AUX };
   if (oi.card === 'building') return { [OBJ_KIND]: oi.residential ? HOUSE : oi.litKind === 'other' ? OTHER : BUILDING };
+  if (oi.card === 'land') return oi.landType ? { [LAND_TYPE]: oi.landType } : {};
   return {};
 }

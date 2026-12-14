@@ -41,7 +41,7 @@ import { isDocHolderOi } from '../../kernel/scanQueue.js';
 import { loadTask, ownOis, photoCatsOf, addPhoto, removePhoto, movePhoto, foundOi, addFoundOi, removeFoundOi, foundCat, addFoundCar, setFoundCar, saveFoundCar, foundCarEmpty } from '../inspection/tasks.js';
 import { myObjects, docsOf, findObject, fillGeo, onGeoDone, isoDay, inventoryOf, titleOf, tsLine, INV_TYPE } from './data.js';
 import { notesOf, markRead } from './feed.js';
-import { pwaSections, pwaDefaults, OBJ_KIND } from './params.js';
+import { pwaSections, pwaDefaults, OBJ_KIND, LAND_TYPE } from './params.js';
 import { sampleKey, loadSamples, samplesOf, pageOf } from '../../kernel/docPages.js';
 import { instrIndex, instrDoc, instrUrl, sectionsOf, searchInstr, allDocs, instrForItem, instrForPlace } from './instructions.js';
 
@@ -850,8 +850,8 @@ function oiCtx(o, oiId) {
   const r = resultsOf(o.typeId, o.ocId);
   const own = ownVals(o, oiId);
   const def = pwaDefaults(oi);
-  // Тип ОИ — всегда из состава (раздел fixed), даже если в результатах осталось прежнее значение.
-  const values = { ...def, ...own, ...(def[OBJ_KIND] ? { [OBJ_KIND]: def[OBJ_KIND] } : {}), ...(def.f || own.f ? { f: { ...(def.f || {}), ...(own.f || {}) } } : {}) };
+  // Тип ОИ и тип участка — всегда из состава (разделы fixed), даже если в результатах осталось прежнее значение.
+  const values = { ...def, ...own, ...(def[OBJ_KIND] ? { [OBJ_KIND]: def[OBJ_KIND] } : {}), ...(oi.card === 'land' ? { [LAND_TYPE]: def[LAND_TYPE] || '' } : {}), ...(def.f || own.f ? { f: { ...(def.f || {}), ...(own.f || {}) } } : {}) };
   const photos = (r.photos || []).filter((p) => p.oiId === oiId && !p.deleted).filter(minePhoto(o, oiId)).length;
   // Закончен — только просмотр; ОИ, возвращённый на доосмотр, снова правится.
   const ro = !!o.removed || (o.state === 'done' && row.review !== 'returned');
