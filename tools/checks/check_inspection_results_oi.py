@@ -8,14 +8,16 @@
 
 Что ловит сценарий:
   * демо-значения осмотра — не поля схемы осмотрщика (pages/osmotr/params.js) или значения не из её перечней;
-  * во вкладке «Результаты осмотра» нет значений, внесённых осмотрщиком по своей схеме (тип участка, сети, санузел…);
-  * сверка выбранного ОИ уходит за край экрана; ОИ без осмотра забивают список;
-  * в карточке ОИ (участок, литера) нет строки осмотра или «Результаты осмотра» не открывают вкладку на этом ОИ;
+  * в закладке «С осмотров» карточки ОЦ нет значений и снимков, внесённых осмотрщиком по своей схеме (полив, санузел…);
+    ОИ без осмотра забивают закладку (с 14.12.2026 вкладки «Результаты осмотра» у недвижимости нет — cardReview.js);
+  * в карточке ОИ (участок, литера) нет строки осмотра или «С осмотров» в ней не открывают закладку на этом ОИ;
   * в фото карточки ОИ нет снимков осмотрщика.
 """
+from card_review import BOX, open_review, close_review, section, open_section
+
 NAME = 'результаты осмотра: значения, у каждого ОИ, демо как у осмотрщика'
 
-TOUCHES = ('app/pages/inspection/results.js', 'app/pages/inspection/results.css', 'app/kernel/inspectionTab.js',
+TOUCHES = ('app/pages/inspection/cardReview.js', 'app/pages/inspection/results.js', 'app/pages/inspection/results.css', 'app/kernel/inspectionTab.js',
            'app/kernel/inspectionsDemo.js', 'app/kernel/viewer/deps.js', 'app/kernel/viewer/ctrl.js', 'app/pages/osmotr/params.js',
            'app/modules/*/card/ctxPlate.js')
 
@@ -70,23 +72,23 @@ def run(t):
     t.ck(d['seen'] > 0, 'в демо-результатах нет значений осмотра')
     t.ck(not d['bad'], 'демо-значения не по схеме осмотрщика: %s' % d['bad'])
 
-    for ty, want, label, expect in (('land-plot', 'land', 'Тип земельного участка', 'Сельскохозяйственный'),
+    for ty, want, label, expect in (('land-plot', 'land', 'Доступность полива', 'Средняя'),
                                     ('civil', 'building', 'Санузел', 'Внутри')):
         t.open('#/', wait='.reg-tr')
         oc, oi = pg.evaluate(SETUP, [ty, want])
-        # --- вкладка ОЦ: значения по схеме осмотрщика, сверка на экране ---
-        t.open('#/oc/%s/%s?tab=inspection' % (ty, oc), wait='.ir')
-        if pg.locator('.ir-det[data-oi="%s"]' % oi).count() == 0:
-            pg.click('[data-ir-sel="%s"]' % oi)
-        t.wait_for('.ir-det[data-oi="%s"]' % oi)
-        txt = pg.inner_text('.ir-det[data-oi="%s"]' % oi)
-        t.ck(label in txt and expect in txt, '%s: во вкладке нет «%s: %s» (значение осмотрщика): %r' % (ty, label, expect, txt[:300]))
-        top = pg.evaluate("(id) => document.querySelector('.ir-det[data-oi=\"' + id + '\"] .ir-cmp').getBoundingClientRect().top", oi)
-        t.ck(top < 900 - 120, '%s: сверка выбранного ОИ за краем экрана (top=%d)' % (ty, top))
-        rows = pg.locator('.ir-nav-tbl tbody tr').count()
-        t.ck(rows < 6 and pg.locator('[data-ir-all]').count() == 1, '%s: в «Что осмотрено» ОИ без осмотра не скрыты (%d строк)' % (ty, rows))
+        key = '%s|%s|%s' % (ty, oc, oi)
+        # --- закладка «С осмотров» карточки ОЦ: значения по схеме осмотрщика ---
+        if not t.ck(open_review(t, '#/oc/%s/%s' % (ty, oc)), '%s: у объекта с осмотром нет закладки «С осмотров»' % ty):
+            continue
+        open_section(t, key)
+        txt = section(pg, key).inner_text()
+        t.ck(label in txt and expect in txt, '%s: в закладке нет «%s: %s» (значение осмотрщика): %r' % (ty, label, expect, txt[:300]))
+        t.ck(section(pg, key).locator('.cr-thumb').count() == 2, '%s: в закладке нет снимков осмотрщика' % ty)
+        n = pg.locator(BOX + ' .cr-sec [data-cr-open]').count()
+        t.ck(n < 6, '%s: в закладке ОИ без осмотра не скрыты (%d разделов)' % (ty, n))
+        close_review(t)
 
-        # --- карточка ОИ: строка осмотра и переход во вкладку на этом ОИ ---
+        # --- карточка ОИ: строка осмотра и закладка на этом ОИ ---
         t.open('#/oc/%s/%s/oi/%s' % (ty, oc, oi), wait='.ctx-oi')
         t.ck(t.wait_until("() => !!document.querySelector('.ctx-oi .ir-oistrip')"), '%s: в карточке ОИ нет строки осмотра' % ty)
         strip = pg.inner_text('.ir-oistrip')
@@ -96,5 +98,6 @@ def run(t):
             pg.click('[data-vmode="photo"]')
         t.ck(t.wait_until("() => [...document.querySelectorAll('.vgroup-h')].some((e) => e.textContent.includes('С осмотра'))"), '%s: в фото карточки ОИ нет снимков осмотрщика' % ty)
         pg.click('.ir-oistrip-go')
-        t.ck(t.wait_until("(id) => location.hash.includes('tab=inspection') && !!document.querySelector('.ir-det[data-oi=\"' + id + '\"]')", oi),
-             '%s: «Результаты осмотра» из карточки ОИ не открыли вкладку на этом ОИ' % ty)
+        t.ck(t.wait_until("(k) => { const s = document.querySelector('#notesDrawer.open #drawerNotes .cr .cr-sec [data-cr-open]'); return !!s && s.dataset.crOpen === k; }", key),
+             '%s: «С осмотров» из карточки ОИ не открыли закладку на этом ОИ' % ty)
+        close_review(t)

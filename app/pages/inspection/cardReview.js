@@ -31,6 +31,7 @@ import { localIso } from '../../kernel/fmt.js';
 import { session } from '../../kernel/session.js';
 import { STATUS_MAIN } from '../../kernel/status/flow.js';
 import { earlyOf } from '../../kernel/earlyInspection.js';
+import { completeRichDemo } from '../../kernel/inspectionsDemo.js';
 import { assignsOf, itemsOf, toAccept, scansHolding, isEmptyOi, stepOi, OI_DONE, OI_FILLED, confirmFound, decideFound, acceptAll, voicesHTML, shown, norm, OBJ, compareSections } from './results.js';
 import { ownOis } from './tasks.js';
 import { EVENT_LABELS } from '../inspections/model.js';
@@ -77,7 +78,10 @@ function rowsOf(typeId, rec, x) {
 
 // Строки приёмки объекта (results.js, itemsOf) с решениями по полям.
 function modelOf(typeId, rec) {
-  const items = itemsOf(typeId, rec, peekResults(typeId, rec.id), assignsOf(typeId, rec.id));
+  const r = peekResults(typeId, rec.id);
+  // Демо объекта среза: значения и снимки по ОИ дописываются, когда карточка собрана (как было во вкладке).
+  if (completeRichDemo(r, rec)) scheduleSave();
+  const items = itemsOf(typeId, rec, r, assignsOf(typeId, rec.id));
   items.forEach((x) => { if (x.kind === 'oi') x.rows = rowsOf(typeId, rec, x); });
   return items;
 }

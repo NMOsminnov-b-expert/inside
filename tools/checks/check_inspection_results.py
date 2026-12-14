@@ -1,151 +1,190 @@
 # -*- coding: utf-8 -*-
 """
-Результаты осмотра у ЦОД: вкладка карточки ОЦ и срез реестра.
+Приёмка осмотра у ЦОД в карточке ОЦ и срез реестра.
 
-Ответы пользователя 30.10.2026 «Вкладка в карточке + срез» и 02.11.2026
-«Снять запрет для вкладки» (исключение из правила kartochki-oc-poka-ne-trogat:
-только вкладка и показ, только чтение).
+С 14.12.2026 (пользователь: «Туда комментарии и значения как раз выйдет убрать. Тогда и экран уже не
+нужен будет») у недвижимости и ТС нет вкладки «Результаты осмотра»: поля с осмотра подсвечены в
+карточке, остальное — в закладке ящика «С осмотров», в шапке — «Удостоверить после осмотра» и
+«Вернуть на доосмотр…» (pages/inspection/cardReview.js). Вкладка осталась у механизмов.
 
 Что ловит сценарий:
-  * вкладки «Результаты осмотра» нет у объекта с осмотром (недвижимость, ТС,
-    механизмы) или она есть у объекта без осмотров;
-  * вкладка не открывается по адресу ?tab=inspection или не возвращается на
-    «Общие данные» (у ТС и механизмов вкладок раньше не было);
-  * просмотр вкладки создаёт пустые записи результатов (они уйдут в файл
-    сотрудника);
-  * на 760–1920 подписи обрезаны или страница уезжает вбок;
-  * срез ЦОД «Осмотр закончен — проверить» не находит объект с законченным
-    осмотром, его счётчик отстаёт или объект остаётся в срезе после снятия
-    отметки «завершён»;
-  * во вкладке осталась загрузка архива приложения «Осмотр» (от архива отказались 23.11.2026).
+  * у объекта с осмотром нет закладки «С осмотров» (или у объекта без осмотров она есть), у
+    недвижимости или ТС осталась вкладка «Результаты осмотра»;
+  * просмотр закладки создаёт пустые записи результатов (они уйдут в файл сотрудника);
+  * у объекта из демо-объёма (срез ЦОД) в закладке нет значений или снимков по ОИ;
+  * поле с осмотра не подсвечено, «Принять» не переносит значение в карточку, «Отменить» не
+    возвращает прежнее, «Отклонить» меняет карточку;
+  * «Принять ОИ» не принимает, «Удостоверить после осмотра» не ставит статус или принимает
+    отклонённое;
+  * «Вернуть на доосмотр…» возвращает без причины или все ОИ вместо отмеченных;
+  * старая ссылка ?tab=inspection не ведёт в закладку;
+  * на 760–1920 закладка обрезана или страница уезжает вбок;
+  * срез ЦОД «Осмотр закончен — проверить» не находит объект с законченным осмотром;
+  * у механизмов пропала вкладка или ход по описи;
+  * осталась загрузка архива приложения «Осмотр» (от архива отказались 23.11.2026).
 """
-NAME = 'результаты осмотра у ЦОД'
+from card_review import TAB, BOX, GET, STATUS, head_tabs, has_review, open_review, close_review, section, open_section, field, toasts
+
+NAME = 'приёмка осмотра в карточке ОЦ'
 
 TOUCHES = (
+    'app/pages/inspection/cardReview.js', 'app/pages/inspection/cardReview.css',
     'app/pages/inspection/results.js', 'app/pages/inspection/results.css', 'app/pages/inspection/tasks.js',
-    'app/pages/inspection/form.js', 'app/kernel/inspectionTab.js', 'app/kernel/ocHead.js',
-    'app/kernel/inspections.js', 'app/kernel/inspectionResults.js', 'app/kernel/scanQueue.js', 'app/kernel/registryRows.js',
+    'app/pages/inspection/form.js', 'app/kernel/inspectionTab.js', 'app/kernel/ocHead.js', 'app/shell/shell.js',
+    'app/kernel/inspections.js', 'app/kernel/inspectionResults.js', 'app/kernel/inspectionsDemo.js', 'app/kernel/scanQueue.js',
+    'app/kernel/registryRows.js',
     'app/modules/*/card/ocCard.view.js', 'app/modules/*/card/ocCard.ctrl.js', 'app/modules/*/index.js',
     'app/modules/*/data/query.js', 'app/modules/vehicle/view.js', 'app/modules/mechanisms/view.js',
     'app/pages/ocMenu/slices.js', 'app/pages/ocMenu/state.js', 'app/pages/ocMenu/ocMenu.js',
 )
 
 KI = "await import('./app/kernel/inspections.js')"
-TABS = "els => els.map((e) => e.dataset.tab)"
-
-
-def tabs(pg):
-    return pg.eval_on_selector_all('[data-tab]', TABS)
+N_RES = "async () => (await import('./app/kernel/inspectionResults.js')).allResults().length"
 
 
 def run(t):
     pg = t.page
     pg.set_viewport_size({'width': 1600, 'height': 900})
 
-    # --- недвижимость: вкладка, адрес, ничего не пишет -----------------------------
+    # --- недвижимость: закладка, вкладки нет, просмотр ничего не пишет ---------------------
+    n0 = None
     t.open('#/oc/civil/oc-cv-1', wait='[data-oc-head]')
-    t.ck('inspection' in tabs(pg), 'у объекта с осмотром нет вкладки: %s' % tabs(pg))
-    n0 = pg.evaluate("async () => (await import('./app/kernel/inspectionResults.js')).allResults().length")
-    pg.click('[data-tab="inspection"]')
-    t.wait_for('.ir')
-    t.ck('tab=inspection' in pg.evaluate('() => location.hash'), 'вкладка не в адресе')
-    t.ck(pg.locator('.ir .ir-sum').count() == 1, 'нет сводки осмотра')
-    t.ck(pg.locator('.ir [data-ir-sel]').count() > 0, 'нет списка ОИ')
-    t.ck(pg.evaluate("async () => (await import('./app/kernel/inspectionResults.js')).allResults().length") == n0,
-         'просмотр вкладки создал записи результатов')
-    if pg.locator('[data-ir-sel="__obj"]').count():
-        pg.click('[data-ir-sel="__obj"]')
-        t.wait_until("() => !!document.querySelector('.ir-det h3') && document.querySelector('.ir-det h3').textContent.includes('Объект в целом')")
-    t.ck(pg.locator('.ir a[href*="#/scans"]').count() > 0, 'у сканов нет ссылки на разбор')
+    t.ck('inspection' not in head_tabs(pg), 'у недвижимости осталась вкладка «Результаты осмотра»: %s' % head_tabs(pg))
+    n0 = pg.evaluate(N_RES)
+    if t.ck(open_review(t, '#/oc/civil/oc-cv-1'), 'у объекта с осмотром нет закладки «С осмотров»'):
+        t.ck(pg.locator(BOX + ' .cr-sec').count() > 0, 'в закладке нет разделов ОИ')
+        t.ck(pg.evaluate(N_RES) == n0, 'просмотр закладки создал записи результатов')
+        if open_section(t, 'civil|oc-cv-1|__obj'):
+            t.ck(pg.locator(BOX + ' a[href*="#/scans"]').count() > 0, 'у сканов нет ссылки на разбор')
+        close_review(t)
 
-    # --- объект среза из демо-объёма: значения и снимки по ОИ дописываются при открытии
+    # --- объект среза из демо-объёма: значения и снимки по ОИ дописываются при открытии ----
     sl = pg.evaluate("""async () => { const R = await import('./app/kernel/inspectionResults.js');
       const r = R.allResults().find((x) => x.demo && /-b\\d+$/.test(x.ocId) && (x.voices || []).length && (x.scans || []).length);
       return r ? [r.typeId, r.ocId] : null; }""")
-    if t.ck(sl, 'нет демо-осмотра объекта из демо-объёма (срез ЦОД)'):
-        t.open('#/oc/%s/%s?tab=inspection' % tuple(sl), wait='.ir')
-        rows = pg.eval_on_selector_all('.ir-nav-tbl tbody tr:not([data-ir-row="__obj"])', 'els => els.map((e) => [...e.cells].map((c) => c.textContent.trim()))')
-        t.ck(rows and all(r[2] not in ('', '—') and r[3] not in ('', '—') for r in rows), 'у ОИ объекта среза нет значений или снимков: %s' % rows)
-        t.ck(t.wait_until("() => /Фото · [1-9]/.test((document.querySelector('.viewer [data-vmode=photo]') || {}).textContent || '')"), 'у ОИ объекта среза нет снимков в просмотрщике')
+    if t.ck(sl, 'нет демо-осмотра объекта из демо-объёма (срез ЦОД)') and t.ck(open_review(t, '#/oc/%s/%s' % tuple(sl)), 'у объекта среза нет закладки'):
+        keys = pg.eval_on_selector_all(BOX + ' [data-cr-open]', 'els => els.map((e) => e.dataset.crOpen).filter((k) => !k.endsWith("|__obj"))')
+        empty = []
+        for k in keys:
+            open_section(t, k)
+            sec = section(pg, k)
+            if not (sec.locator('.cr-row').count() and sec.locator('.cr-thumb').count()):
+                empty.append(k.split('|')[-1])
+        t.ck(keys and not empty, 'у ОИ объекта среза нет значений или снимков: %s из %d' % (empty, len(keys)))
+        close_review(t)
 
-    # --- архива приложения «Осмотр» нет: «От архива приложения осмотр мы отказываемся. Все будет через веб версию»
-    # (пользователь 23.11.2026; решение import-arhiva-prilozheniya-osmotr-vo-vkladku-rezultaty-osmotra-opciya отменено).
-    t.open('#/oc/residential-house/oc-rh-2?tab=inspection', wait='.ir')
-    t.ck(pg.locator('[data-ir-zip], .ir-imp').count() == 0, 'во вкладке осталась загрузка архива приложения «Осмотр»')
+    # --- архива приложения «Осмотр» нет (пользователь 23.11.2026) -----------------------------
+    t.open('#/oc/residential-house/oc-rh-2', wait='[data-oc-head]')
+    t.ck(pg.locator('[data-ir-zip], .ir-imp').count() == 0, 'осталась загрузка архива приложения «Осмотр»')
 
-    # --- приёмка ЦОД: «В карточку», «Принять ОИ», возврат с причиной ----------------
-    # (решение priemka-osmotra-cod-vo-vkladke-rezultaty-osmotra-po-oi-vozvrat-po-oi-v)
-    t.open('#/oc/civil/oc-pr-1?tab=inspection', wait='.ir')
-    t.ck(pg.locator('.ir-foot [data-ir-accept-all]').is_visible(), 'подвал решений не на экране')
-    pg.click('[data-ir-accept-all]')
-    t.ck(t.wait_until("() => /Не приняты/.test((document.querySelector('.ir-msg') || {}).textContent || '')"), '«Принять осмотр» не назвал непринятые ОИ')
-    # «В карточку» — у расходящегося значения и у значения, которого в карточке нет (демо — поля осмотрщика, в карточке
-    # литеры их почти нет); после переноса у строки кнопки нет.
-    n0 = pg.locator('.ir-cmp [data-ir-apply]').count()
-    if t.ck(n0 > 0, 'у выбранного ОИ нет значений для «В карточку»'):
-        pg.locator('.ir-cmp [data-ir-apply]').first.click()
-        t.ck(t.wait_until("([n]) => document.querySelectorAll('.ir-cmp [data-ir-apply]').length === n - 1", [n0]), '«В карточку» не перенесло значение')
-    pg.click('[data-ir-accept]')
-    t.ck(t.wait_until("() => /принят/.test(document.querySelector('.ir-nav-tbl tr.on').textContent)"), 'ОИ не принят')
-    pg.locator('[data-ir-sel]').nth(1).click()
-    pg.click('[data-ir-return]')
-    t.ck(t.wait_until("() => !!document.querySelector('[data-ir-reason]') && !document.querySelector('.modal')"), 'причина возврата — не на месте или окном')
-    pg.click('[data-ir-return-go]')
-    t.ck(t.wait_until("() => /причину/.test((document.querySelector('.ir-msg') || {}).textContent || '')"), 'возврат без причины не остановлен')
-    pg.fill('[data-ir-reason]', 'Нет снимков кровли')
-    pg.click('[data-ir-return-go]')
-    t.ck(t.wait_until("() => /на доосмотре/.test(document.querySelector('.ir-nav-tbl tr.on').textContent)"), 'ОИ не на доосмотре')
-    st = pg.evaluate("""async () => { const K = await import('./app/kernel/inspections.js');
-      return { states: K.allAssignments().filter((a) => a.ocId === 'oc-pr-1' && a.state !== 'removed').map((a) => a.state),
-        ev: K.eventsOf({ ocId: 'oc-pr-1' }).filter((e) => e.kind === 'returned').map((e) => e.text) }; }""")
-    t.ck('progress' in st['states'] and 'Нет снимков кровли' in st['ev'], 'возврат не вернул назначение в работу с причиной: %s' % st)
-
-    # --- просмотрщик карточки: снимки осмотра выбранного ОИ, документы, сравнение ---
-    # (пользователь 02.11.2026: «Просмотрщик у нас уже существует со всеми его
-    # режимами. Так же нужны и документы со сравнением»; у ОИ — до 3000 снимков).
-    oid = pg.evaluate("""async () => { const R = await import('./app/kernel/inspectionResults.js'); const r = R.resultsOf('civil', 'oc-pr-1');
-      const id = Object.keys(r.assets)[0]; const src = r.photos.find((p) => p.dataUrl).dataUrl;
-      for (let i = 0; i < 3000; i++) r.photos.push({ id: 'big-' + i, name: 'x', dataUrl: src, oiId: id, cat: i % 7 ? 'Внутр. помещения' : 'Фасад', at: new Date().toISOString(), by: 'проверка' });
-      return [id, r.photos.filter((p) => p.oiId === id).length]; }""")
-    t.open('#/oc/civil/oc-pr-1?tab=inspection', wait='.ir')
-    t.ck(pg.locator('.split > .viewer').count() == 1 and pg.locator('.split > .grow .ir').count() == 1, 'слева нет просмотрщика карточки')
-    pg.click('[data-ir-sel="%s"]' % oid[0])
-    t.ck(t.wait_until("([n]) => (document.querySelector('.viewer [data-vmode=photo]') || {}).textContent.includes(String(n))", [oid[1]]),
-         'в «Фото» просмотрщика не снимки выбранного ОИ (%d)' % oid[1])
-    t.ck(pg.locator('.viewer [data-move-photo]').count() == 0, 'снимки осмотра можно перенести к литере')
-    pg.click('.viewer [data-vmode="doc"]')
-    t.ck(t.wait_until("() => document.querySelector('.viewer [data-vmode=doc]').classList.contains('active')"), '«Документы» не включаются')
-    pg.click('.viewer [data-vmode="compare"]')
-    t.ck(t.wait_until("() => document.querySelector('.viewer [data-vmode=compare]').classList.contains('active')"), '«Сравнение» не включается')
+    # --- приёмка в карточке ОИ: подсветка полей, принять / отменить / отклонить ----------------
+    T, OC, OI = 'civil', 'oc-pr-1', 'oi-pr1-a'
+    t.open('#/oc/%s/%s' % (T, OC), wait='[data-oc-head]')
+    t.ck(pg.locator('[data-cr-certify]').count() == 1 and pg.locator('[data-cr-return-all]').count() == 1,
+         'в шапке нет «Удостоверить после осмотра» и «Вернуть на доосмотр…»')
+    t.open('#/oc/%s/%s/oi/%s' % (T, OC, OI), wait='.field.cr-mark-new')
+    t.ck(pg.locator('.field.cr-mark-new').count() >= 3, 'полей с осмотра подсвечено меньше трёх')
+    f = field(pg, 'Наличие канализации')
+    if not f.is_visible():
+        pg.locator('.card-head .cr-head-chip').first.click()
+        t.wait_until("() => [...document.querySelectorAll('.field.cr-mark-new')].some((n) => n.offsetParent)")
+    before = pg.evaluate(GET, [T, OC, OI, 'nets.sewerage'])
+    f.locator('.cr-chip').click()
+    t.wait_for('.apop.cr-pop [data-cr-accept]')
+    pg.click('.apop.cr-pop [data-cr-accept]')
+    t.ck(t.wait_until("() => !!document.querySelector('.cr-chip-accepted')"), 'поле не помечено «Принято с осмотра»')
+    after = pg.evaluate(GET, [T, OC, OI, 'nets.sewerage'])
+    t.ck(after and after != before, '«Принять» не перенесло значение: %r → %r' % (before, after))
+    field(pg, 'Наличие канализации').locator('.cr-chip').click()
+    t.wait_for('.apop.cr-pop [data-cr-undo]')
+    pg.click('.apop.cr-pop [data-cr-undo]')
+    t.wait_until("() => !document.querySelector('.cr-chip-accepted')")
+    t.ck(pg.evaluate(GET, [T, OC, OI, 'nets.sewerage']) == before, '«Отменить» не вернуло прежнее значение')
+    gas0 = pg.evaluate(GET, [T, OC, OI, 'nets.gasification'])
+    field(pg, 'Наличие газификации').locator('.cr-chip').click()
+    t.wait_for('.apop.cr-pop [data-cr-reject]')
+    pg.click('.apop.cr-pop [data-cr-reject]')
+    t.ck(t.wait_until("() => !!document.querySelector('.cr-chip-rejected')"), 'поле не помечено «Отклонено»')
+    t.ck(pg.evaluate(GET, [T, OC, OI, 'nets.gasification']) == gas0, '«Отклонить» изменило карточку')
+    # «С осмотров» в строке осмотра ОИ — закладка, раздел этого ОИ первым.
+    pg.click('.ir-oistrip-go')
+    t.ck(t.wait_until("() => !!document.querySelector('#notesDrawer.open #drawerNotes .cr')"), '«С осмотров» в строке осмотра ОИ не открывает закладку')
+    first = pg.locator(BOX + ' .cr-sec').first.locator('[data-cr-open]').get_attribute('data-cr-open') or ''
+    t.ck(first.endswith('|' + OI), 'раздел открытого ОИ не первым: %s' % first)
+    t.ck(pg.locator(BOX + ' .cr-row.cr-rejected').count() == 1, 'в закладке нет строки «отклонено»')
     for w in (1920, 1280, 1100, 900, 760):
         pg.set_viewport_size({'width': w, 'height': 900})
+        # Ящик после смены ширины доезжает с анимацией — ждать, пока страница встанет.
+        t.wait_until("() => document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth")
         m = pg.evaluate("""() => { const d = document.scrollingElement;
-          const cut = [...document.querySelectorAll('.ir dt, .ir dd, .ir th, .ir td, .ir .card-head h3, .ir-rowbtn')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim().slice(0, 30));
-          return { hscroll: d.scrollWidth > d.clientWidth, cut }; }""")
+          const cut = [...document.querySelectorAll('#drawerNotes .cr .cr-sec-t, #drawerNotes .cr .cr-row-l, #drawerNotes .cr .btn')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim().slice(0, 30));
+          return { hscroll: d.scrollWidth > d.clientWidth, cut}; }""")
         t.ck(not m['hscroll'] and not m['cut'], '%d: вбок или обрезано: %s' % (w, m))
     pg.set_viewport_size({'width': 1600, 'height': 900})
+    close_review(t)
 
-    # --- ТС: вкладка и возврат --------------------------------------------------------
+    # --- «Удостоверить после осмотра»: принимает ждущее, отклонённое не трогает ---------------
+    t.open('#/oc/%s/%s' % (T, OC), wait='[data-cr-certify]')
+    pg.click('[data-cr-certify]')
+    t.ck(t.wait_until("([t, oc]) => import('./app/kernel/registry.js').then((R) => R.getType(t).records.loadRecord(oc).status === 'Удостоверен после осмотра')", [T, OC]),
+         'статус после «Удостоверить» не «Удостоверен после осмотра»: %s · %s' % (pg.evaluate(STATUS, [T, OC]), toasts(pg)[:200]))
+    t.ck(pg.evaluate(GET, [T, OC, OI, 'nets.gasification']) == gas0, '«Удостоверить» приняло отклонённое значение')
+    t.ck(t.wait_until("() => !document.querySelector('[data-cr-certify]')"), 'после удостоверения кнопки приёмки остались')
+
+    # --- «Принять ОИ» и возврат на доосмотр по отмеченным ОИ ---------------------------------
+    T2, OC2 = 'residential-house', 'oc-rh-2'
+    if t.ck(open_review(t, '#/oc/%s/%s' % (T2, OC2)), 'у %s нет закладки' % OC2):
+        k = '%s|%s|oi-rh2-l' % (T2, OC2)
+        open_section(t, k)
+        btn = section(pg, k).locator('[data-cr-oi-accept]')
+        if t.ck(btn.count() == 1, 'у ОИ нет «Принять ОИ»'):
+            btn.click()
+            t.ck(t.wait_until("() => /принят/.test(document.getElementById('toastWrap').textContent)"), '«Принять ОИ»: нет сообщения о приёмке · %s' % toasts(pg)[:200])
+        close_review(t)
+    t.open('#/oc/%s/%s' % (T2, OC2), wait='[data-cr-return-all]')
+    pg.click('[data-cr-return-all]')
+    t.wait_for('.cr-ret-pop [data-cr-ret-oi]')
+    boxes = pg.locator('.cr-ret-pop [data-cr-ret-oi]')
+    t.ck(boxes.count() == 2 and pg.locator('.modal').count() == 0, 'возврат: ОИ в окне %d или окно поверх экрана' % boxes.count())
+    pg.click('.cr-ret-pop [data-cr-ret-go]')
+    t.ck(t.wait_until("() => /причину/.test(document.querySelector('.cr-ret-pop .cr-pop-msg').textContent)"), 'возврат без причины не остановлен')
+    ids = pg.eval_on_selector_all('.cr-ret-pop [data-cr-ret-oi]', 'els => els.map((e) => e.dataset.crRetOi)')
+    boxes.nth(1).uncheck()
+    pg.fill('#cr-ret-why', 'Нет снимков кровли')
+    pg.click('.cr-ret-pop [data-cr-ret-go]')
+    t.wait_until("() => !document.querySelector('.cr-ret-pop')")
+    st = pg.evaluate("""async ([ty, oc, ids]) => { const K = await import('./app/kernel/inspections.js'); const I = await import('./app/kernel/inspectionResults.js');
+      const R = await import('./app/kernel/registry.js');
+      return { status: R.getType(ty).records.loadRecord(oc).status, rv: ids.map((id) => (I.reviewOf(ty, oc, id) || {}).state || null),
+        ev: K.eventsOf({ ocId: oc }).filter((e) => e.kind === 'returned').map((e) => e.text) }; }""", [T2, OC2, ids])
+    t.ck(st['status'] == 'Направлен на осмотр' and st['rv'][0] == 'returned' and st['rv'][1] != 'returned' and 'Нет снимков кровли' in st['ev'],
+         'возврат отмеченного ОИ с причиной не сработал: %s' % st)
+
+    # --- старая ссылка на вкладку ведёт в закладку --------------------------------------------
+    t.open('#/oc/land-plot/oc-lp-1?tab=inspection', wait='[data-oc-head]')
+    t.ck(t.wait_until("() => !/tab=inspection/.test(location.hash) && !!document.querySelector('#notesDrawer.open #drawerNotes .cr')"),
+         'старая ссылка ?tab=inspection не открыла закладку «С осмотров»')
+    close_review(t)
+
+    # --- ТС: вкладки нет, закладка одна, поле подсвечено --------------------------------------
     t.open('#/oc/vehicle/oc-vehicle-d2', wait='[data-oc-head]')
-    t.ck(tabs(pg) == ['general', 'inspection'], 'вкладки ТС не те: %s' % tabs(pg))
-    pg.click('[data-tab="inspection"]')
-    t.wait_for('.ir')
-    t.ck(pg.locator('.ir-cmp tbody td[data-l="На осмотре"]').count() > 0, 'у ТС не показаны значения осмотра')
-    pg.click('[data-tab="general"]')
-    t.ck(t.wait_until("() => !/tab=/.test(location.hash) && !document.querySelector('.ir')"), 'ТС не вернулась на «Общие данные»')
+    t.ck(head_tabs(pg) == ['general'], 'вкладки ТС не те: %s' % head_tabs(pg))
+    dt = pg.locator('#drawerTabs [data-drawer-tab]').all_inner_texts()
+    t.ck(len(dt) == 1 and 'С осмотров' in dt[0], 'у ТС закладки ящика не те: %s' % dt)
+    t.ck(t.wait_until("() => !!document.querySelector('.field .cr-chip')"), 'у ТС не подсвечены поля с осмотра')
 
     # --- объект без осмотров — вкладки нет; механизмы — появляется после назначения ---
     none = pg.evaluate("""async () => { const R = await import('./app/kernel/registry.js'); const I = await import('./app/kernel/inspectionTab.js');
       for (const t of R.sortedTypes()) { const s = t.records.queryRecords({ filter: {}, offset: 0, limit: 400 }).rows.find((x) => !I.hasInspection(t.manifest.id, x.id));
         if (s) return [t.manifest.id, s.id]; } return null; }""")
     t.open('#/oc/%s/%s' % tuple(none), wait='[data-oc-head]')
-    t.ck('inspection' not in tabs(pg), 'вкладка у объекта без осмотров: %s' % none)
+    t.ck(not has_review(pg) and 'inspection' not in head_tabs(pg), 'закладка или вкладка у объекта без осмотров: %s' % none)
     mech = pg.evaluate("""async () => { const R = await import('./app/kernel/registry.js'); const t = R.getType('mechanisms');
       const s = t && t.records.queryRecords({ filter: {}, offset: 0, limit: 50 }).rows[0]; return s ? s.id : null; }""")
     if mech:
         pg.evaluate("async (id) => (%s).assign({ typeId: 'mechanisms', ocId: id, person: 'Айдай' })" % KI, mech)
         t.open('#/oc/mechanisms/%s' % mech, wait='[data-oc-head]')
-        t.ck('inspection' in tabs(pg), 'у механизмов с назначением нет вкладки')
+        t.ck('inspection' in head_tabs(pg), 'у механизмов с назначением нет вкладки')
         pg.click('[data-tab="inspection"]')
         t.ck(t.wait_until("() => !!document.querySelector('.ir')"), 'вкладка механизмов не открылась')
 
