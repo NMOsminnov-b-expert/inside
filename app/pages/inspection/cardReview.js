@@ -122,7 +122,8 @@ function oiBlock(x) {
   if (x.stage.key === 'none') return 'осмотр не назначен';
   if (x.stage.key === 'returned') return 'на доосмотре';
   if (!x.done) return 'осмотр ещё идёт';
-  if (isEmptyOi(x)) return 'нет ни снимков, ни значений — только вернуть на доосмотр';
+  // Совместный осмотр: пуст, только если никто из осмотрщиков ничего не внёс (разные значения — ещё не в сводке).
+  if (x.team ? !x.team.some((t) => t.has) : isEmptyOi(x)) return 'нет ни снимков, ни значений — только вернуть на доосмотр';
   const left = (x.conflicts || []).filter((y) => !y.pick).length;
   if (left) return `разные значения у осмотрщиков — выберите (${left})`;
   return '';

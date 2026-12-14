@@ -9,28 +9,34 @@
 Что ловит сценарий:
   * «Вместе с» в окне назначения не даёт второму осмотрщику своего назначения с тем же составом ОИ;
   * значение одного осмотрщика видно другому в приложении осмотров или затирает его значение;
-  * разные значения не попадают в «Разные значения» или ОИ принимается без выбора ЦОД;
-  * возврат одному осмотрщику возвращает и другого; решение по данным одного не видно отдельно;
-  * после приёмки у всех и выбора значения ОИ не принят или в сводке не выбранное значение;
+  * разные значения не попадают в «Разные значения у осмотрщиков» закладки «С осмотров» или ОИ принимается без
+    выбора ЦОД;
+  * после выбора значения «Принять ОИ» не принимает или в сводке не выбранное значение;
   * осмотрщик, ничего не внёсший по ОИ, держит его приёмку.
+
+С 14.12.2026 приёмка — в карточке ОЦ (pages/inspection/cardReview.js): «Принять ОИ» принимает данные всех, кто
+вносил; приёмки и возврата по отдельному осмотрщику в карточке нет — сценарий их не проверяет.
 """
+from card_review import open_review, close_review, open_section, section, last_toast
 from ip_plan import open_pane
 
 NAME = 'совместный осмотр: несколько осмотрщиков на ОЦ'
 
 TOUCHES = ('app/kernel/inspectionResults.js', 'app/kernel/inspections.js', 'app/pages/inspections/assignPane.js',
            'app/pages/inspections/inspections.js', 'app/pages/osmotr/osmotr.js', 'app/pages/osmotr/data.js',
-           'app/pages/inspection/results.js', 'app/pages/inspection/tasks.js')
+           'app/pages/inspection/results.js', 'app/pages/inspection/tasks.js', 'app/pages/inspection/cardReview.js')
 
 K = "await import('./app/kernel/inspections.js')"
 IR = "await import('./app/kernel/inspectionResults.js')"
 SESSION = "async ([p]) => (await import('./app/kernel/session.js')).session.set({ person: p, role: 'any' })"
-MSG = "() => (document.querySelector('.ir-msg') || {}).textContent || ''"
 
 
-def msg_has(t, word, what):
-    t.ck(t.wait_until("([w]) => ((document.querySelector('.ir-msg') || {}).textContent || '').includes(w)", [word]),
-         '%s: %r' % (what, t.page.evaluate(MSG)))
+def oi_accept(t, pg, key):
+    """«Принять ОИ» в разделе закладки; возвращает сообщение."""
+    n = pg.locator('#toastWrap .toast').count()
+    section(pg, key).locator('[data-cr-oi-accept]').click()
+    t.wait_until("([n]) => document.querySelectorAll('#toastWrap .toast').length > n", [n])
+    return last_toast(pg)
 
 
 def run(t):
@@ -47,13 +53,17 @@ def run(t):
     if not t.ck(href, 'в панели назначения нет объекта'):
         return
     typeId, ocId = href.split('/')[2], href.split('/')[3]
-    names = pg.evaluate("() => [...document.querySelectorAll('[data-ip-f-person] option')].map((o) => o.value).filter(Boolean)")
-    if not t.ck(len(names) >= 2, 'для совместного осмотра нужны два осмотрщика: %s' % names):
+    # Подбор показывает осмотрщиков области; второго — поиском по фамилии (буква есть почти в каждой).
+    A = pg.get_attribute('[data-ip-pick-person]', 'data-ip-pick-person')
+    pg.click('[data-ip-pick-person="%s"]' % A)
+    pg.fill('[data-ip-who-q]', 'а')
+    t.wait_until("([a]) => [...document.querySelectorAll('[data-ip-co-toggle]')].some((e) => e.dataset.ipCoToggle !== a)", [A])
+    names = [n for n in pg.eval_on_selector_all('[data-ip-co-toggle]', 'els => els.map((e) => e.dataset.ipCoToggle)') if n != A]
+    if not t.ck(A and names, 'для совместного осмотра нужны два осмотрщика: %s, %s' % (A, names)):
         return
-    A, B = names[0], names[1]
-    pg.select_option('[data-ip-f-person]', A)
-    t.ck(t.wait_for('[data-ip-co-add]'), 'в окне назначения нет «Вместе с»')
-    pg.select_option('[data-ip-co-add]', B)
+    B = names[0]
+    t.ck(t.wait_for('[data-ip-co-toggle="%s"]' % B), 'в окне назначения нет «+ вместе»')
+    pg.click('[data-ip-co-toggle="%s"]' % B)
     t.ck(t.wait_for('[data-ip-co="%s"]' % B), '«Вместе с» не показывает выбранного осмотрщика')
     pg.click('[data-ip-f-ok]')
     t.ck(t.wait_until("async ([t, oc, a, b]) => { const K = %s; const l = K.assignmentsOf(t, oc); const x = l.find((y) => y.person === a), z = l.find((y) => y.person === b); return !!(x && z && String(x.oiIds) === String(z.oiIds)); }" % K,
@@ -86,40 +96,31 @@ def run(t):
     m = pg.evaluate("async ([t, oc, lit]) => { const IR = %s; return IR.mergeOf(t, oc, lit).conflicts; }" % IR, [typeId, ocId, lit])
     t.ck(len(m) == 1 and set(m[0]['by'].values()) == {'Значение А', 'Значение Б'}, 'значения осмотрщиков не разошлись в сводке: %s' % m)
 
-    # --- ЦОД: приёмка по осмотрщику ---
+    # --- ЦОД: выбор из разных значений и «Принять ОИ» в закладке «С осмотров» ---
     pg.evaluate(SESSION, ['Осминнов Н.'])
-    t.open('#/oc/%s/%s?tab=inspection' % (typeId, ocId), wait='.ir')
-    pg.click('[data-ir-sel="%s"]' % lit)
-    t.ck(t.wait_for('.ir-team [data-ir-person="%s"]' % A), 'у ОИ нет таблицы «Осмотрщики»')
-    t.ck(pg.locator('.ir-conf [data-ir-pick]').count() == 2, 'в «Разных значениях» нет выбора из двух значений')
-    pg.click('[data-ir-p-accept="%s"]' % A)
-    msg_has(t, 'Ждут приёмки: ' + B, 'приёмка данных одного не говорит, кого ещё ждём')
-    pg.click('[data-ir-p-return="%s"]' % B)
-    pg.fill('[data-ir-reason]', 'Переснять фасад')
-    pg.click('[data-ir-return-go]')
-    msg_has(t, 'возвращён на доосмотр: ' + B, 'возврат одному осмотрщику')
-    st = pg.evaluate("""async ([t, oc, lit, a, b]) => { const K = %s; const IR = %s; const l = K.assignmentsOf(t, oc, { live: false });
-      return { a: l.find((x) => x.person === a).state, b: l.find((x) => x.person === b).state, ra: (IR.reviewOf(t, oc, lit, a) || {}).state, rb: (IR.reviewOf(t, oc, lit, b) || {}).state }; }""" % (K, IR),
-                     [typeId, ocId, lit, A, B])
-    t.ck(st == {'a': 'done', 'b': 'progress', 'ra': 'accepted', 'rb': 'returned'}, 'возврат одному осмотрщику задел другого: %s' % st)
-    pg.evaluate("async ([t, oc, b]) => { const K = %s; K.finishWork(b, t, oc, true); }" % K, [typeId, ocId, B])
-    t.open('#/oc/%s/%s?tab=inspection' % (typeId, ocId), wait='.ir')
-    pg.click('[data-ir-sel="%s"]' % lit)
-    t.wait_for('[data-ir-p-accept="%s"]' % B)
-    pg.click('[data-ir-p-accept="%s"]' % B)
-    msg_has(t, 'Выберите разные значения', 'ОИ с невыбранными разными значениями')
+    k = '%s|%s|%s' % (typeId, ocId, lit)
+    if not t.ck(open_review(t, '#/oc/%s/%s' % (typeId, ocId)), 'у объекта совместного осмотра нет закладки «С осмотров»'):
+        return
+    open_section(t, k)
+    t.ck(section(pg, k).locator('[data-cr-pick]').count() == 2, 'в «Разных значениях у осмотрщиков» нет выбора из двух значений')
+    msg = oi_accept(t, pg, k)
+    t.ck('выберите' in msg, 'ОИ с невыбранными разными значениями принят: %r' % msg)
     t.ck(pg.evaluate("async ([t, oc, lit]) => { const IR = %s; return (IR.reviewOf(t, oc, lit) || {}).state || ''; }" % IR, [typeId, ocId, lit]) != 'accepted',
          'ОИ принят без выбора разных значений')
-    pg.click('.ir-conf [data-ir-pick$="|%s"]' % B)
-    msg_has(t, 'принят', 'выбор значения после приёмки у всех не принял ОИ')
-    res = pg.evaluate("""async ([t, oc, lit, key]) => { const IR = %s; const S = await import('./app/kernel/fieldSchema.js');
-      return { rv: (IR.reviewOf(t, oc, lit) || {}).state, sum: S.getValue(IR.peekResults(t, oc).assets[lit], key) }; }""" % IR, [typeId, ocId, lit, key])
-    t.ck(res == {'rv': 'accepted', 'sum': 'Значение Б'}, 'после выбора ОИ не принят или в сводке не выбранное значение: %s' % res)
+    section(pg, k).locator('[data-cr-pick$="|%s"]' % B).click()
+    t.wait_until("([k, b]) => !!document.querySelector('#drawerNotes [data-cr-pick$=\"|' + b + '\"].btn-primary')", [k, B])
+    msg = oi_accept(t, pg, k)
+    res = pg.evaluate("""async ([t, oc, lit, key, a, b]) => { const IR = %s; const S = await import('./app/kernel/fieldSchema.js');
+      return { rv: (IR.reviewOf(t, oc, lit) || {}).state, sum: S.getValue(IR.peekResults(t, oc).assets[lit], key),
+        a: (IR.reviewOf(t, oc, lit, a) || {}).state, b: (IR.reviewOf(t, oc, lit, b) || {}).state }; }""" % IR, [typeId, ocId, lit, key, A, B])
+    t.ck(res == {'rv': 'accepted', 'sum': 'Значение Б', 'a': 'accepted', 'b': 'accepted'},
+         'после выбора ОИ не принят у обоих или в сводке не выбранное значение: %s · %r' % (res, msg))
 
     # --- Не вносивший приёмку не держит ---
     if info['other']:
-        pg.click('[data-ir-sel="%s"]' % info['other'])
-        t.wait_for('.ir-team')
-        pg.click('[data-ir-accept]')
+        k2 = '%s|%s|%s' % (typeId, ocId, info['other'])
+        open_section(t, k2)
+        msg = oi_accept(t, pg, k2)
         t.ck(t.wait_until("async ([t, oc, oi]) => ((%s).reviewOf(t, oc, oi) || {}).state === 'accepted'" % IR, [typeId, ocId, info['other']]),
-             'ОИ, по которому вносил один осмотрщик, ждёт второго: %r' % pg.evaluate(MSG))
+             'ОИ, по которому вносил один осмотрщик, ждёт второго: %r' % msg)
+    close_review(t)
