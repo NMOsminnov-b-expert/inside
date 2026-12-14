@@ -12,7 +12,7 @@
 import { esc } from '../../kernel/dom.js';
 import { fmtEni } from '../../kernel/fmt.js';
 import { build } from '../../kernel/router.js';
-import { assign, unassign, isLive, eventsOf, deadlineOf, workdayOf, inventoryHolders, coversOi, firedOn, profileOf } from '../../kernel/inspections.js';
+import { assign, unassign, isLive, eventsOf, PRIORITIES, priorityOf, priorityPill, inventoryHolders, coversOi, firedOn, profileOf } from '../../kernel/inspections.js';
 import { objectContents, todayIso, stateLabel, EVENT_LABELS, freeOiIds, earlyScopeOf, earlyDrift } from './model.js';
 import { PART_KINDS, partValues, partLabel } from '../../kernel/inventories.js';
 import { earlyOf } from '../../kernel/earlyInspection.js';
@@ -33,20 +33,6 @@ function personSelect(people, value) {
 // днями выбранного прямо в его строке, полный список — одним полем «или
 // другой», затем плановая дата и крайний срок одной строкой. Раньше один и
 // тот же выбор стоял дважды — карточками и полем «Осмотрщик» под ними.
-// Предупреждения о плановой дате — рядом с ней, сохранить можно (решение пользователя 05.11.2026
-// «Предупреждать»): дата в прошлом, позже крайнего срока объекта, день, когда осмотрщик не работает
-// (отсутствие, выходной по графику, уволен — workdayOf).
-function dateWarnings(person, date, targets) {
-  if (!date) return [];
-  const out = [];
-  if (date < todayIso()) out.push('дата в прошлом');
-  const late = (targets || []).map((t) => deadlineOf(t.typeId, t.ocId)).filter((d) => d && d < date);
-  if (late.length === 1 && (targets || []).length === 1) out.push(`позже крайнего срока ${fmtDate(late[0])}`);
-  else if (late.length) out.push(`позже крайнего срока у ${late.length} из ${targets.length} объектов`);
-  if (person) { const w = workdayOf(person, date); if (!w.ok) out.push(`${person}: ${w.reason}`); }
-  return out;
-}
-
 // «Вместе с» — совместный осмотр (запись графа sovmestnyy-osmotr-odin-oc-ili-literu-naznachayut-neskolkim-osmotrschik;
 // ответ пользователя 04.12.2026 «Несколько в одном окне»; «добавить на обьект осмотрщика уже после назначения»): ещё
 // осмотрщики на тот же состав ОИ, каждому — своё назначение. У действующего назначения — добавить осмотрщика к нему.
@@ -62,21 +48,30 @@ function coHTML(people, person, co, listed = false) {
     ${co.length ? '<p class="ip-hint">Каждому — своё назначение; состав — ниже, у каждого свой.</p>' : ''}</div>`;
 }
 
-function whoWhen(people, person, date, plan, targets = [], co = null) {
-  const warns = dateWarnings(person, date, targets);
+// Приоритет осмотра и крайний срок — вместо плановой даты (решение пользователя 14.12.2026, запись графа
+// prioritet-osmotra-vmesto-planovoy-daty-5-urovney-stavit-regional-po-ka): день выезда выбирает осмотрщик. Приоритет —
+// у каждого ОЦ; при нескольких объектах — «не менять» по умолчанию, иначе один уровень всем.
+function prioField(targets, prio) {
+  const many = targets.length > 1;
+  const cur = prio !== undefined ? String(prio) : many ? '' : String(priorityOf(targets[0].typeId, targets[0].ocId));
+  return `<div class="field ip-f-prio"><label for="ip-f-prio">${many ? 'Приоритет для всех' : 'Приоритет'}</label>
+    <select class="select" id="ip-f-prio" data-ip-f-prio>${many ? `<option value=""${cur ? '' : ' selected'}>— не менять —</option>` : ''}
+      ${PRIORITIES.map((p) => `<option value="${p.level}"${cur === String(p.level) ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>`;
+}
+
+function whoWhen(people, person, plan, targets = [], co = null, prio) {
   return `<section class="ip-sec ip-sec-who"><h3>Кто поедет</h3>
     ${plan ? plan.top : ''}
     ${plan ? `<input type="hidden" id="ip-f-person" data-ip-f-person value="${esc(person || '')}">`
     : `<div class="field ip-f-other"><label for="ip-f-person">Осмотрщик<span class="req">*</span></label>${personSelect(people, person)}</div>`}
     ${co ? coHTML(people, person, co, !!plan) : ''}
   </section>
-  <section class="ip-sec"><h3>Когда</h3>
+  <section class="ip-sec"><h3>Приоритет и срок</h3>
     <div class="ip-f-row">
-      <div class="field ip-f-date"><label for="ip-f-date">Плановая дата</label>
-        <input class="input" type="date" id="ip-f-date" data-ip-f-date min="${todayIso()}" value="${esc(date || '')}"${warns.length ? ' aria-describedby="ip-f-date-warn"' : ''}></div>
+      ${targets.length ? prioField(targets, prio) : '<div></div>'}
       ${plan ? plan.deadline : '<div></div>'}
     </div>
-    ${warns.length ? `<p class="ip-date-warn" id="ip-f-date-warn" role="status" data-ip-date-warn>${warns.map((w) => `<span>${esc(w)}</span>`).join('')}</p>` : ''}
+    <p class="ip-hint">День выезда выбирает осмотрщик.</p>
   </section>`;
 }
 
@@ -219,7 +214,7 @@ function coSetsHTML(co, main, items) {
 // target — { typeId, ocId, title, sub, eni }; targets — для нескольких;
 // prev — действующее назначение.
 // plan — вставки планирования (inspections.js planHTML): «Кого назначить»,
-// полоса доступности, срок, контакты на месте; date — выбранная плановая дата.
+// срок, контакты на месте; prio — выбранный в панели приоритет (черновик).
 // Цель назначения (пользователь 08.12.2026: «Осмотрщиков к слову бывает отправляют чисто за документами в ОЦ»): осмотр
 // или выезд за документами — тогда без выбора ОИ и описей; строки запроса ЦОД — блоком ниже, регионал их дописывает.
 function purposeHTML(purpose) {
@@ -227,7 +222,7 @@ function purposeHTML(purpose) {
   return `<section class="ip-sec"><h3 id="ip-purpose-h">Цель</h3><div class="ip-segf" role="radiogroup" aria-labelledby="ip-purpose-h">${b('', 'Осмотр')}${b('docs', 'Документы')}</div></section>`;
 }
 
-export function paneHTML({ mode, people, person, date = '', target, targets = [], prev = null, plan = null, transfer = null, layout = null, co = [], purpose = '' }) {
+export function paneHTML({ mode, people, person, target, targets = [], prev = null, plan = null, transfer = null, co = [], purpose = '', prio }) {
   const docsTrip = purpose === 'docs';
   if (mode === 'none') {
     return `<aside class="ip-pane ip-pane-none" aria-label="Назначение"><div class="ip-pane-body"><p class="ip-hint">Выберите объект в списке.</p></div></aside>`;
@@ -240,14 +235,11 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
         <p class="ip-pane-sub">Документы у каждого — по умолчанию: технический паспорт, кадастровый и ситуационный планы.</p></header>
       <div class="ip-pane-body">
         ${purposeHTML(purpose)}
-        ${whoWhen(people, person, date, plan, targets, co)}
+        ${whoWhen(people, person, plan, targets, co, prio)}
         <section class="ip-sec">
-          <div class="ip-sec-head"><h3>Объекты${layout ? ' по дням' : ''}</h3>${layout ? '<button type="button" class="btn btn-ghost btn-sm" data-ip-relayout>Разложить заново</button>' : ''}</div>
-          ${layout ? '<p class="ip-hint">День каждому объекту — по норме, дороге от дома и уже назначенному; правится в строке. Пустая дата — общая плановая дата выше.</p>' : ''}
-          <ul class="ip-picked ${layout ? 'ip-picked-days' : ''}">${targets.map((t) => { const k = t.typeId + '|' + t.ocId; return `<li><span class="ell">${esc(t.title)}</span>
-            ${layout ? `<input class="input" type="date" data-ip-lay="${esc(k)}" value="${esc(layout[k] || '')}" aria-label="День: ${esc(t.title)}">` : ''}
+          <div class="ip-sec-head"><h3>Объекты</h3></div>
+          <ul class="ip-picked">${targets.map((t) => { const k = t.typeId + '|' + t.ocId; return `<li><span class="ell">${esc(t.title)}</span>${priorityPill(priorityOf(t.typeId, t.ocId))}
             <button class="ip-x" data-ip-unpick="${esc(k)}" aria-label="Убрать из выбора" title="Убрать из выбора">×</button></li>`; }).join('')}</ul>
-          ${layout && targets.some((t) => !layout[t.typeId + '|' + t.ocId]) ? '<p class="ip-date-warn" role="status"><span>Не поместились в ближайшие рабочие дни — укажите день сами.</span></p>' : ''}
         </section>
         ${docsTrip ? targets.map((t) => docReqHTML(t, true, true)).join('') : `<section class="ip-sec"><h3 class="ip-set-h">${co.length ? `<i class="h0" aria-hidden="true"></i>${esc(person || 'Выбранный осмотрщик')}` : 'Состав'}</h3>
           ${setHTML('', items, null, 0)}</section>
@@ -310,7 +302,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
     <div class="ip-pane-body">
       ${c.inv ? '' : parcelsHTML(c.rec)}
       ${c.inv ? '' : purposeHTML(purpose)}
-      ${whoWhen(people, (prev && prev.person) || person, date || (prev && prev.plannedAt), plan, [target], c.inv ? null : co)}
+      ${whoWhen(people, (prev && prev.person) || person, plan, [target], c.inv ? null : co, prio)}
       ${c.inv ? '' : docReqHTML(target, docsTrip)}
       ${docsTrip ? '' : `${coList.length ? `<h3 class="ip-set-h ip-set-h-main"><i class="h0" aria-hidden="true"></i>${esc(main || 'Выбранный осмотрщик')}</h3>` : ''}
       ${contentsHTML(c, pick, prev, `§${target.typeId}|${target.ocId}`)}
@@ -385,33 +377,30 @@ export function submitPane(root, { targets, prev, purpose = '' }) {
       inventories: [...box.querySelectorAll('[data-ip-f-inv]:checked')].map((x) => x.dataset.ipFInv), invParts: invPartsOf(box) };
   };
   const common = {
-    plannedAt: $('[data-ip-f-date]') ? $('[data-ip-f-date]').value : '',
     note: $('[data-ip-f-note]') ? $('[data-ip-f-note]').value.trim() : '',
   };
   // Сначала весь состав и его проверка — ни одного назначения, пока где-то не отмечено нужное.
   const plan = [];
   for (const t of targets) {
-    // День из раскладки по дням (пачка): своя дата строки, пустая — общая плановая дата.
-    const day = (root.querySelector(`[data-ip-lay="${CSS.escape(t.typeId + '|' + t.ocId)}"]`) || {}).value || common.plannedAt;
     // Выезд за документами — без ОИ, описей и документов для осмотра: строки запроса ЦОД приходят осмотрщику сами.
     const mine = docsTrip ? { oiIds: [], docs: [], inventories: [], invParts: {} } : read('', t);
     if (mine.error) return mine;
-    plan.push({ t, who: person, day, set: mine, prevId: prev ? prev.id : '' });
+    plan.push({ t, who: person, set: mine, prevId: prev ? prev.id : '' });
     for (const p of co) {
       const same = root.querySelector(`[data-ip-same="${CSS.escape(p)}"]`);
       const set = docsTrip || !same || same.checked ? mine : read(p, t);
       if (set.error) return set;
-      plan.push({ t, who: p, day, set, prevId: '' });
+      plan.push({ t, who: p, set, prevId: '' });
     }
   }
-  // Уволенного на день с даты увольнения не назначить (пользователь 07.12.2026).
-  const off = plan.find((x) => firedOn(x.who, x.day || todayIso()));
+  // Уволенного с даты увольнения не назначить (пользователь 07.12.2026); день выезда выбирает осмотрщик — проверка на сегодня.
+  const off = plan.find((x) => firedOn(x.who, todayIso()));
   if (off) {
     const fd = profileOf(off.who).firedDate;
-    return { error: `${off.who}: уволен${fd ? ` с ${fmtDate(fd)}` : ''} — назначить на ${off.day ? fmtDate(off.day) : 'сегодня'} нельзя` };
+    return { error: `${off.who}: уволен${fd ? ` с ${fmtDate(fd)}` : ''} — назначить нельзя` };
   }
-  const made = plan.map(({ t, who, day, set, prevId }) => assign({
-    person: who, note: common.note, plannedAt: day, typeId: t.typeId, ocId: t.ocId,
+  const made = plan.map(({ t, who, set, prevId }) => assign({
+    person: who, note: common.note, typeId: t.typeId, ocId: t.ocId,
     oiIds: [...set.oiIds], docs: set.docs ? [...set.docs] : undefined, inventories: [...set.inventories], invParts: { ...set.invParts }, prevId, purpose,
   })).filter(Boolean);
   return { made, person, co };

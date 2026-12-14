@@ -278,9 +278,14 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
   demoInventoryRounds(assignments, recs);
   const { reports, profiles } = demoReports(names, assignments, recs, today, rnd);
   const deadlines = demoAssignDetails(names, assignments, recs, profiles, today, me);
+  // Приоритеты осмотра (решение пользователя 14.12.2026): у части объектов — разные уровни, без генератора случайных чисел.
+  const LV = [3, 2, 1, 3, 4, 2, 5, 3];
+  const priorities = [...new Set([...assignments.map((a) => a.typeId + '|' + a.ocId), ...recs.filter((r) => r.status === READY).map((r) => r.typeId + '|' + r.ocId)])]
+    .map((id, j) => ({ id, level: LV[j % LV.length], by: 'Региональный менеджер (демо)', at: new Date(today).toISOString(), demo: true }))
+    .filter((x) => x.level !== 3);
   // После увольнения (demoAssignDetails): описи — только на осмотры до его даты.
   demoMyInventories(assignments, recs, me, ((profiles.find((p) => p.id === me) || {}).firedDate) || '');
-  return { resultsVer: DEMO_RESULTS_VER, assignments, results, events, reports, profiles, activities: demoActivities(names, assignments, today), cadastre: demoCadastre(names, recs, today, me, assignments), plans: demoPlans(names, assignments, recs, today), deadlines };
+  return { resultsVer: DEMO_RESULTS_VER, assignments, results, events, reports, profiles, activities: demoActivities(names, assignments, today), cadastre: demoCadastre(names, recs, today, me, assignments), plans: demoPlans(names, assignments, recs, today), deadlines, priorities };
 }
 
 // Описи на осмотре (пользователь 04.12.2026: «добавь тестовые описи и от них в том числе и оборудование.

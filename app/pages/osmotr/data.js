@@ -9,7 +9,7 @@
 import { foldEniList } from '../../kernel/eniFold.js';
 import { recParcels, putParcelGeo, parcelFacts as geoRows } from '../../kernel/eniParcels.js';
 import { getType } from '../../kernel/registry.js';
-import { assignmentsOfPerson, coversOi, deadlineOf, inventoryHolders, isDocsTrip } from '../../kernel/inspections.js';
+import { assignmentsOfPerson, coversOi, deadlineOf, priorityOf, inventoryHolders, isDocsTrip } from '../../kernel/inspections.js';
 import { reviewOf, resultsOf } from '../../kernel/inspectionResults.js';
 import { inventoryById, inPart, partLabel } from '../../kernel/inventories.js';
 import { geoByEni, centerOf, featuresInBox, dashed } from '../../kernel/cadastreGeo.js';
@@ -265,6 +265,8 @@ export function myObjects(person) {
     out.push({
       id: key, typeId, ocId, entity, typeLabel: t ? t.manifest.label : typeId === INV_TYPE ? 'Опись' : '', title: titleOf(rec, ocId),
       state, plannedAt: list.map((a) => a.plannedAt).filter(Boolean).sort()[0] || '', deadline: deadlineOf(typeId, ocId) || '',
+      // Приоритет осмотра — ставит регионал (решение пользователя 14.12.2026).
+      priority: priorityOf(typeId, ocId),
       note: list.map((a) => a.note).filter(Boolean).join('\n'), by: list[0].by || '',
       // ЕНИ — назначенных ОИ (решение пользователя 05.11.2026 «Только назначенных ОИ»), объект целиком — всех.
       eni: foldEniList(ois.map((x) => x.eni).filter(Boolean)) || rec.eni || '', address: (p0 && p0.address) || rec.address || '', institution: [rec.institution, rec.podved].filter(Boolean).join(' · '),
@@ -293,9 +295,11 @@ export function myObjects(person) {
         .map(({ id, kind, title, folder, items }) => ({ id, kind, title, folder, count: items.length })),
     });
   });
-  // Незаконченное — первым, в нём ближайшее: плановая дата, затем срок.
+  // Незаконченное — первым, в нём — по приоритету осмотра (решение пользователя 14.12.2026), затем крайний срок
+  // и выбранный осмотрщиком день.
   const rank = (x) => (x.state === 'done' ? 1 : 0);
-  return out.sort((a, b) => rank(a) - rank(b) || (a.plannedAt || '9').localeCompare(b.plannedAt || '9') || (a.deadline || '9').localeCompare(b.deadline || '9'));
+  return out.sort((a, b) => rank(a) - rank(b) || a.priority - b.priority || (a.deadline || '9').localeCompare(b.deadline || '9')
+    || (a.plannedAt || '9').localeCompare(b.plannedAt || '9'));
 }
 
 // Документы записи с постоянными номерами: свои — «doc-<i>», ОИ — «<ОИ>:doc-<i>», если у документа нет id.

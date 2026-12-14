@@ -4,7 +4,8 @@
 Что ловит сценарий:
   * пункт меню «Осмотры» у роли, отличной от осмотрщика, не ведёт на панель,
     а у осмотрщика не ведёт на его экран;
-  * панель назначения: при открытии пуста или открыта модальным окном
+  * панель назначения: осталась «Плановая дата» или приоритет не доходит до назначения (14.12.2026);
+    при открытии пуста или открыта модальным окном
     (замечание пользователя 12.10.2026 «Зачем опять модалки?»); без
     осмотрщика назначение проходит молча; перечень ОИ виден при «Объект
     целиком»; назначение на выбранные ОИ не запоминает их; две отметки
@@ -15,7 +16,7 @@
     переживают перезагрузку;
   * страница вбок прокручивается или в консоли ошибки.
 """
-from ip_plan import open_pane
+from ip_plan import open_pane, pick_person
 
 NAME = 'панель осмотров'
 
@@ -92,29 +93,20 @@ def run(t):
         t.ck(pg.locator('.ip-oi').is_visible(), 'перечень ОИ не открылся')
         first_oi = pg.locator('[data-ip-f-oi]').first.get_attribute('data-ip-f-oi')
         pg.locator('[data-ip-f-oi]').first.check()
-    person = pg.eval_on_selector('[data-ip-f-person]', "s => s.options[1].value")
-    pg.select_option('[data-ip-f-person]', person)
-    # Предупреждения о плановой дате (решение пользователя 05.11.2026 «Предупреждать»): в прошлом,
-    # позже крайнего срока, осмотрщик в отсутствии — рядом с датой, сохранить можно.
-    warn = "() => (document.querySelector('[data-ip-date-warn]') || {}).innerText || ''"
-    def set_date(v):
-        pg.fill('[data-ip-f-date]', v)
-        pg.dispatch_event('[data-ip-f-date]', 'change')
-    set_date('2020-01-15')
-    t.ck(t.wait_until("() => /дата в прошлом/.test((document.querySelector('[data-ip-date-warn]') || {}).innerText || '')"), 'нет предупреждения о дате в прошлом: %r' % pg.evaluate(warn))
-    ab = pg.evaluate("async ([k, p]) => { const m = await import('./app/kernel/inspections.js'); m.setDeadline([k], '2099-01-10'); return m.addAbsence(p, { kind: 'vacation', from: '2099-01-15' }).id; }", [key, person])
-    set_date('2099-01-15')
-    t.ck(t.wait_until("() => /позже крайнего срока 10\.01\.2099/.test((document.querySelector('[data-ip-date-warn]') || {}).innerText || '')"), 'нет предупреждения «позже крайнего срока»: %r' % pg.evaluate(warn))
-    t.ck(t.wait_until("(p) => ((document.querySelector('[data-ip-date-warn]') || {}).innerText || '').includes(p + ':')", person), 'нет предупреждения об отсутствии осмотрщика: %r' % pg.evaluate(warn))
-    pg.evaluate("async ([k, p, id]) => { const m = await import('./app/kernel/inspections.js'); m.setDeadline([k], ''); m.removeAbsence(p, id); }", [key, person, ab])
-    set_date('2099-01-15')
-    t.ck(t.wait_until("() => !document.querySelector('[data-ip-date-warn]')"), 'предупреждение осталось при допустимой дате: %r' % pg.evaluate(warn))
+    # Осмотрщик — первый из подбора «Кого назначить» (или из списка, если подбора нет).
+    t.wait_for('[data-ip-pick-person], select[data-ip-f-person]')
+    person = (pg.get_attribute('[data-ip-pick-person]', 'data-ip-pick-person') if pg.locator('[data-ip-pick-person]').count()
+              else pg.eval_on_selector('select[data-ip-f-person]', "s => s.options[1].value"))
+    pick_person(t, pg, person)
+    # Дня выезда регионал не ставит (14.12.2026): в панели приоритет и крайний срок, день выбирает осмотрщик.
+    t.ck(pg.locator('.ip-pane [data-ip-f-date]').count() == 0, 'в панели осталась «Плановая дата»')
+    pg.select_option('[data-ip-f-prio]', '4')
     pg.click('[data-ip-f-ok]')
     t.wait_until("(k) => !document.querySelector('[data-ip-row=\"' + k + '\"]')", key)
 
     got = pg.evaluate("""async (k) => { const [typeId, ocId] = k.split('|'); const m = await import('./app/kernel/inspections.js');
-      const a = m.assignmentsOf(typeId, ocId)[0]; return a ? { person: a.person, oi: a.oiIds, date: a.plannedAt } : null; }""", key)
-    t.ck(got and got['person'] == person and got['date'] == '2099-01-15', 'назначение из панели не записалось: %s' % got)
+      const a = m.assignmentsOf(typeId, ocId)[0]; return a ? { person: a.person, oi: a.oiIds, date: a.plannedAt || '', prio: m.priorityOf(typeId, ocId) } : null; }""", key)
+    t.ck(got and got['person'] == person and got['date'] == '' and got['prio'] == 4, 'назначение из панели не записалось (осмотрщик, без дня, «Низкий»): %s' % got)
     if has_oi and got:
         t.ck(got['oi'] == [first_oi], 'назначение не запомнило выбранный ОИ: %s' % got)
     t.ck(pg.locator('[data-ip-row="%s"]' % key).count() == 0, 'назначенный объект остался в «К назначению»')
@@ -192,7 +184,8 @@ def run(t):
     pg.fill('[data-ip-dl-date]', pg.evaluate("() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }"))
     pg.click('[data-ip-dl-set]')
     t.ck(t.wait_for('tr[data-ip-row="%s"] .ip-due.due-hot' % first), 'срок на сегодня не показан как горящий')
-    t.ck(pg.locator('.ip-facets [data-ip-ff="due"][data-ip-fv="hot"]').count() == 1, 'в фильтрах нет «Горящие»')
+    # Отбора «Горящие» нет (пользователь 07.12.2026: «Горящие убираем»).
+    t.ck(pg.locator('.ip-facets [data-ip-ff="due"][data-ip-fv="hot"]').count() == 0, 'в фильтрах остались «Горящие»')
     pg.click('[data-ip-bulk-clear]')
 
     # «Назначено»: список сотрудников (держит любое их число), у выбранного —
@@ -284,10 +277,10 @@ def run(t):
     open_pane(t, pg)
     # Ждать все три поля разом: переход перерисовывает раздел, и одно поле
     # успевало найтись в прежней отрисовке (сценарий падал через раз).
-    t.wait_until("() => ['.ip-pane .pick-btn', '.ip-pane [data-ip-f-date]', '.ip-pane [data-ip-f-note]'].every((s) => document.querySelector(s))")
-    look = pg.evaluate("""() => ['.ip-pane .pick-btn', '.ip-pane [data-ip-f-date]', '.ip-pane [data-ip-f-note]'].map((s) => {
+    t.wait_until("() => ['.ip-pane .pick-btn', '.ip-pane .ip-f-prio .pick-btn', '.ip-pane [data-ip-f-note]'].every((s) => document.querySelector(s))")
+    look = pg.evaluate("""() => ['.ip-pane .pick-btn', '.ip-pane .ip-f-prio .pick-btn', '.ip-pane [data-ip-f-note]'].map((s) => {
       const el = document.querySelector(s); if (!el) return 'нет ' + s; const st = getComputedStyle(el); return [st.borderTopColor, st.borderTopLeftRadius, st.borderTopWidth]; })""")
-    t.ck(look[0] == look[1] == look[2], 'поля панели оформлены по-разному (список, дата, комментарий): %s' % look)
+    t.ck(look[0] == look[1] == look[2], 'поля панели оформлены по-разному (список, приоритет, комментарий): %s' % look)
 
     # --- выезды, статистика, контакты, области ---------------------------------------
     # Просьбы пользователя 12.10.2026: «не вижу… графиков с демо данными»; «график
@@ -413,12 +406,14 @@ def run(t):
     soon = pg.evaluate("() => { const d = new Date(); d.setDate(d.getDate() + 5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }")
     pg.fill('[data-ip-c="poaUntil"]', soon)
     pg.fill('[data-ip-c="birthDate"]', '1990-04-01')
-    pg.locator('.ip-segf label:has([data-ip-c-radio="cadastre"][value="1"])').click()
+    has_cad = pg.locator('[data-ip-c-radio="cadastre"]').count() > 0
+    if has_cad:  # поле — только при включённом кадастре (CAD_KADASTR_ON)
+        pg.locator('.ip-segf label:has([data-ip-c-radio="cadastre"][value="1"])').click()
     pg.click('[data-ip-c-save]')
     t.ck(t.wait_until(r"() => /доверенность: \d+ дн\./.test(document.querySelector('.ip-card-contacts')?.innerText || '')"),
          'срок доверенности через 5 дней не предупреждает в шапке')
     saved = pg.evaluate("async (w) => { const p = (await import('./app/kernel/inspections.js')).profileOf(w); return [p.birthDate, p.cadastre, Object.values(p.custom)[0]]; }", who)
-    t.ck(saved == ['1990-04-01', True, 'M'], 'профиль сохранён не полностью: %s' % saved)
+    t.ck(saved == ['1990-04-01', True if has_cad else saved[1], 'M'], 'профиль сохранён не полностью: %s' % saved)
     pg.click('[data-ip-ptab="car"]')
     pg.fill('[data-ip-car="make"]', 'Toyota Corolla')
     pg.fill('[data-ip-car="consumption"]', '8')
@@ -430,7 +425,7 @@ def run(t):
 
     # фильтр по областям — по указанной в профиле (Баткен: там демо-осмотрщиков
     # нет, и после отметки в фильтре остаётся один человек)
-    t.ck(pg.evaluate("() => [...document.querySelectorAll('[data-ip-region] option')].some((o) => o.textContent === 'Баткен')"),
+    t.ck(pg.evaluate("() => [...document.querySelectorAll('[data-ip-region] option')].some((o) => o.value === 'Баткен')"),
          'область из профиля не попала в фильтр областей')
     pg.select_option('[data-ip-region]', 'Баткен')
     t.ck(t.wait_until("(w) => { const ns = [...document.querySelectorAll('.ip-person-main[data-ip-person]')].map((b) => b.dataset.ipPerson).filter(Boolean); return ns.length === 1 && ns[0] === w; }", who),

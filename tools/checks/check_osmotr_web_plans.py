@@ -6,9 +6,11 @@
   * в «Планах» не 28 дней вперёд; выезд дня не в своём дне; нет области из плана месяца; нет отсутствия;
     выходной не помечен «Нерабочий»;
   * просроченный выезд не в «Не сделано раньше»;
-  * задача без даты не в «Без даты»; «Взять на день» берёт только на сегодня, а не на выбранный день из 28;
+  * задача без дня не в «День не выбран»; «Взять на день» берёт только на сегодня, а не на выбранный день из 28;
     взятое не уходит в назначение (plannedAt) и не попадает в свой день;
-  * на «Сегодня» нет строки «Без даты» или она не ведёт к разделу;
+  * на «Сегодня» нет строки «День не выбран» или она не ведёт к разделу;
+  * (с 14.12.2026, приоритет вместо плановой даты) у задачи нет значка приоритета, приоритет регионала
+    не доходит до осмотрщика, «День не выбран» не упорядочен по приоритету;
   * на 360 пикселях «Планы» прокручиваются вбок.
 """
 import datetime
@@ -29,7 +31,7 @@ def run(t):
     use_cadastre_fixture(pg)
     pg.set_viewport_size({'width': 400, 'height': 860})
     t.open('#/osmotr', wait='.om-app[data-v="today"]')
-    # Данные: один выезд — без даты, другой — вчера (просрочен), третий — через 3 дня; план и отсутствие.
+    # Данные: один выезд — без дня, другой — вчера (просрочен), третий — через 3 дня; план и отсутствие.
     setup = pg.evaluate("""async ([late, d3, d5]) => {
       const k = await import('./app/kernel/inspections.js'); const s = (await import('./app/kernel/session.js')).session.state;
       const objs = (await import('./app/pages/osmotr/data.js')).myObjects(s.person).filter((o) => o.state !== 'done' && !o.removed);
@@ -44,11 +46,18 @@ def run(t):
         return
     nod, late, later = setup
 
-    t.ck(t.wait_until("() => [...document.querySelectorAll('.om-row')].some((r) => r.textContent.includes('Без даты'))"), 'на «Сегодня» нет строки «Без даты»')
-    pg.locator('.om-row', has_text='Без даты').click()
-    t.ck(t.wait_until("() => /v=plans/.test(location.hash) && !!document.querySelector('#om-nodate')"), '«Без даты» не ведёт в «Планы»')
+    # Приоритет ставит регионал (kernel setPriority) — у осмотрщика значок словом.
+    pg.evaluate("async ([tp, oc]) => { const k = await import('./app/kernel/inspections.js'); k.setPriority([tp + '|' + oc], 1); }", [nod['typeId'], nod['ocId']])
+    t.ck(t.wait_until("() => [...document.querySelectorAll('.om-row')].some((r) => r.textContent.includes('День не выбран'))"), 'на «Сегодня» нет строки «День не выбран»')
+    pg.locator('.om-row', has_text='День не выбран').click()
+    t.ck(t.wait_until("() => /v=plans/.test(location.hash) && !!document.querySelector('#om-nodate')"), '«День не выбран» не ведёт в «Планы»')
     t.ck(t.wait_until("() => { const r = document.querySelector('#om-nodate').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }"),
-         '«Без даты» с «Сегодня» не прокручивает к разделу')
+         '«День не выбран» с «Сегодня» не прокручивает к разделу')
+    prio = pg.evaluate("(id) => { const a = document.querySelector('[data-take=\"' + id + '\"]'); const r = a && a.closest('.om-group') && [...a.closest('.om-group').children].find((x) => x.contains(a));"
+                       " const p = r && r.querySelector('.pill-prio'); return p ? p.textContent : ''; }", nod['id'])
+    t.ck(prio == 'Срочно', 'у задачи без дня не «Срочно» после приоритета регионала: %r' % prio)
+    order = pg.evaluate("() => [...document.querySelectorAll('#om-nodate + .om-group .pill-prio')].map((p) => Number(p.dataset.p))")
+    t.ck(order and order == sorted(order), '«День не выбран» не по приоритету: %s' % order)
 
     t.ck(pg.locator('.om-day').count() == 28, 'в «Планах» не 28 дней: %d' % pg.locator('.om-day').count())
     day3 = pg.locator('.om-day[data-day="%s"]' % iso(3))
@@ -63,7 +72,7 @@ def run(t):
 
     # Взять на день: не сегодня, а через 2 дня.
     btn = pg.locator('[data-take="%s"]' % nod['id'])
-    t.ck(btn.count() == 1, 'у задачи без даты нет «Взять на день»')
+    t.ck(btn.count() == 1, 'у задачи без дня нет «Взять на день»')
     btn.click()
     t.wait_for('[data-take-form]')
     t.ck(pg.locator('[data-take-form] input[name=day]').count() == 28, 'выбор дня — не из 28 дней')
@@ -75,7 +84,7 @@ def run(t):
          'взятое на день не ушло в назначение')
     t.ck(t.wait_until("([d, id]) => !!document.querySelector('.om-day[data-day=\"' + d + '\"] a[href*=\"' + encodeURIComponent(id) + '\"]')", [iso(2), nod['id']]),
          'взятое не появилось в своём дне')
-    t.ck(pg.locator('[data-take="%s"]' % nod['id']).count() == 0, 'взятое осталось в «Без даты»')
+    t.ck(pg.locator('[data-take="%s"]' % nod['id']).count() == 0, 'взятое осталось в «День не выбран»')
 
     pg.set_viewport_size({'width': 360, 'height': 780})
     t.open('#/osmotr?v=plans', wait='.om-days')

@@ -25,7 +25,7 @@ import { session, seesInspectors } from '../../kernel/session.js';
 import { persistView } from '../../kernel/viewState.js';
 import {
   allAssignments, profileOf, saveProfile, addAbsence, removeAbsence, restoreAbsence, absenceKinds, absenceLabel, WEEKDAYS, whatsappLink, absenceOn, dayReport, moveRequests, decideMove, movesDecidedOn, canUndoMove, undoMove,
-  deadlineOf, setDeadline, reassignMany, moveDateMany, unassignMany, restoreMany, stallOf, workdayOf,
+  deadlineOf, setDeadline, priorityOf, priorityPill, setPriority, PRIORITIES, reassignMany, moveDateMany, unassignMany, restoreMany, stallOf, workdayOf,
   FIELD_KINDS, allCustomFields, addCustomField, removeCustomField, restoreCustomField, poaDaysLeft, reportTime, profileNames,
   addActivity, removeActivity, activitiesOn, eventsOf, activityKind, carFuels, handReasons, setHandReasons,
   planOf, setPlan, assign, transferOi, isLive,
@@ -55,7 +55,7 @@ import { tabelSheet, tabelFile, monthPeriod, tabelData, tripCell, MARKS, TRIP, T
 // Дата ГГГГ-ММ-ДД → ДД.ММ.ГГГГ — строки периода в выгрузках.
 const ddmmY = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('.') : '');
 import { detailHTML } from './detail.js';
-import { parseGps, dayRoute, dayLoad, factNorms, homeOf, NORM_KINDS, normOf, setNorm, measuredNorms, effectiveNorm, FACT_MIN, loadOcRecord, gpsOfObject, recommendAssign, layoutBatch, osrmKm, dayPoints } from './route.js';
+import { parseGps, dayRoute, dayLoad, factNorms, homeOf, NORM_KINDS, normOf, setNorm, measuredNorms, effectiveNorm, FACT_MIN, loadOcRecord, gpsOfObject, recommendAssign, osrmKm, dayPoints } from './route.js';
 import { loadMapLibre, createMap, hoverTip, emptyFC, ownParcelsGL } from '../../kernel/mapgl.js';
 import { attachCadastreGL } from '../../kernel/cadastreLayersGL.js';
 import { notifications, NOTE_KINDS, noteKind } from './notify.js';
@@ -301,9 +301,9 @@ export function mountInspections(host) {
         ${c.done ? `<i class="k-done" style="width:${pc(c.done)}"></i>` : ''}${c.live ? `<i class="k-plan" style="width:${pc(c.live)}"></i>` : ''}</span>
       <span class="ip-cov-t">${c.state === 'none' ? `${c.total}` : `своб. ${c.free} из ${c.total}`}</span></span>`;
   }
-  const dueCell = (s) => (s.deadline
-    ? `<span class="ip-due due-${s.due}" title="Крайний срок осмотра">${esc(fmtDate(s.deadline))}</span>`
-    : '<span class="ip-muted">—</span>');
+  // Приоритет осмотра и под ним крайний срок (приоритет вместо плановой даты — решение пользователя 14.12.2026).
+  const dueCell = (s) => `<span class="ip-prio-cell">${priorityPill(s.prio)}${s.deadline
+    ? `<span class="ip-due due-${s.due}" title="Крайний срок осмотра">${esc(fmtDate(s.deadline))}</span>` : ''}</span>`;
 
   // --- гибкие отборы (решение пользователя 13.10.2026; запись графа
   // gibkie-otbory-fasety-diapazony-nabory) ---------------------------------
@@ -442,7 +442,7 @@ export function mountInspections(host) {
   const groupKey = (s) => (qGroupOf() === 'inst' ? 'inst:' + (s.institution || '') : s.place);
   const ru = (x, y) => String(x || '').localeCompare(String(y || ''), 'ru');
   const QSORT = {
-    due: (a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'),
+    due: (a, b) => (a.prio || 3) - (b.prio || 3) || (a.deadline || '9999').localeCompare(b.deadline || '9999'),
     addr: (a, b) => ru(a.title, b.title),
     type: (a, b) => ru(a.typeLabel, b.typeLabel),
     inst: (a, b) => ru(a.podved || a.institution, b.podved || b.institution),
@@ -478,11 +478,12 @@ export function mountInspections(host) {
       return {
         place: k, title: name ? (code ? code + '. ' : '') + name : 'Учреждение не указано',
         where: [...new Set(list.map((s) => s.place).filter(Boolean))],
-        rows: list.sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') || String(a.place).localeCompare(String(b.place), 'ru')),
+        rows: list.sort((a, b) => (a.prio || 3) - (b.prio || 3) || (a.deadline || '9999').localeCompare(b.deadline || '9999') || String(a.place).localeCompare(String(b.place), 'ru')),
         free: list.reduce((n, s) => n + s.cov.free, 0),
         nearest: minDue(list),
+        prio: Math.min(...list.map((s) => s.prio || 3)),
       };
-    }).sort((a, b) => a.nearest.localeCompare(b.nearest) || b.free - a.free || a.title.localeCompare(b.title, 'ru'));
+    }).sort((a, b) => a.prio - b.prio || a.nearest.localeCompare(b.nearest) || b.free - a.free || a.title.localeCompare(b.title, 'ru'));
   }
   function queueHTML(rows, total) {
     if (!rows.length) {
@@ -515,7 +516,7 @@ export function mountInspections(host) {
     const flatAllHTML = (ks) => `<input type="checkbox" data-ip-all ${ks.length && ks.every((k) => checked.has(k)) ? 'checked' : ''} aria-label="Отметить показанные" title="Отметить показанные">`;
     return `<div class="icols ip-cols"><div class="ip-scroll"><table class="itbl ip-tbl ip-grouped${wide ? ' ip-wide' : ''}">
       <colgroup><col class="c-check"><col class="c-date"><col class="c-addr">${wide ? '<col class="c-kind"><col class="c-inst"><col class="c-eni">' : ''}<col class="c-docs"><col class="c-cov"><col class="c-x"></colgroup>
-      <thead><tr><th class="c-check">${groups.length === 1 && groups[0].flat ? flatAllHTML(allKeys(groups[0])) : ''}</th>${sortTh('due', 'Срок', 'Крайний срок осмотра', 'num')}
+      <thead><tr><th class="c-check">${groups.length === 1 && groups[0].flat ? flatAllHTML(allKeys(groups[0])) : ''}</th>${sortTh('due', 'Приоритет', 'Приоритет осмотра; ниже — крайний срок', 'num')}
         ${sortTh('addr', 'Объект', wide ? 'Адрес' : 'Адрес; ниже — тип ОЦ, учреждение, ЕНИ')}${wide ? `${sortTh('type', 'Вид', 'Тип ОЦ')}${sortTh('inst', 'Учреждение', 'Учреждение; у описи — подведомственное')}${sortTh('eni', 'ЕНИ', 'ЕНИ объекта и его ОИ')}` : ''}
         ${sortTh('docs', 'Док.', 'Документов у объекта и его ОИ', 'num')}${sortTh('free', 'ОИ', 'Объекты имущества: осмотрено · назначено · свободно')}<th class="c-x"></th></tr></thead>
       ${groups.map((g) => {
@@ -632,7 +633,7 @@ export function mountInspections(host) {
       : objCell(s, [who, s.typeLabel, s.institution, eniOfAssign(a, s)].filter(Boolean).join(' · '), '', !!a.early);
     return `<tr data-ip-row="${esc(a.id)}" draggable="true" class="${inGroup ? 'ip-in-grp' : ''} ${current === a.id ? 'cur' : ''} ${checked.has(a.id) ? 'sel' : ''}" aria-selected="${current === a.id}">
       <td class="c-check"><input type="checkbox" data-ip-acheck="${esc(a.id)}" ${checked.has(a.id) ? 'checked' : ''} aria-label="Отметить"></td>
-      <td class="num ${picks.has('late') ? 'ip-late' : ''}">${esc(fmtDate(a.plannedAt) || '—')}</td>
+      <td class="num"><span class="ip-prio-cell">${priorityPill(priorityOf(a.typeId, a.ocId))}${a.plannedAt ? `<span class="ip-day${picks.has('late') ? ' ip-late' : ''}" title="День выезда, выбранный осмотрщиком">${esc(fmtDate(a.plannedAt).slice(0, 5))}</span>` : ''}</span></td>
       <td>${obj}</td>
       <td>${oiScope(a, s)}</td>
       <td class="num ip-td-docs" title="Выдано осмотрщику: документов ${(a.docs || []).length}, описей ${(a.inventories || []).length}">${(a.docs || []).length + (a.inventories || []).length || '—'}</td>
@@ -707,12 +708,17 @@ export function mountInspections(host) {
     }
     return `${head}<div class="icols ip-cols"><div class="ip-scroll"><table class="itbl ip-tbl ip-grouped${view.planMap ? '' : ' ip-wide'}">
       <colgroup><col class="c-check"><col class="c-date"><col><col class="c-oi"><col class="c-docs"><col class="c-state"></colgroup>
-      <thead><tr><th class="c-check"><input type="checkbox" data-ip-aall ${mine.every((r) => checked.has(r.a.id)) ? 'checked' : ''} aria-label="${one ? 'Отметить все назначения осмотрщика' : 'Отметить все назначения'}" title="${one ? 'Отметить все назначения осмотрщика' : 'Отметить все назначения'}"></th><th class="num" title="Плановая дата осмотра">План</th><th title="Адрес; ниже — тип ОЦ, учреждение, ЕНИ">Объект</th>
+      <thead><tr><th class="c-check"><input type="checkbox" data-ip-aall ${mine.every((r) => checked.has(r.a.id)) ? 'checked' : ''} aria-label="${one ? 'Отметить все назначения осмотрщика' : 'Отметить все назначения'}" title="${one ? 'Отметить все назначения осмотрщика' : 'Отметить все назначения'}"></th><th class="num" title="Приоритет осмотра; ниже — день выезда, выбранный осмотрщиком">Приоритет</th><th title="Адрес; ниже — тип ОЦ, учреждение, ЕНИ">Объект</th>
         <th title="Объекты имущества в назначении">ОИ</th><th class="num" title="Выдано осмотрщику документов и описей">Док.</th><th>Состояние</th></tr></thead>
       ${addrGroups(mine).map(assignedGroupHTML).join('')}
     </table></div></div>`;
   }
 
+  // Приоритет отмеченным: в очереди — объектам, в «Назначено» — объектам отмеченных назначений (дня выезда регионал не
+  // ставит — его выбирает осмотрщик, решение пользователя 14.12.2026).
+  const prioBulk = () => `<span class="ip-bulk-pair"><select class="select" data-ip-pr-level aria-label="Приоритет для отмеченных"><option value="">— приоритет —</option>
+      ${PRIORITIES.map((p) => `<option value="${p.level}">${esc(p.label)}</option>`).join('')}</select>
+      <button class="btn btn-ghost btn-sm" data-ip-pr-set>Поставить приоритет</button></span>`;
   // Строка массовых действий над отмеченными — в полосе инструментов.
   const CLEAR = '<button class="isearch-clear ip-checked-x" data-ip-bulk-clear title="Снять отметки" aria-label="Снять отметки">×</button>';
   function bulkHTML() {
@@ -720,14 +726,14 @@ export function mountInspections(host) {
     if (view.tab === 'queue') {
       return `<span class="ip-bulk2">Отмечено <b>${checked.size}</b>${CLEAR}
         <input class="input" type="date" data-ip-dl-date aria-label="Крайний срок для отмеченных" title="Крайний срок для отмеченных">
-        <button class="btn btn-ghost btn-sm" data-ip-dl-set>Поставить срок</button></span>`;
+        <button class="btn btn-ghost btn-sm" data-ip-dl-set>Поставить срок</button>
+        ${prioBulk()}</span>`;
     }
     return `<div class="ip-bulk-c"><span class="ip-bulk2 ip-bulk-a"><span class="ip-bulk-n">Отмечено <b>${checked.size}</b>${CLEAR}</span>
       <span class="ip-bulk-pair"><select class="select" data-ip-ba-person aria-label="Кому переназначить"><option value="">— кому —</option>
         ${people.filter((p) => !p.fired).map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</select>
       ${bulkBtn('data-ip-ba-reassign', 'reassign', 'Переназначить')}</span>
-      <span class="ip-bulk-pair"><input class="input" type="date" data-ip-ba-date aria-label="Новая плановая дата">
-      ${bulkBtn('data-ip-ba-move', 'move', 'Перенести')}</span>
+      ${prioBulk()}
       ${bulkBtn('data-ip-ba-remove', 'remove', 'Снять назначение', 'ip-bulk-del')}</span></div>`;
   }
 
@@ -879,7 +885,7 @@ export function mountInspections(host) {
             <option value="inst" ${view.qGroup === 'inst' ? 'selected' : ''}>По учреждению</option>
             <option value="none" ${view.qGroup === 'none' ? 'selected' : ''}>Без группировки</option></select>`}
           <select class="select ip-qgroup" data-ip-qsort aria-label="Порядок очереди">
-            ${[['due', 'По сроку'], ['sentNew', 'Направлены позже'], ['sentOld', 'Направлены раньше'], ['area', 'По площади'], ['free', 'По свободным ОИ']]
+            ${[['due', 'По приоритету'], ['sentNew', 'Направлены позже'], ['sentOld', 'Направлены раньше'], ['area', 'По площади'], ['free', 'По свободным ОИ']]
     .concat([['addr', 'По адресу'], ['type', 'По виду'], ['inst', 'По учреждению'], ['eni', 'По ЕНИ'], ['docs', 'По документам']])
     .map(([k, l]) => `<option value="${k}" ${(view.qSort || 'due') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
           ${bulkHTML()}
@@ -2403,13 +2409,8 @@ export function mountInspections(host) {
     if (view.section === 'assign' && view.tab === 'queue' && checked.size > 1) {
       const targets = [...checked.values()].filter(Boolean);
       ensureDraft('many:' + [...checked.keys()].join(','), pre, view.assignDay);
-      // Раскладка по дням — когда осмотрщик выбран; правки дней держатся в draft.lay до смены осмотрщика.
-      if (draft.person && (!draft.lay || draft.layFor !== draft.person || draft.layN !== targets.length)) {
-        draft.lay = Object.fromEntries(layoutBatch(all, draft.person, targets, { from: draft.date || todayD }));
-        draft.layFor = draft.person; draft.layN = targets.length;
-      }
-      return paneHTML({ mode: 'many', people: pickable(draft.person), person: draft.person, date: draft.date, targets, plan: planHTML(targets, false), co: draft.co || [], purpose: draft.purpose,
-        layout: draft.person ? draft.lay : null });
+      // Раскладки по дням нет: день выезда выбирает осмотрщик (решение пользователя 14.12.2026).
+      return paneHTML({ mode: 'many', people: pickable(draft.person), person: draft.person, targets, plan: planHTML(targets, false), co: draft.co || [], purpose: draft.purpose, prio: draft.prio });
     }
     if (view.section === 'assign' && view.tab === 'assigned' && !view.aPerson) return peekHTML();
     const objKey = view.section === 'history' && current.includes('|') ? current : '';
@@ -2418,7 +2419,7 @@ export function mountInspections(host) {
       const t = a && target(a.typeId + '|' + a.ocId);
       if (!t) return paneHTML({ mode: 'none' });
       ensureDraft('a:' + a.id, a.person, a.plannedAt, a.purpose || '');
-      return paneHTML({ mode: 'one', people: pickable(a.person), person: draft.person, date: draft.date, target: { ...t, eni: eniOfAssign(a, all.get(a.typeId + '|' + a.ocId)) }, prev: a, co: draft.co || [], purpose: draft.purpose,
+      return paneHTML({ mode: 'one', people: pickable(a.person), person: draft.person, prio: draft.prio, target: { ...t, eni: eniOfAssign(a, all.get(a.typeId + '|' + a.ocId)) }, prev: a, co: draft.co || [], purpose: draft.purpose,
         transfer: tsPass && tsPass.assignId === a.id ? tsPass : null,
         plan: view.section === 'assign' ? planHTML([t], true) : null });
     }
@@ -2426,7 +2427,7 @@ export function mountInspections(host) {
     const t = k1 && target(k1);
     if (!t) return paneHTML({ mode: 'none' });
     ensureDraft('q:' + k1, pre, view.assignDay);
-    return paneHTML({ mode: 'one', people: pickable(draft.person), person: draft.person, date: draft.date, target: t, plan: planHTML([t], true), co: draft.co || [], purpose: draft.purpose });
+    return paneHTML({ mode: 'one', people: pickable(draft.person), person: draft.person, prio: draft.prio, target: t, plan: planHTML([t], true), co: draft.co || [], purpose: draft.purpose });
   }
 
 
@@ -3808,7 +3809,7 @@ export function mountInspections(host) {
   // Снимок крупно (одометр в отчёте дня): окно рядом с панелью, увеличение и поворот.
   const photoPop = bindPhotoPop(scope);
   const datePick = bindDatePick(scope, {
-    selector: '.ip-pane [data-ip-f-date], .ip-pane [data-ip-lay], .ip-pane [data-ip-f-deadline]',
+    selector: '.ip-pane [data-ip-f-deadline]',
     ctx: (el) => {
       const pane = el.closest('.ip-pane');
       const p = pane && pane.querySelector('[data-ip-f-person]');
@@ -4937,22 +4938,25 @@ export function mountInspections(host) {
     if (!to) { scope.$('[data-ip-ba-person]').focus(); return; }
     moveWithUndo([...checked.keys()], to, '', `Переназначено → ${to}`);
   });
-  scope.on('click', '[data-ip-ba-move]', () => {
-    const d = scope.$('[data-ip-ba-date]').value;
-    if (!d) { scope.$('[data-ip-ba-date]').focus(); return; }
-    moveWithUndo([...checked.keys()], '', d, `Перенесено на ${d.split('-').reverse().join('.')}`);
+  scope.on('click', '[data-ip-pr-set]', () => {
+    const lv = scope.$('[data-ip-pr-level]').value;
+    if (!lv) { scope.$('[data-ip-pr-level]').focus(); return; }
+    const keys = view.tab === 'queue' ? [...checked.keys()]
+      : [...new Set([...checked.keys()].map((id) => allAssignments().find((a) => a.id === id)).filter(Boolean).map((a) => a.typeId + '|' + a.ocId))];
+    const before = keys.map((k) => { const [t, id] = k.split('|'); return [k, priorityOf(t, id)]; });
+    setPriority(keys, lv);
+    redraw();
+    undoToast(`Приоритет «${PRIORITIES[lv - 1].label}»: ${keys.length}`, () => before.forEach(([k, was]) => setPriority([k], was)), `Приоритет возвращён: ${keys.length}`);
   });
   scope.on('click', '[data-ip-ba-remove]', () => {
     const n = checked.size; const was = unassignMany([...checked.keys()]); checked.clear(); current = ''; redraw();
     // Без подтверждения, но с отменой сразу после (решение пользователя 05.11.2026).
     host.toast(`Снято назначений: ${n}`, 'ok', { action: { label: 'Отменить', run: () => { restoreMany(was); redraw(); host.toast(`Возвращено назначений: ${was.length}`, 'ok'); } } });
   });
-  // Панель: «Кого назначить», день из полосы, осмотрщик и дата в полях, срок.
-  // Выбор человека из подбора ставит его лучший день, если дата ещё не выбрана.
+  // Панель: «Кого назначить», осмотрщик в поле, приоритет и срок (дня выезда регионал не ставит, 14.12.2026).
   scope.on('click', '[data-ip-pick-person]', (e, b) => {
     draft.person = b.dataset.ipPickPerson;
     draft.co = (draft.co || []).filter((p) => p !== draft.person);
-    if (!draft.date && b.dataset.ipPickDay) draft.date = b.dataset.ipPickDay;
     redraw();
   });
   // Поиск осмотрщика в окне назначения: список перестраивается, поле остаётся в фокусе с тем же курсором.
@@ -4974,14 +4978,12 @@ export function mountInspections(host) {
     redraw('.ip-pane [data-ip-who-q]');
   });
   scope.on('click', '[data-ip-co-x]', (e, b) => { draft.co = (draft.co || []).filter((p) => p !== b.dataset.ipCoX); redraw('.ip-pane [data-ip-co-add]'); });
-  scope.on('change', '[data-ip-f-date]', (e, el) => { draft.date = el.value; redraw('.ip-pane [data-ip-f-date]'); });
-  scope.on('change', '[data-ip-lay]', (e, el) => { if (draft.lay) draft.lay[el.dataset.ipLay] = el.value; });
-  scope.on('click', '[data-ip-relayout]', () => { draft.lay = null; redraw(); });
   // Крайний срок — в черновик; ставится вместе с «Назначить» / «Сохранить» (аудит 24.11.2026: сохранялся сразу при
   // выборе даты, без кнопки и без отмены).
   const deadlineKeys = () => (view.tab === 'queue' && checked.size > 1 ? [...checked.keys()]
     : (() => { const a = paneAssign(); return [a ? a.typeId + '|' + a.ocId : current]; })());
   scope.on('change', '[data-ip-f-deadline]', (e, el) => { draft.deadline = el.value; });
+  scope.on('change', '[data-ip-f-prio]', (e, el) => { draft.prio = el.value; });
   scope.on('change', '[data-ip-hperson]', (e, el) => { view.histPerson = el.value; view.shown = STEP; render(); });
   scope.on('change', '[data-ip-kind]', (e, el) => { view.histKind = el.value; view.shown = STEP; render(); });
   scope.on('change', '[data-ip-hist-new]', (e, el) => { view.histNew = el.checked; view.shown = STEP; render(); });
@@ -5069,6 +5071,7 @@ export function mountInspections(host) {
       : checked.size > 1 ? [...checked.values()] : [target(oneKey())];
     // Срок и его объекты — до назначения: assign перерисовывает экран и сбрасывает черновик панели.
     const dl = draft.deadline;
+    const pr = draft.prio;
     const dlKeys = deadlineKeys();
     const res = submitPane(paneEl, { targets: targets.filter(Boolean), prev, purpose: draft.purpose || '' });
     if (res.error) {
@@ -5077,6 +5080,7 @@ export function mountInspections(host) {
       return;
     }
     if (dl !== undefined) { setDeadline(dlKeys, dl); delete draft.deadline; }
+    if (pr) { setPriority(dlKeys, pr); delete draft.prio; }
     checked.clear();
     planPop = false;
     draft.co = [];

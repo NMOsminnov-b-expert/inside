@@ -1,23 +1,24 @@
 # -*- coding: utf-8 -*-
-"""Раскладка пачки объектов по дням и назначение на день из «Табеля» (прежде — «Загрузка»).
+"""Групповое назначение с приоритетом и назначение на день из «Табеля» (прежде — «Загрузка»).
 
-Решение пользователя 05.11.2026 на вопрос «Автораскладка пачки объектов по свободным дням»:
-«Раскладка с правкой» — система предлагает дни по норме, маршруту и дому осмотрщика,
-регионал правит до назначения; «Назначить на этот день» сужает очередь до подходящих.
+С 14.12.2026 (запись графа prioritet-osmotra-vmesto-planovoy-daty-5-urovney-stavit-regional-po-ka) раскладки
+пачки по дням нет: регионал ставит приоритет каждому ОЦ и крайний срок группе, день выезда выбирает осмотрщик.
 
 Что ловит сценарий:
-  * групповое назначение уходит без дат;
-  * день, поправленный в строке, не доходит до назначения;
-  * раскладка ставит день, когда осмотрщик не работает;
+  * в панели группового назначения остались поля дня (раскладка, «Плановая дата»);
+  * «Приоритет для всех» не доходит до каждого объекта пачки, а назначения уходят с днём;
+  * «Поставить приоритет» в массовых действиях не меняет приоритет или «Отменить» его не возвращает;
   * «Назначить на этот день» не сужает очередь, «Показать все» не возвращает её.
 """
-from ip_plan import open_pane
+from ip_plan import open_pane, pick_person
 
-NAME = 'раскладка пачки по дням'
+NAME = 'групповое назначение с приоритетом'
 
-TOUCHES = ('app/pages/inspections/route.js', 'app/pages/inspections/assignPane.js', 'app/pages/inspections/inspections.js')
+TOUCHES = ('app/pages/inspections/route.js', 'app/pages/inspections/assignPane.js', 'app/pages/inspections/inspections.js',
+           'app/kernel/inspections.js')
 
 K = "await import('./app/kernel/inspections.js')"
+PRIO = "async (ks) => { const m = %s; return ks.map((k) => { const [t, id] = k.split('|'); return m.priorityOf(t, id); }); }" % K
 
 
 def run(t):
@@ -25,26 +26,43 @@ def run(t):
     t.open('#/inspections?s=people', wait='.ip-person-main')
     pg.click('[data-ip-section="assign"]'); pg.click('[data-ip-team="queue"]')
     t.wait_for('[data-ip-check]')
+
+    # Массовое «Поставить приоритет» и отмена.
+    for i in range(2):
+        pg.locator('[data-ip-check]').nth(i).check()
+    two = [pg.locator('[data-ip-check]').nth(i).get_attribute('data-ip-check') for i in range(2)]
+    was = pg.evaluate(PRIO, two)
+    pg.select_option('[data-ip-pr-level]', '1')
+    pg.click('[data-ip-pr-set]')
+    t.ck(t.wait_until("async (ks) => { const m = %s; return ks.every((k) => { const [t, id] = k.split('|'); return m.priorityOf(t, id) === 1; }); }" % K, two),
+         '«Поставить приоритет» не поставил «Срочно»: %s' % pg.evaluate(PRIO, two))
+    t.ck(t.wait_until("() => [...document.querySelectorAll('#toastWrap .toast')].some((x) => x.textContent.includes('Приоритет «Срочно»: 2'))"), 'нет сообщения о приоритете')
+    pg.locator('#toastWrap .toast', has_text='Приоритет «Срочно»').get_by_text('Отменить').click()
+    t.ck(t.wait_until("async ([ks, w]) => { const m = %s; return ks.every((k, i) => { const [t, id] = k.split('|'); return m.priorityOf(t, id) === w[i]; }); }" % K, [two, was]),
+         '«Отменить» не вернул прежний приоритет: было %s, стало %s' % (was, pg.evaluate(PRIO, two)))
+    if pg.locator('[data-ip-bulk-clear]').count():
+        pg.click('[data-ip-bulk-clear]')
+
+    # Групповое назначение: без дней, приоритет для всех.
+    t.wait_for('[data-ip-check]')
     for i in range(3):
         pg.locator('[data-ip-check]').nth(i).check()
     open_pane(t, pg)
     t.wait_until("() => /Выбрано объектов: 3/.test(document.querySelector('.ip-pane').innerText)")
     keys = [pg.locator('[data-ip-check]').nth(i).get_attribute('data-ip-check') for i in range(3)]
-    person = pg.eval_on_selector('[data-ip-f-person]', "s => s.options[1].value")
-    pg.select_option('[data-ip-f-person]', person)
-    t.ck(t.wait_for('[data-ip-lay]'), 'после выбора осмотрщика нет раскладки пачки по дням')
-    days = pg.evaluate("() => Object.fromEntries([...document.querySelectorAll('[data-ip-lay]')].map((x) => [x.dataset.ipLay, x.value]))")
-    t.ck(all(days.get(k) for k in keys), 'раскладка оставила объекты без дня: %s' % days)
-    off = pg.evaluate("async ([p, ds]) => { const m = %s; return ds.filter((d) => d && !m.workdayOf(p, d).ok); }" % K, [person, list(days.values())])
-    t.ck(not off, 'раскладка поставила нерабочие дни осмотрщика: %s' % off)
-    # Правка дня в строке — до назначения.
-    pg.fill('[data-ip-lay="%s"]' % keys[0], '2099-05-05')
-    pg.dispatch_event('[data-ip-lay="%s"]' % keys[0], 'change')
+    # Осмотрщик — первый из подбора «Кого назначить» (или из списка, если подбора нет).
+    t.wait_for('[data-ip-pick-person], select[data-ip-f-person]')
+    person = (pg.get_attribute('[data-ip-pick-person]', 'data-ip-pick-person') if pg.locator('[data-ip-pick-person]').count()
+              else pg.eval_on_selector('select[data-ip-f-person]', "s => s.options[1].value"))
+    pick_person(t, pg, person)
+    t.ck(pg.locator('.ip-pane [data-ip-lay], .ip-pane [data-ip-f-date]').count() == 0, 'в панели остались поля дня выезда')
+    t.ck('Приоритет для всех' in pg.inner_text('.ip-pane'), 'нет поля «Приоритет для всех»')
+    pg.select_option('[data-ip-f-prio]', '2')
     pg.click('[data-ip-f-ok]')
     got = pg.evaluate("""async ([ks, p]) => { const m = %s; return ks.map((k) => { const [ty, oc] = k.split('|');
-      const a = m.assignmentsOf(ty, oc).find((x) => x.person === p); return a ? a.plannedAt : null; }); }""" % K, [keys, person])
-    t.ck(got[0] == '2099-05-05', 'поправленный день строки не дошёл до назначения: %s' % got)
-    t.ck(all(got[1:]) and got[1:] == [days[k] for k in keys[1:]], 'дни раскладки не дошли до назначений: %s vs %s' % (got, days))
+      const a = m.assignmentsOf(ty, oc).find((x) => x.person === p); return a ? [a.plannedAt || '', m.priorityOf(ty, oc)] : null; }); }""" % K, [keys, person])
+    t.ck(all(g and g[0] == '' for g in got), 'назначения ушли с днём выезда или не легли: %s' % got)
+    t.ck(all(g and g[1] == 2 for g in got), '«Приоритет для всех» дошёл не до всех: %s' % got)
 
     # «Назначить на этот день» из «Табеля» у «Всех осмотрщиков» (с 05.12.2026; прежде — сетка Планирования) —
     # Планирование «По осмотрщику», очередь только подходящих.

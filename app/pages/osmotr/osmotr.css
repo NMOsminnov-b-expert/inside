@@ -482,3 +482,5 @@ a.om-thumb{display:block}
 .om-scans .om-oi{align-items:flex-start}
 .om-scan-delbtn{background:none;border-color:transparent;color:var(--om-muted)}
 .om-scan-del{margin:0 16px 12px}
+.om-obj-head .pill-prio{margin-left:auto}
+.om-row .pill-prio,.om-planrow .pill-prio{flex:none}

@@ -7,7 +7,7 @@ import { sortedTypes, getType } from '../../kernel/registry.js';
 import { eniRegion } from '../../kernel/fmt.js';
 import {
   allAssignments, assignmentsOf, isLive, isDocsTrip, isDefaultDoc, ASSIGN_STATES, eventsOf, regionsOf,
-  workdayOf, absenceOn, profileOf, profileNames, absenceLabel, deadlineOf, stallOf,
+  workdayOf, absenceOn, profileOf, profileNames, absenceLabel, deadlineOf, priorityOf, stallOf,
   dayReport, reportTime, activitiesOn, activityKind, planOf, allCadRequests, SENT_STATUS,
 } from '../../kernel/inspections.js';
 import { inspectorsInData, oiLabel, oiBrief, READY_STATUS, inQueueStatus, inQueue, isEarlySent, loadTask } from '../inspection/tasks.js';
@@ -331,7 +331,7 @@ export const EVENT_LABELS = {
   // День осмотрщика в приложении «Осмотр» (аудит 24.11.2026: в «Журнале» выводились ключом и не отбирались).
   // Смена статуса ОЦ — «было → стало» (аудит жизненного цикла 08.12.2026).
   status: 'статус изменён',
-  skipped: 'снял с дня', unskipped: 'вернул на день', taken: 'взял не по плану', carried: 'остаток перенесён',
+  skipped: 'снял с дня', unskipped: 'вернул на день', taken: 'взял на день', carried: 'остаток перенесён',
 };
 
 // История: события новыми сверху; фильтр — осмотрщик, вид, день, поиск.
@@ -549,7 +549,7 @@ export function queueBase(all) {
   all.forEach((s) => {
     // Описи — все, и осмотренные, и выданные (ответ пользователя 04.12.2026 «Все описи»): пометка в строке.
     if (isInvRow(s)) {
-      out.push({ ...s, cov: invCoverage(s), deadline: '', due: 'none', place: s.region || 'Место не указано', early: false, sentAt: '', partial: false });
+      out.push({ ...s, cov: invCoverage(s), deadline: '', prio: priorityOf(s.typeId, s.id), due: 'none', place: s.region || 'Место не указано', early: false, sentAt: '', partial: false });
       return;
     }
     if (!inQueue(s)) return;
@@ -558,7 +558,7 @@ export function queueBase(all) {
     const deadline = deadlineOf(s.typeId, s.id);
     // partial — осмотр начат и снят (переназначение — «Передать новому», ответ пользователя 30.10.2026): введённое ждёт
     // нового осмотрщика; метка «осмотр начат ранее» (до 24.11.2026 метку ставила только неиспользуемая queueRows).
-    out.push({ ...s, cov, deadline, due: dueOf(deadline), place: placeOf(s), early: isEarlySent(s), sentAt: sentAtOf(s), partial: hasResults(s.typeId, s.id) });
+    out.push({ ...s, cov, deadline, prio: priorityOf(s.typeId, s.id), due: dueOf(deadline), place: placeOf(s), early: isEarlySent(s), sentAt: sentAtOf(s), partial: hasResults(s.typeId, s.id) });
   });
   return out;
 }
@@ -576,7 +576,7 @@ export function docsBase(all) {
     seen.add(k);
     const deadline = deadlineOf(s.typeId, s.id);
     const insp = [...new Set(assignmentsOf(s.typeId, s.id, { docs: true }).map((a) => a.person))];
-    out.push({ ...s, cov: coverageOf(s.typeId, s.id), deadline, due: dueOf(deadline), place: placeOf(s), early: isEarlySent(s), sentAt: sentAtOf(s),
+    out.push({ ...s, cov: coverageOf(s.typeId, s.id), deadline, prio: priorityOf(s.typeId, s.id), due: dueOf(deadline), place: placeOf(s), early: isEarlySent(s), sentAt: sentAtOf(s),
       partial: hasResults(s.typeId, s.id), dq: openDocRowsOf(s.typeId, s.id), insp });
   });
   return out;

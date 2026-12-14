@@ -310,7 +310,9 @@ export function changed() {
 // прежнее снимается, новое заводится (история у обоих остаётся).
 // invParts — часть описи у этого назначения: { id описи: { by, values } } (kernel/inventories.js,
 // PART_KINDS); нет — вся опись.
-export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [], plannedAt = '', note = '', prevId = '', invParts = {}, purpose = '' }) {
+// plannedAt — день выезда; его выбирает осмотрщик (решение пользователя 14.12.2026), регионал назначает без даты:
+// не передан — у действующего назначения день остаётся прежним, у нового — пусто.
+export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [], plannedAt, note = '', prevId = '', invParts = {}, purpose = '' }) {
   if (!typeId || !ocId || !person) return null;
   if (firedOn(person, plannedAt || localIso(new Date()))) return null;
   if (!Array.isArray(docs)) docs = defaultDocIds(typeId, ocId);
@@ -319,6 +321,8 @@ export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [
   const sameOi = (a) => String([...(a.oiIds || [])].sort()) === String([...oiIds].sort()) && (a.purpose || '') === (purpose || '');
   let a = prev && isLive(prev) && prev.person === person ? prev
     : assignments.find((x) => isLive(x) && x.typeId === typeId && x.ocId === ocId && x.person === person && sameOi(x));
+  if (a && plannedAt === undefined) plannedAt = a.plannedAt || '';
+  if (plannedAt === undefined) plannedAt = '';
   if (a) {
     // «Было → стало» (решение пользователя 05.11.2026 на вопрос «Автор и «было → стало» в истории назначений»).
     const diff = changesOf(a, { oiIds, docs, inventories, plannedAt, note });
@@ -797,6 +801,54 @@ export function setDeadline(keys, date) {
   changed();
 }
 
+// --- приоритет осмотра объектов ---------------------------------------------------
+//
+// Приоритет осмотра — вместо плановой даты выезда (решение пользователя 14.12.2026, запись графа
+// prioritet-osmotra-vmesto-planovoy-daty-5-urovney-stavit-regional-po-ka: «Оставляем только приоритет. По каждому ОЦ.
+// Крайний срок ставится для группы. Приоритет выбирает регионал»). Пять уровней словами; не выбран — «Обычный».
+// День выезда выбирает сам осмотрщик (takeForDay), регионал назначает без даты.
+//
+// ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: приоритет — поле объекта оценки (или задания на осмотр) с автором и временем сервера;
+// развилка — справочник уровней на сервере или константа клиента.
+export const PRIORITIES = [
+  { level: 1, label: 'Срочно', tone: 'red' },
+  { level: 2, label: 'Высокий', tone: 'amber' },
+  { level: 3, label: 'Обычный', tone: 'slate' },
+  { level: 4, label: 'Низкий', tone: 'sky' },
+  { level: 5, label: 'Не спешит', tone: 'muted' },
+];
+export const PRIORITY_NORMAL = 3;
+const priorities = demo.priorities || [];
+registerPersisted('inspections.priorities', {
+  snapshot: () => priorities,
+  restore: (saved) => {
+    if (!Array.isArray(saved)) return;
+    priorities.splice(0, priorities.length, ...saved.filter((x) => x && x.id && x.level));
+  },
+});
+
+export function priorityOf(typeId, ocId) {
+  const p = priorities.find((x) => x.id === typeId + '|' + ocId);
+  return p ? p.level : PRIORITY_NORMAL;
+}
+
+export const priorityInfo = (level) => PRIORITIES.find((x) => x.level === Number(level)) || PRIORITIES[PRIORITY_NORMAL - 1];
+
+// Пилюля уровня — общий вид у регионала и у осмотрщика (tokens.css .pill-prio).
+export const priorityPill = (level) => { const p = priorityInfo(level); return `<span class="pill pill-prio" data-p="${p.level}" title="Приоритет осмотра">${p.label}</span>`; };
+
+// keys — «typeId|ocId»; «Обычный» не хранится (как не выбранный).
+export function setPriority(keys, level) {
+  const lv = Number(level) || PRIORITY_NORMAL;
+  keys.forEach((k) => {
+    const i = priorities.findIndex((x) => x.id === k);
+    if (lv === PRIORITY_NORMAL) { if (i >= 0) priorities.splice(i, 1); return; }
+    const item = { id: k, level: lv, by: session.state.person, at: now() };
+    if (i >= 0) priorities[i] = item; else priorities.push(item);
+  });
+  changed();
+}
+
 // --- массовые действия над назначениями ---------------------------------------
 
 // Переназначить другому: у каждого прежнее снимается, новое заводится с тем
@@ -825,8 +877,8 @@ export function moveDateMany(ids, plannedAt) {
 // ekran-osmotrschika-pererabotat-ergonomika): осмотрщик сам выбирает, что
 // делать сегодня, из назначенного ему; несделанное берёт на сегодня «сразу»;
 // запросов на согласование нет, «но если не совпало с планом — отчет
-// регионалу», «на отмененное». Взятое не по плану и снятое с дня регионал
-// видит в уведомлениях (pages/inspections/notify.js), причина снятия
+// регионалу», «на отмененное». Снятое с дня регионал видит (взятое на день —
+// уже не «не по плану»: день выбирает осмотрщик, решение 14.12.2026) в уведомлениях (pages/inspections/notify.js), причина снятия
 // обязательна.
 //
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: отчёт о снятии — тем же каналом, что остальные
@@ -1493,4 +1545,4 @@ export function setDayOrder(person, date, keys) {
 
 // Исходные массивы — только для досева демо «Дел на сегодня» (kernel/todayDemo.js): он дописывает демо-строки после
 // сбора сохранённого. ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: досева нет — уходит вместе с демо.
-export const demoRows = () => ({ assignments, events, profiles, reports, deadlines, cadRequests });
+export const demoRows = () => ({ assignments, events, profiles, reports, deadlines, priorities, cadRequests });

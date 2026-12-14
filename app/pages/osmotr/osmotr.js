@@ -31,7 +31,7 @@ import { foldSearch, fmtEni } from '../../kernel/fmt.js';
 import { session, roleLabel } from '../../kernel/session.js';
 import { loadMapLibre, createMap, ownParcelsGL } from '../../kernel/mapgl.js';
 import { resultsOf, personValuesOf, peekPersonValues, coPeopleOf, saveResults, addResultPhoto } from '../../kernel/inspectionResults.js';
-import { ODO_UNITS, dayLegs, legsTotals, carryOver, nextWorkday, handReasons, takeForDay, planOf, absenceOn, absenceLabel, startWork, myAssignsOn, finishWork, requestMove, logEvent, eventsOf, changed, isLive, assignmentsOfPerson, reportOf, saveReport, lateWorkdays, LATE_REPORT_WORKDAYS, workdayOf, offBySchedule, allCadRequests, cadOfPerson, cadBranch, cadKindLabel, cadResultLabel, answerCadRow, detachCadFile, cadFileAccepted } from '../../kernel/inspections.js';
+import { ODO_UNITS, dayLegs, legsTotals, carryOver, nextWorkday, handReasons, takeForDay, priorityPill, planOf, absenceOn, absenceLabel, startWork, myAssignsOn, finishWork, requestMove, logEvent, eventsOf, changed, isLive, assignmentsOfPerson, reportOf, saveReport, lateWorkdays, LATE_REPORT_WORKDAYS, workdayOf, offBySchedule, allCadRequests, cadOfPerson, cadBranch, cadKindLabel, cadResultLabel, answerCadRow, detachCadFile, cadFileAccepted } from '../../kernel/inspections.js';
 import { osrmKm, dayPoints } from '../inspections/route.js';
 import { periodOf, statsFor, fmtMetric, accountsFor, ACCOUNTS } from '../inspections/statsData.js';
 import { markItem, markOf, addItemPhoto, removeItemPhoto, extrasOf, addExtra, itemPriorities, sameKey } from '../../kernel/inventories.js';
@@ -166,7 +166,7 @@ function objRow(o) {
     o.plannedAt && o.state !== 'done' ? `на ${esc(shortDate(o.plannedAt))}` : '', o.deadline && o.state !== 'done' ? `срок ${esc(shortDate(o.deadline))}` : '']
     .filter(Boolean).map((x) => `<span>${x}</span>`).join('');
   return `<a class="om-card om-obj om-t-${stateOf(o).tone}" href="${o.car ? href({ v: 'car', id: o.id, car: o.car.id }) : href({ v: 'obj', id: o.id })}">
-    <span class="om-obj-head"><span class="om-obj-kind">${kindIco(o)}${esc(o.typeLabel)}</span>${chip(o)}</span>
+    <span class="om-obj-head"><span class="om-obj-kind">${kindIco(o)}${esc(o.typeLabel)}</span>${o.state !== 'done' && !o.car ? priorityPill(o.priority) : ''}${chip(o)}</span>
     <b class="om-obj-title">${esc(o.title)}</b>
     ${o.ts && o.ts !== o.title ? `<span class="om-obj-ts">${esc(o.ts)}</span>` : ''}
     ${o.address ? '' : '<span class="om-obj-inst om-obj-noaddr">Адрес не указан</span>'}
@@ -191,7 +191,7 @@ function planRow(o, sub = '', take = null) {
   const subs = [sub, o.moveReq ? 'запрошен перенос на ' + shortDate(o.moveReq.date) : ''].filter(Boolean).join(' · ');
   const open = take && take.open === o.id;
   return `<div class="om-planrow${open ? ' open' : ''}">
-    <a class="om-row" href="${href({ v: 'obj', id: o.id })}"><span class="om-row-tx"><b>${esc(o.title)}</b>${subs ? `<small>${esc(subs)}</small>` : ''}</span>${take ? '' : ico('chev', 18)}</a>
+    <a class="om-row" href="${href({ v: 'obj', id: o.id })}"><span class="om-row-tx"><b>${esc(o.title)}</b>${subs ? `<small>${esc(subs)}</small>` : ''}</span>${priorityPill(o.priority)}${take ? '' : ico('chev', 18)}</a>
     ${take ? `<button type="button" class="om-btn om-take-btn" data-take="${esc(o.id)}" aria-expanded="${open}">Взять на день</button>` : ''}
     ${open ? `<form class="om-take" data-take-form="${esc(o.id)}">
       <div class="om-segs om-segs-line" role="radiogroup" aria-label="День">${Array.from({ length: PLAN_DAYS }, (_, i) => addDays(take.today, i)).map((d) => `<label class="om-seg om-opt-r${d === take.day ? ' on' : ''}"><input type="radio" name="day" value="${d}"${d === take.day ? ' checked' : ''} hidden>${chipDay(d)}</label>`).join('')}</div>
@@ -224,7 +224,7 @@ function viewPlans(all, ui) {
       ${x.absence ? `<span class="om-chip om-t-amber">${esc(x.absence)}</span>` : ''}
       ${x.items.map((o) => planRow(o)).join('')}
     </section>`).join('')}</div>
-    ${noDate.length ? `<h2 class="om-cap om-sec" id="om-nodate">Без даты · ${noDate.length}</h2><div class="om-group">${noDate.map((o) => planRow(o, o.deadline ? 'срок ' + shortDate(o.deadline) : '', take)).join('')}</div>` : ''}`;
+    ${noDate.length ? `<h2 class="om-cap om-sec" id="om-nodate">День не выбран · ${noDate.length}</h2><div class="om-group">${noDate.map((o) => planRow(o, o.deadline ? 'срок ' + shortDate(o.deadline) : '', take)).join('')}</div>` : ''}`;
 }
 
 // --- инструкции по осмотрам (как в приложении «Осмотр»: InstructionsScreen.kt) --------------------------------
@@ -381,7 +381,7 @@ function viewToday(all, q, unread) {
       ${dayRow()}
       ${statsRow()}
       ${waitingCad(session.state.person) ? `<a class="om-row" href="${href({ v: 'cad' })}"><span class="om-row-ico om-t-violet">${ico('docs')}</span><span class="om-row-tx">Запросы документов</span><b class="om-n om-t-violet">${waitingCad(session.state.person)}</b>${ico('chev', 18)}</a>` : ''}
-      ${noDateN ? `<a class="om-row" href="${href({ v: 'plans', at: 'nodate' })}"><span class="om-row-ico">${ico('today')}</span><span class="om-row-tx"><span>Без даты</span><small>взять на день</small></span><b class="om-n">${noDateN}</b>${ico('chev', 18)}</a>` : ''}
+      ${noDateN ? `<a class="om-row" href="${href({ v: 'plans', at: 'nodate' })}"><span class="om-row-ico">${ico('today')}</span><span class="om-row-tx"><span>День не выбран</span><small>выбрать день выезда</small></span><b class="om-n">${noDateN}</b>${ico('chev', 18)}</a>` : ''}
     </div>`;
 }
 

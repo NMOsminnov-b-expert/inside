@@ -26,7 +26,6 @@ export const NOTE_KINDS = [
   { key: 'noEvening', label: 'Нет вечернего отчёта', tone: 'off' },
   { key: 'missed', label: 'Пропущен выезд', tone: 'off' },
   { key: 'skipped', label: 'Снято с дня осмотрщиком', tone: 'off' },
-  { key: 'offPlan', label: 'Взято не по плану', tone: 'warn' },
   { key: 'overdue', label: 'Крайний срок прошёл', tone: 'off' },
   { key: 'stalled', label: 'Назначение зависло', tone: 'warn' },
   { key: 'poa', label: 'Доверенность', tone: 'warn' },
@@ -102,7 +101,7 @@ export function notifications(all, people, days = 7) {
     const dl = deadlineOf(a.typeId, a.ocId);
     if (dl && dl < today) {
       push({ kind: 'overdue', person: a.person, date: dl, ref: a.id,
-        text: `${titleOf(a)} — срок ${ddmm(dl)}${a.plannedAt ? `, план ${ddmm(a.plannedAt)}` : ', без плановой даты'}`, go: { assign: a.id } }, a);
+        text: `${titleOf(a)} — срок ${ddmm(dl)}${a.plannedAt ? `, план ${ddmm(a.plannedAt)}` : ', день не выбран'}`, go: { assign: a.id } }, a);
     }
     // Плановая дата — на отпуске, больничном или выходном.
     if (a.plannedAt && a.plannedAt >= today) {
@@ -130,7 +129,8 @@ export function notifications(all, people, days = 7) {
       push({ kind: 'failed', person: e.person, date: String(e.at).slice(0, 10), ref: e.id, text: `${titleOf(e)} — ${e.text}`, go: { assign: e.assignId } }, e);
     }
     if (e.kind === 'carried' && !e.failed) push({ kind: 'carried', person: e.person, date: e.at ? String(e.at).slice(0, 10) : e.date, ref: e.id, text: `${titleOf(e)} — ${e.text}`, go: { assign: e.assignId } }, e);
-    if (e.kind === 'taken') push({ kind: 'offPlan', person: e.person, date: e.date, ref: e.id, text: `${titleOf(e)} — план был ${e.was ? ddmm(e.was) : 'без даты'}`, go: { assign: e.assignId } }, e);
+    // «Взято не по плану» снято 14.12.2026: день выезда выбирает осмотрщик (запись графа
+    // prioritet-osmotra-vmesto-planovoy-daty-5-urovney-stavit-regional-po-ka), «плана регионала» больше нет.
   });
 
   // Передача осмотрщика другому регионалу (журнал профиля managerLog, kernel/inspections.js saveProfile): уведомление

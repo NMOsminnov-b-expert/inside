@@ -535,6 +535,10 @@ body[data-page="inspections"] .ip-grp-act{display:inline-flex;align-items:center
 body[data-page="inspections"] .ip-grp-act .select,
 body[data-page="inspections"] .ip-grp-act .pick-btn{height:28px;min-width:200px;font-size:12px}
 body[data-page="inspections"] .ip-grp-row > .btn{margin-left:auto}
+/* Приоритет осмотра в строке: пилюля уровня, под ней срок (очередь) или день осмотрщика (назначено). */
+body[data-page="inspections"] .ip-prio-cell{display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px}
+body[data-page="inspections"] .ip-day{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+body[data-page="inspections"] .ip-day.ip-late{color:var(--amber-700);font-weight:600}
 body[data-page="inspections"] .ip-due{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;
   background:var(--slate-50);color:var(--slate-700);white-space:nowrap}
 body[data-page="inspections"] .ip-due.due-hot{background:#fdeceb;color:#a3361c}
