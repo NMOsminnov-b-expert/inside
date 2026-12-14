@@ -1276,9 +1276,9 @@ export function mountInspections(host) {
     return `${bar ? periodBar(statPeriod(), '<button class="btn btn-ghost btn-sm" data-ip-sum-xlsx>Выгрузить xlsx</button><button class="btn btn-ghost btn-sm" data-ip-tabel="">Табель xlsx</button>') : ''}
       <div class="icols ip-cols"><div class="ip-scroll"><table class="itbl ip-tbl ip-sumtbl">
         <colgroup><col class="c-name">${'<col class="c-k">'.repeat(10)}<col class="c-cad"></colgroup>
-        <thead><tr><th rowspan="2">Осмотрщик</th><th colspan="4" class="grp">Выезды</th><th colspan="2" class="grp">Пробег</th><th colspan="2" class="grp">Отчёты</th><th colspan="2" class="grp">Пропущено</th><th rowspan="2" class="num" title="Строк запросов документов: получено / нет в кадастре / отказ">Кадастр</th></tr>
+        <thead><tr><th rowspan="2">Осмотрщик</th><th colspan="4" class="grp">Выезды</th><th colspan="2" class="grp">Пробег</th><th colspan="2" class="grp">Отчёты</th><th colspan="2" class="grp">Не в срок</th><th rowspan="2" class="num" title="Строк запросов документов: получено / нет в кадастре / отказ">Кадастр</th></tr>
           <tr><th class="num" title="Рабочих дней с выездами">Дней</th><th class="num">Объектов</th><th class="num">ОИ</th><th class="num">Снимков</th>
-          <th class="num">Км</th><th class="num">Литры</th><th class="num">Вовремя</th><th class="num">Поздно</th><th class="num" title="Отчёт не сдан к сроку">Отчётов</th><th class="num" title="Дата прошла, осмотр не начат">Выездов</th></tr></thead>
+          <th class="num">Км</th><th class="num">Литры</th><th class="num">Вовремя</th><th class="num">Поздно</th><th class="num" title="Отчёт не сдан к сроку">Отчётов</th><th class="num" title="Крайний срок прошёл, осмотр не закончен">Просрочено</th></tr></thead>
         <tbody>${rows.map((r) => `<tr data-ip-sum-open="${esc(r.name)}" tabindex="0">
           <td>${esc(r.name)}</td>${cell(r.tripDays)}${cell(r.objects)}${cell(r.oi)}${cell(r.photos)}
           ${cell(r.km)}${cell(r.litres)}${cell(r.onTime)}${cell(r.late, true)}${cell(r.missedReports, true)}${cell(r.missedTrips, true)}
@@ -4260,7 +4260,7 @@ export function mountInspections(host) {
     const ddmm = (iso) => iso.split('-').reverse().join('.');
     await downloadXlsx(`itogi-osmotrschikov_${sumPeriod.from}_${sumPeriod.to}.xlsx`, [
       { name: 'Итоги', rows: rows.map((r) => [r.name, r.tripDays, r.objects, r.oi, r.photos, r.km, r.litres, r.onTime, r.late, r.missedReports, r.missedTrips, r.cad.got, r.cad.none, r.cad.refused]),
-        head: ['Осмотрщик', 'Дней с выездами', 'Объектов осмотрено', 'ОИ осмотрено', 'Снимков', 'Пробег, км', 'Литры', 'Отчётов вовремя', 'Отчётов поздно', 'Отчётов пропущено', 'Выездов пропущено', 'Кадастр: получено', 'Кадастр: нет', 'Кадастр: отказ'],
+        head: ['Осмотрщик', 'Дней с выездами', 'Объектов осмотрено', 'ОИ осмотрено', 'Снимков', 'Пробег, км', 'Литры', 'Отчётов вовремя', 'Отчётов поздно', 'Отчётов пропущено', 'Просрочено (крайний срок прошёл)', 'Кадастр: получено', 'Кадастр: нет', 'Кадастр: отказ'],
         widths: [34, 10, 10, 10, 10, 10, 9, 10, 10, 10, 10, 10, 10, 10] },
       { name: 'По дням', rows: rows.flatMap((r) => r.days.slice().reverse().map(({ date, d, planned, inspected }) => [r.name, ddmm(date), d.work ? 'рабочий' : d.reason, planned, inspected ?? '',
         d.morning ? reportTime(d.morning.at) : d.missingMorning ? 'не сдан' : '', d.late ? 'да' : '', d.evening ? reportTime(d.evening.at) : d.missingEvening ? 'не сдан' : '', d.km ?? '', d.litres ?? ''])),

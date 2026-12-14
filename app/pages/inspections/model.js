@@ -962,7 +962,9 @@ export function employeeSummary(all, names, from, to) {
       if (d.morning) { if (d.late) late++; else onTime++; }
       if (d.evening) { if (d.eveningLate) late++; else onTime++; }
     });
-    const missedTrips = allAssignments().filter((a) => a.person === name && isLive(a) && a.state === 'assigned' && a.plannedAt && a.plannedAt < today && inRange(a.plannedAt)).length;
+    // Просрочено — крайний срок в периоде прошёл, осмотр не закончен (пользователь 14.12.2026: «просрочено - после
+    // крайнего срока»; не осмотренный в закреплённый день объект пропуском не считается).
+    const missedTrips = allAssignments().filter((a) => { if (a.person !== name || !isLive(a)) return false; const dl = deadlineOf(a.typeId, a.ocId); return dl && dl < today && inRange(dl); }).length;
     const cad = { got: 0, none: 0, refused: 0 };
     allCadRequests().forEach((r) => r.rows.forEach((x) => { if (x.result && (x.answeredBy || r.person) === name && inRange(x.answeredAt)) cad[x.result]++; }));
     return { name, tripDays, objects, oi, photos, km: t.km, litres: t.litres, onTime, late, missedReports: t.missing, missedTrips, cad, days };
