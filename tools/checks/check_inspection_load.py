@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""«Табель» у «Всех осмотрщиков» — как лист «Сводка по дням» выгрузки xlsx; «День осмотрщика»; назначение на день.
+"""«Табель» у «Всех осмотрщиков» — как лист «Сводка по дням» выгрузки xlsx; «День осмотрщика»; назначение осмотрщику.
 
 Прежде — «Загрузка» раздела «Осмотрщики и назначения» (решение пользователя 29.10.2026), с 17.11.2026 —
 центр Планирования. С 05.12.2026 сетка из Планирования снята («Сетку на главной вырезаем полностью»)
@@ -18,21 +18,21 @@
   * месяц ‹ › не листается, «Текущий месяц» не возвращает; у «Табель xlsx» не тот месяц;
   * в легенде не все отметки;
   * клетка не открывает «День осмотрщика» справа: выезды дня, отчёты, «Маршрут дня»,
-    «Назначить на этот день»; у нерабочего дня есть «Назначить»;
+    «Назначить осмотрщику» (и у нерабочего дня — дня регионал не ставит, 14.12.2026);
   * «Маршрут дня» открывает не того осмотрщика или не тот день; «Назад» не возвращает выбранный день;
     месяц из адреса (tm) не открывается;
-  * «Назначить на этот день» не открывает Планирование «По осмотрщику» с этим осмотрщиком и днём,
-    не подставляет осмотрщика и дату в панель; число выездов дня в «Табеле» не выросло на 1;
+  * «Назначить осмотрщику» не открывает Планирование «По осмотрщику» с этим осмотрщиком (без дня), не подставляет
+    осмотрщика в панель, в панели есть плановая дата; назначение ложится с днём и прибавляет выезд в «Табеле»;
   * прежний адрес «Загрузки» (s=people&t=load) не ведёт в «Табель»;
   * прокрутка страницы вбок на 1600, 1100, 760 (таблица листается внутри своей рамки);
   * ошибки консоли.
 """
+from ip_plan import pick_row
+
 NAME = 'табель: вид листа xlsx у «Всех осмотрщиков»'
 
 TOUCHES = ('app/pages/inspections/*', 'app/kernel/inspections.js', 'app/kernel/overflowTip.js')
 
-LIVE_ON = """async ([name, day]) => { const k = await import('./app/kernel/inspections.js');
-  return k.allAssignments().filter((a) => a.person === name && a.plannedAt === day && k.isLive(a)).length; }"""
 TRIPS = """async ([name, day]) => { const M = await import('./app/pages/inspections/model.js'); return M.tripsOfDay(M.summaries(), name, day).length; }"""
 # Ожидаемый табель месяца — те же данные, что у выгрузки xlsx: осмотрщики в штате в месяце, отметки, выезды, итоги.
 WANT = """async (ym) => { const M = await import('./app/pages/inspections/model.js'); const T = await import('./app/pages/inspections/tabel.js');
@@ -137,13 +137,13 @@ def run(t):
     t.ck(t.wait_until("(m) => (document.querySelector('[data-ip-tabel-ym]') || { dataset: {} }).dataset.ipTabelYm === m", ym)
          and pg.locator('[data-ip-tmonth="0"]').count() == 0, '«Текущий месяц» не вернул %s' % ym)
 
-    # Нерабочий день — справа без «Назначить».
+    # Нерабочий день — «Назначить осмотрщику» тоже есть: дня регионал не ставит (14.12.2026).
     off = pg.locator('.ip-tabel tr.tb-mark .tb-c.m-off [data-ip-load]')
     if off.count():
         off.first.click()
         t.ck(t.wait_for('.ip-detail-pane'), 'нерабочий день не открылся справа')
-        t.ck(pg.locator('.ip-detail-pane [data-ip-load-assign]').count() == 0 and pg.locator('.ip-detail-pane [data-ip-load-route]').count() == 1,
-             'у нерабочего дня есть «Назначить» или нет «Маршрут дня»')
+        t.ck(pg.locator('.ip-detail-pane [data-ip-load-assign]').count() == 1 and pg.locator('.ip-detail-pane [data-ip-load-route]').count() == 1,
+             'у нерабочего дня нет «Назначить осмотрщику» или «Маршрут дня»')
 
     # Рабочий день впереди с назначенными — «День осмотрщика» справа.
     cell = pg.locator('.ip-tabel tr.tb-trips .tb-c.t-plan.is-ahead [data-ip-load]').first
@@ -170,32 +170,34 @@ def run(t):
     t.open(TABEL + '&tm=' + shift_ym(ym, 1), wait='.ip-tabel-tbl')
     t.ck(pg.evaluate("() => (document.querySelector('[data-ip-tabel-ym]') || { dataset: {} }).dataset.ipTabelYm") == shift_ym(ym, 1), 'месяц из адреса не открылся')
 
-    # Назначить на этот день — Планирование «По осмотрщику»: осмотрщик и день в строке и в панели.
+    # «Назначить осмотрщику» — Планирование «По осмотрщику» с этим осмотрщиком, без дня: день выезда выбирает
+    # осмотрщик (14.12.2026), поэтому выездов дня в «Табеле» не прибавляется.
     t.open(TABEL, wait='.ip-tabel [data-ip-load]')
     trips_cell = '.ip-tabel tr.tb-trips [data-ip-load="%s"]' % key
     before_shown = pg.inner_text(trips_cell).strip()
     pg.click(trips_cell)
+    t.ck('Назначить осмотрщику' in pg.inner_text('.ip-detail-pane [data-ip-load-assign="%s"]' % key), 'у кнопки прежняя подпись')
     pg.click('.ip-detail-pane [data-ip-load-assign="%s"]' % key)
     t.ck(t.wait_for('.ip-assign-who'), 'нет строки «Осмотрщик …» над очередью')
     who_line = pg.inner_text('.ip-assign-who')
-    t.ck(name in who_line and ru_date(day) in who_line, 'в строке не осмотрщик и день: %r' % who_line)
+    t.ck(name in who_line and ru_date(day) not in who_line, 'в строке не осмотрщик или остался день: %r' % who_line)
     t.ck(pg.locator('[data-ip-team="queue"][aria-selected="true"]').count() == 1, 'не открыт режим «К назначению»')
     t.ck(pg.locator('[data-ip-qmode="person"][aria-pressed="true"]').count() == 1, 'не открыт порядок «По осмотрщику»')
     if pg.locator('tr[data-ip-row]').count() == 0:
-        # День занят — объекты не помещаются; «Показать все» — вся очередь.
-        t.ck('не помещаются' in pg.inner_text('.ip-work .ip-emptystate'), 'пустая очередь дня — без объяснения')
-        pg.click('.ip-work .ip-emptystate [data-ip-assign-fit]')
+        pg.click('.ip-assign-who [data-ip-assign-fit]')
         t.wait_for('tr[data-ip-row]')
-    t.ck(t.wait_until("(d) => (document.querySelector('[data-ip-f-date]') || {}).value === d", day), 'плановая дата в панели не %s' % day)
+    pick_row(t, pg, pg.get_attribute('tr[data-ip-row]', 'data-ip-row'))
+    t.wait_for('[data-ip-f-ok]')
+    t.ck(pg.locator('.ip-pane [data-ip-f-date]').count() == 0, 'в панели осталась плановая дата')
     who = pg.eval_on_selector('[data-ip-f-person]', 'e => e.value') if pg.locator('[data-ip-f-person]').count() else ''
     t.ck(who == name, 'в панели не %s: %s' % (name, who))
-    before = pg.evaluate(LIVE_ON, [name, day])
+    NO_DAY = "async ([n]) => { const k = await import('./app/kernel/inspections.js'); return k.allAssignments().filter((a) => a.person === n && !a.plannedAt && k.isLive(a)).length; }"
+    before = pg.evaluate(NO_DAY, [name])
     pg.click('[data-ip-f-ok]')
-    t.ck(t.wait_until("async ([n, d, b]) => { const k = await import('./app/kernel/inspections.js'); return k.allAssignments().filter((a) => a.person === n && a.plannedAt === d && k.isLive(a)).length === b + 1; }",
-                      [name, day, before], 9000), 'назначение не легло на выбранный день')
+    t.ck(t.wait_until(NO_DAY.replace('.length; }', '.length === %d; }' % (before + 1)), [name], 9000), 'назначение не легло осмотрщику без дня')
     t.open(TABEL, wait='.ip-tabel [data-ip-load]')
-    t.ck(t.wait_until("([sel, n]) => { const b = document.querySelector(sel); return !!b && b.textContent.trim() === String(n); }",
-                      [trips_cell, int(before_shown or 0) + 1]), 'выездов дня в «Табеле» не стало на 1 больше')
+    t.ck(t.wait_until("([sel, n]) => { const b = document.querySelector(sel); return !!b && b.textContent.trim() === n; }",
+                      [trips_cell, before_shown]), 'выездов дня в «Табеле» стало больше, хотя день не ставился')
     same_tabel(t, ym, 'после назначения')
 
     # Прежний адрес «Загрузки» — в «Табель».

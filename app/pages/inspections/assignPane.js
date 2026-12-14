@@ -12,7 +12,7 @@
 import { esc } from '../../kernel/dom.js';
 import { fmtEni } from '../../kernel/fmt.js';
 import { build } from '../../kernel/router.js';
-import { assign, unassign, isLive, eventsOf, PRIORITIES, priorityOf, priorityPill, inventoryHolders, coversOi, firedOn, profileOf } from '../../kernel/inspections.js';
+import { assign, unassign, isLive, eventsOf, PRIORITIES, PRIORITY_NORMAL, priorityOf, inventoryHolders, coversOi, firedOn, profileOf } from '../../kernel/inspections.js';
 import { objectContents, todayIso, stateLabel, EVENT_LABELS, freeOiIds, earlyScopeOf, earlyDrift } from './model.js';
 import { PART_KINDS, partValues, partLabel } from '../../kernel/inventories.js';
 import { earlyOf } from '../../kernel/earlyInspection.js';
@@ -53,9 +53,10 @@ function coHTML(people, person, co, listed = false) {
 // у каждого ОЦ; при нескольких объектах — «не менять» по умолчанию, иначе один уровень всем.
 function prioField(targets, prio) {
   const many = targets.length > 1;
-  const cur = prio !== undefined ? String(prio) : many ? '' : String(priorityOf(targets[0].typeId, targets[0].ocId));
+  // Новое назначение — «Обычный»; правка — приоритет назначения (14.12.2026: ставится осмотрщику в назначении).
+  const cur = prio !== undefined ? String(prio) : String(many ? PRIORITY_NORMAL : priorityOf(targets[0].typeId, targets[0].ocId));
   return `<div class="field ip-f-prio"><label for="ip-f-prio">${many ? 'Приоритет для всех' : 'Приоритет'}</label>
-    <select class="select" id="ip-f-prio" data-ip-f-prio>${many ? `<option value=""${cur ? '' : ' selected'}>— не менять —</option>` : ''}
+    <select class="select" id="ip-f-prio" data-ip-f-prio>
       ${PRIORITIES.map((p) => `<option value="${p.level}"${cur === String(p.level) ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>`;
 }
 
@@ -238,7 +239,7 @@ export function paneHTML({ mode, people, person, target, targets = [], prev = nu
         ${whoWhen(people, person, plan, targets, co, prio)}
         <section class="ip-sec">
           <div class="ip-sec-head"><h3>Объекты</h3></div>
-          <ul class="ip-picked">${targets.map((t) => { const k = t.typeId + '|' + t.ocId; return `<li><span class="ell">${esc(t.title)}</span>${priorityPill(priorityOf(t.typeId, t.ocId))}
+          <ul class="ip-picked">${targets.map((t) => { const k = t.typeId + '|' + t.ocId; return `<li><span class="ell">${esc(t.title)}</span>
             <button class="ip-x" data-ip-unpick="${esc(k)}" aria-label="Убрать из выбора" title="Убрать из выбора">×</button></li>`; }).join('')}</ul>
         </section>
         ${docsTrip ? targets.map((t) => docReqHTML(t, true, true)).join('') : `<section class="ip-sec"><h3 class="ip-set-h">${co.length ? `<i class="h0" aria-hidden="true"></i>${esc(person || 'Выбранный осмотрщик')}` : 'Состав'}</h3>

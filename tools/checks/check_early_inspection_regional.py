@@ -12,10 +12,8 @@
   * в окне назначения нет сведений о направлении или отмечен «объект целиком» вместо выбранных ОИ;
   * назначение меняет статус досрочной карточки; назначение без пометки early; после назначения отозвать можно;
   * после назначения выбранных ОИ объект остаётся в очереди; в «Назначено» нет пометки и фильтра;
-  * пачка и маршрут назначают все ОИ объекта, а не направленные; обычный объект при назначении статус не двигает.
+  * пачка назначает все ОИ объекта, а не направленные; обычный объект при назначении статус не двигает.
 """
-import base64
-
 from ip_plan import open_pane
 
 NAME = 'досрочный осмотр: регионал'
@@ -114,35 +112,5 @@ def run(t):
     st2 = pg.evaluate("async ([id]) => %s.status" % REC, [rid2])
     t.ck(st2 == 'Направлен на осмотр', 'обычное назначение не перевело статус: %s' % st2)
 
-    # --- предложения на день: досрочные — отдельной категорией ---
-    # Карта и кадастр — пустыми ответами: проверка не зависит от сети (как check_inspection_route).
-    png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
-    empty = '{"type":"FeatureCollection","features":[]}'
-    pg.route('https://tile.openstreetmap.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=png))
-    pg.route('http://127.0.0.1:8787/portal/**', lambda r: r.fulfill(status=200, content_type='application/json', body=empty))
-    pg.route('**/cadastre/**', lambda r: r.fulfill(status=200, content_type='application/json', body=empty))
-    t.open('#/inspections', wait='[data-ip-section]')
-    pg.click('[data-ip-section="people"]')
-    pg.locator('.ip-person-main[data-ip-person="%s"]' % WHO).click()
-    pg.click('[data-ip-ptab="route"]')
-    t.wait_for('.ip-stop.home')
-    pg.click('[data-ip-route-add="prop"]')
-    if not t.ck(t.wait_until("() => document.querySelectorAll('[data-ip-route-skip]').length > 0"), 'у осмотрщика нет предложений на день — нечем проверить категорию'):
-        return
-    keys = pg.eval_on_selector_all('[data-ip-route-skip]', 'els => els.map((e) => e.dataset.ipRouteSkip)')
-    sent = pg.evaluate("""async (keys) => { const R = await import('./app/kernel/registry.js'); const E = await import('./app/kernel/earlyInspection.js');
-      for (const k of keys) { const [ty, id] = k.split('|'); const r = R.getType(ty).records.loadRecord(id);
-        if (r && E.canSendEarly(r, ty)) { E.sendEarly(r, ty, {}); return k; } } return ''; }""", keys)
-    if not t.ck(sent, 'среди предложенных нет объекта, который можно направить досрочно: %s' % keys[:5]):
-        return
-    # Перерисовка маршрута — переключателем: сводки берутся заново.
-    pg.click('[data-ip-route-add="prop"]')
-    pg.click('[data-ip-route-add="prop"]')
-    t.ck(t.wait_until("(k) => !!document.querySelector('.ip-stop.early [data-ip-route-skip=\"' + k + '\"]')", sent), 'досрочный объект среди предложенных не выделен своей категорией')
-    # На карте: отметка досрочного — фиолетовая; в склейке с назначенным побеждает назначенное.
-    n = pg.get_attribute('.ip-stop.early', 'data-ip-stop')
-    pin = '''(n) => { const has = (txt) => txt.split(/, */).some((p) => { const m = p.match(/^(\d+)(?:–(\d+))?$/); return m && +n >= +m[1] && +n <= +(m[2] || m[1]); })
-      || /…$/.test(txt) && txt.split(/, */).includes(n);
-      const el = [...document.querySelectorAll('.ip-pin')].find((e) => has(e.textContent.replace('…', '')));
-      return el ? (el.classList.contains('early') || el.classList.contains('fixed')) : null; }'''
-    t.ck(t.wait_until(pin, n), 'на карте отметка досрочного предложенного объекта (№%s) не фиолетовая' % n)
+    # Предложений на день у регионала нет с 14.12.2026 (день выезда выбирает осмотрщик): досрочные выделены
+    # пометкой и фильтром «Направление: Досрочно» в очереди и в «Назначено» — проверено выше.

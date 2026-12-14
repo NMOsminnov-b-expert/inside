@@ -119,7 +119,7 @@ def run(t):
         open_pane(t, pg)
         t.ck(t.wait_until("() => /Выбрано объектов: 2/.test(document.querySelector('.ip-pane').innerText)"),
              'две отметки не дали панель на несколько объектов')
-        pg.click('[data-ip-bulk-clear]')
+        pg.click('.ip-pane [data-ip-bulk-clear]')
 
     # --- «Назначено» и снятие ---------------------------------------------------------
     # «Назначено» — сначала сотрудник, потом его объекты (13.10.2026): здесь —
@@ -177,16 +177,15 @@ def run(t):
     t.ck(t.wait_until("(w) => document.querySelector('[data-ip-f-person]').value === w", picked), '«Кого назначить» не подставил осмотрщика')
     t.ck(pg.locator('[data-ip-f-oi]:checked').count() >= 1, 'выбор осмотрщика сбросил отмеченные ОИ')
     # Полосы ближайших дней в строке осмотрщика нет (снята 07.12.2026): дата — полем «Плановая дата».
-    # срок отмеченным: горящие сверху
-    first = pg.locator('[data-ip-check]').first.get_attribute('data-ip-check')
+    # В очереди срока и приоритета нет (14.12.2026: ставятся осмотрщику в назначении; ЦОД присылает объекты без них):
+    # ни столбца, ни массовых «Поставить срок / приоритет».
     pg.locator('[data-ip-check]').first.check()
-    t.wait_for('[data-ip-dl-date]')
-    pg.fill('[data-ip-dl-date]', pg.evaluate("() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }"))
-    pg.click('[data-ip-dl-set]')
-    t.ck(t.wait_for('tr[data-ip-row="%s"] .ip-due.due-hot' % first), 'срок на сегодня не показан как горящий')
+    t.wait_for('[data-ip-pick-clear]')
+    t.ck(pg.locator('[data-ip-dl-set], [data-ip-pr-set], .ip-tbl .pill-prio, [data-ip-qsort-col="due"]').count() == 0,
+         'в очереди остались срок или приоритет')
     # Отбора «Горящие» нет (пользователь 07.12.2026: «Горящие убираем»).
     t.ck(pg.locator('.ip-facets [data-ip-ff="due"][data-ip-fv="hot"]').count() == 0, 'в фильтрах остались «Горящие»')
-    pg.click('[data-ip-bulk-clear]')
+    pg.click('[data-ip-pick-clear]')
 
     # «Назначено»: список сотрудников (держит любое их число), у выбранного —
     # его объекты и «Переназначить все…»; отбор «План на отсутствие»

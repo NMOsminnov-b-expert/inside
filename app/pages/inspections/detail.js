@@ -274,7 +274,7 @@ function pdayHTML(all, sel, assignments, canBack) {
   const sub = [esc(dayTitle(sel.date)), sel.plan ? `план: ${esc(sel.plan)}` : '', sel.off ? `<span class="ip-late">${esc(sel.off)}</span>` : '',
     day.trips ? `${day.objects} ${plural(day.objects, 'объект', 'объекта', 'объектов')}` : ''].filter(Boolean).join(' · ');
   const acts = `<div class="ip-dp-acts">
-      ${sel.off ? '' : `<button type="button" class="btn btn-primary btn-sm" data-ip-load-assign="${key}">Назначить на этот день</button>`}
+      <button type="button" class="btn btn-primary btn-sm" data-ip-load-assign="${key}" title="Очередь «К назначению» с этим осмотрщиком; день выезда он выбирает сам">Назначить осмотрщику</button>
       <button type="button" class="btn btn-ghost btn-sm" data-ip-load-route="${key}">Маршрут дня</button>
       <button type="button" class="btn btn-ghost btn-sm" data-ip-dp-history="${key}">История дня</button></div>`;
   const body = `${acts}

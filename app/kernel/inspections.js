@@ -312,7 +312,10 @@ export function changed() {
 // PART_KINDS); нет — вся опись.
 // plannedAt — день выезда; его выбирает осмотрщик (решение пользователя 14.12.2026), регионал назначает без даты:
 // не передан — у действующего назначения день остаётся прежним, у нового — пусто.
-export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [], plannedAt, note = '', prevId = '', invParts = {}, purpose = '' }) {
+// deadline, priority — крайний срок и приоритет, которые регионал ставит осмотрщику в назначении (пользователь
+// 14.12.2026: «И сроки регионал ставит осмотрщику...», «Только в назначении»); не переданы — у действующего остаются
+// прежними, у нового — без срока и «Обычный». Снятое назначение уносит их с собой.
+export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [], plannedAt, note = '', prevId = '', invParts = {}, purpose = '', deadline, priority }) {
   if (!typeId || !ocId || !person) return null;
   if (firedOn(person, plannedAt || localIso(new Date()))) return null;
   if (!Array.isArray(docs)) docs = defaultDocIds(typeId, ocId);
@@ -323,10 +326,15 @@ export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [
     : assignments.find((x) => isLive(x) && x.typeId === typeId && x.ocId === ocId && x.person === person && sameOi(x));
   if (a && plannedAt === undefined) plannedAt = a.plannedAt || '';
   if (plannedAt === undefined) plannedAt = '';
+  const keep = a || (prev && prev.typeId === typeId && prev.ocId === ocId ? prev : null);
+  if (deadline === undefined) deadline = keep ? keep.deadline || '' : '';
+  priority = Number(priority === undefined ? keep && keep.priority : priority) || PRIORITY_NORMAL;
+  const terms = (x) => { x.deadline = deadline || ''; if (priority === PRIORITY_NORMAL) delete x.priority; else x.priority = priority; };
   if (a) {
     // «Было → стало» (решение пользователя 05.11.2026 на вопрос «Автор и «было → стало» в истории назначений»).
-    const diff = changesOf(a, { oiIds, docs, inventories, plannedAt, note });
+    const diff = changesOf(a, { oiIds, docs, inventories, plannedAt, note, deadline, priority });
     Object.assign(a, { oiIds: [...oiIds], docs: [...docs], inventories: [...inventories], invParts: { ...invParts }, plannedAt, note, updatedAt: now() });
+    terms(a);
     if (purpose === 'docs') a.purpose = 'docs'; else delete a.purpose;
     // Пометка досрочного — и при правке (аудит 24.11.2026: ставилась только при создании назначения).
     const recs0 = recordsOf(typeId);
@@ -348,6 +356,7 @@ export function assign({ typeId, ocId, person, oiIds = [], docs, inventories = [
       state: 'assigned',
       doneAt: '',
     };
+    terms(a);
     // Назначение по досрочному направлению — пометкой: по ней приёмка ЦОД ставит «Осмотр проведён досрочно».
     const recs = recordsOf(typeId);
     if (recs && earlySent(recs.loadRecord(ocId))) a.early = true;
@@ -470,7 +479,8 @@ export function reassign(id, person) {
   setAssignState(id, 'removed');
   const off = events.filter((e) => e.assignId === id && e.kind === 'removed').pop();
   if (off) off.text = `переназначено: ${was} → ${person}`;
-  const b = assign({ ...a, person });
+  // День выезда выбирает осмотрщик (14.12.2026): новому — без дня; срок и приоритет переходят к нему.
+  const b = assign({ ...a, person, plannedAt: '' });
   const on = b && events.filter((e) => e.assignId === b.id && e.kind === 'assigned').pop();
   if (on) on.text = `переназначено: ${was} → ${person}`;
   return b;
@@ -487,6 +497,8 @@ function changesOf(a, next) {
   if (!same(a.docs, next.docs)) out.push(`документов ${n(a.docs)} → ${n(next.docs)}`);
   if (!same(a.inventories, next.inventories)) out.push(`описей ${n(a.inventories)} → ${n(next.inventories)}`);
   if ((a.note || '') !== (next.note || '')) out.push('комментарий осмотрщику');
+  if ((a.deadline || '') !== (next.deadline || '')) out.push(`срок ${a.deadline ? dmy(a.deadline) : 'без срока'} → ${next.deadline ? dmy(next.deadline) : 'без срока'}`);
+  if ((a.priority || PRIORITY_NORMAL) !== (next.priority || PRIORITY_NORMAL)) out.push(`приоритет ${priorityInfo(a.priority).label} → ${priorityInfo(next.priority).label}`);
   return out.join('; ');
 }
 
@@ -702,11 +714,13 @@ export function nextWorkday(person, from) {
 // failed — «Осмотр не состоялся» без даты переноса (аудит 17.11.2026: «Сам на след. рабочий день»; регионалу —
 // уведомление с причиной). Перенос — не в прошлое: отчёт за прошедший день, сданный позже, переносит не раньше
 // сегодняшнего рабочего дня (находка аудита 17.11.2026).
-export function carryOver(person, typeId, ocId, { reason = '', from = '', failed = false } = {}) {
+// day — день, который осмотрщик выбрал сам («Осмотр не состоялся» → «Перенести на дату»; просьбы регионалу нет —
+// день выбирает осмотрщик, решение пользователя 14.12.2026); не задан — следующий рабочий.
+export function carryOver(person, typeId, ocId, { reason = '', from = '', failed = false, day = '' } = {}) {
   const d0 = new Date();
   const realToday = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`;
   const today = from || realToday;
-  let to = nextWorkday(person, today);
+  let to = day && day >= realToday ? day : nextWorkday(person, today);
   if (to < realToday) to = workdayOf(person, realToday).ok ? realToday : nextWorkday(person, realToday);
   myAssignsOn(person, typeId, ocId).filter(isLive).forEach((a) => {
     const was = a.plannedAt || '';
@@ -768,35 +782,69 @@ export function regionsOf(name, summaryEni) {
   return { regions: Object.keys(byRegion).sort((x, y) => byRegion[y] - byRegion[x]), derived: true, byRegion };
 }
 
-// --- сроки осмотра объектов ---------------------------------------------------
+// --- сроки осмотра ---------------------------------------------------------
 //
-// Крайний срок осмотра объекта ставит региональный менеджер (ответ
-// пользователя 12.10.2026 «Ставит менеджер»): у объекта в очереди, можно
-// сразу для нескольких. По сроку — «горящие сверху».
+// Крайний срок осмотра ставит региональный менеджер осмотрщику — в назначении, группе назначений один на всех
+// (пользователь 14.12.2026: «И сроки регионал ставит осмотрщику...», «Только в назначении»; «ЦОД не ставит
+// регионалу ничего же. Там автоматом прилетают в к назначению» — у объекта в очереди срока нет). Срок — поле
+// назначения (a.deadline): снятое назначение уносит его, переназначенное передаёт новому осмотрщику.
+// Срок объекта — самый ранний у его действующих назначений (при совместном осмотре их несколько); действующих
+// нет — у последнего не снятого (осмотрено, на рассмотрении).
 //
-// ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: срок — поле объекта оценки (или задания на осмотр)
-// с автором и временем сервера; развилка — один срок на объект или по ОИ.
-const deadlines = demo.deadlines || [];
+// ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: срок и приоритет — поля задания на осмотр с автором и временем сервера; развилка —
+// одно задание на совместный осмотр (срок общий) или по осмотрщику.
+// Прежде сроки и приоритеты хранились списком по «тип|ОЦ» — сохранённые так переносятся в назначения один раз,
+// при первом чтении (migrateTerms), и список пустеет.
+const legacyDeadlines = [];
+const legacyPriorities = [];
+let termsMigrated = true;
 registerPersisted('inspections.deadlines', {
-  snapshot: () => deadlines,
+  snapshot: () => legacyDeadlines,
   restore: (saved) => {
     if (!Array.isArray(saved)) return;
-    deadlines.splice(0, deadlines.length, ...saved.filter((x) => x && x.id));
+    legacyDeadlines.splice(0, legacyDeadlines.length, ...saved.filter((x) => x && x.id));
+    termsMigrated = false;
   },
 });
-
-export function deadlineOf(typeId, ocId) {
-  const d = deadlines.find((x) => x.id === typeId + '|' + ocId);
-  return d ? d.date : '';
+registerPersisted('inspections.priorities', {
+  snapshot: () => legacyPriorities,
+  restore: (saved) => {
+    if (!Array.isArray(saved)) return;
+    legacyPriorities.splice(0, legacyPriorities.length, ...saved.filter((x) => x && x.id && x.level));
+    termsMigrated = false;
+  },
+});
+function migrateTerms() {
+  if (termsMigrated) return;
+  termsMigrated = true;
+  legacyDeadlines.forEach((d) => { const [t, oc] = d.id.split('|'); termHolders(t, oc).forEach((a) => { if (a.deadline === undefined) a.deadline = d.date; }); });
+  legacyPriorities.forEach((x) => { const [t, oc] = x.id.split('|'); termHolders(t, oc).forEach((a) => { if (a.priority === undefined && x.level !== PRIORITY_NORMAL) a.priority = x.level; }); });
+  legacyDeadlines.length = 0;
+  legacyPriorities.length = 0;
 }
 
-// keys — «typeId|ocId»; date пуста — срок снимается.
+// Назначения объекта, у которых срок и приоритет: действующие, иначе последнее не снятое.
+function termHolders(typeId, ocId) {
+  const own = assignments.filter((x) => x.typeId === typeId && x.ocId === ocId && x.state !== 'removed');
+  const live = own.filter(isLive);
+  return live.length ? live : own.slice(-1);
+}
+
+export function deadlineOf(typeId, ocId) {
+  migrateTerms();
+  return termHolders(typeId, ocId).map((a) => a.deadline || '').filter(Boolean).sort()[0] || '';
+}
+
+// keys — «typeId|ocId»; срок ставится действующим назначениям объекта; date пуста — срок снимается.
 export function setDeadline(keys, date) {
+  migrateTerms();
   keys.forEach((k) => {
-    const i = deadlines.findIndex((x) => x.id === k);
-    if (!date) { if (i >= 0) deadlines.splice(i, 1); return; }
-    const item = { id: k, date, by: session.state.person, at: now() };
-    if (i >= 0) deadlines[i] = item; else deadlines.push(item);
+    const [t, oc] = k.split('|');
+    assignments.filter((a) => a.typeId === t && a.ocId === oc && isLive(a)).forEach((a) => {
+      if ((a.deadline || '') === (date || '')) return;
+      logEvent('updated', a, { text: `срок ${a.deadline ? dmy(a.deadline) : 'без срока'} → ${date ? dmy(date) : 'без срока'}` });
+      a.deadline = date || ''; a.updatedAt = now();
+    });
   });
   changed();
 }
@@ -818,18 +866,11 @@ export const PRIORITIES = [
   { level: 5, label: 'Не спешит', tone: 'muted' },
 ];
 export const PRIORITY_NORMAL = 3;
-const priorities = demo.priorities || [];
-registerPersisted('inspections.priorities', {
-  snapshot: () => priorities,
-  restore: (saved) => {
-    if (!Array.isArray(saved)) return;
-    priorities.splice(0, priorities.length, ...saved.filter((x) => x && x.id && x.level));
-  },
-});
-
+// Приоритет объекта — самый высокий у его действующих назначений (поле a.priority; нет — «Обычный»).
 export function priorityOf(typeId, ocId) {
-  const p = priorities.find((x) => x.id === typeId + '|' + ocId);
-  return p ? p.level : PRIORITY_NORMAL;
+  migrateTerms();
+  const ls = termHolders(typeId, ocId).map((a) => a.priority || PRIORITY_NORMAL);
+  return ls.length ? Math.min(...ls) : PRIORITY_NORMAL;
 }
 
 export const priorityInfo = (level) => PRIORITIES.find((x) => x.level === Number(level)) || PRIORITIES[PRIORITY_NORMAL - 1];
@@ -837,14 +878,18 @@ export const priorityInfo = (level) => PRIORITIES.find((x) => x.level === Number
 // Пилюля уровня — общий вид у регионала и у осмотрщика (tokens.css .pill-prio).
 export const priorityPill = (level) => { const p = priorityInfo(level); return `<span class="pill pill-prio" data-p="${p.level}" title="Приоритет осмотра">${p.label}</span>`; };
 
-// keys — «typeId|ocId»; «Обычный» не хранится (как не выбранный).
+// keys — «typeId|ocId»; приоритет ставится действующим назначениям объекта; «Обычный» не хранится.
 export function setPriority(keys, level) {
+  migrateTerms();
   const lv = Number(level) || PRIORITY_NORMAL;
   keys.forEach((k) => {
-    const i = priorities.findIndex((x) => x.id === k);
-    if (lv === PRIORITY_NORMAL) { if (i >= 0) priorities.splice(i, 1); return; }
-    const item = { id: k, level: lv, by: session.state.person, at: now() };
-    if (i >= 0) priorities[i] = item; else priorities.push(item);
+    const [t, oc] = k.split('|');
+    assignments.filter((a) => a.typeId === t && a.ocId === oc && isLive(a)).forEach((a) => {
+      if ((a.priority || PRIORITY_NORMAL) === lv) return;
+      logEvent('updated', a, { text: `приоритет ${priorityInfo(a.priority).label} → ${priorityInfo(lv).label}` });
+      if (lv === PRIORITY_NORMAL) delete a.priority; else a.priority = lv;
+      a.updatedAt = now();
+    });
   });
   changed();
 }
@@ -897,7 +942,7 @@ export function takeForDay(id, date) {
 }
 
 // Снятый с дня выезд остаётся назначенным, но без даты: следующую ставит
-// регионал или берёт сам осмотрщик. Снятие хранится у назначения (skips).
+// выбирает сам осмотрщик (14.12.2026). Снятие хранится у назначения (skips).
 export function skipDay(id, date, reason, note = '') {
   const a = assignmentById(id);
   if (!a || !isLive(a) || !reason) return a;
@@ -1545,4 +1590,4 @@ export function setDayOrder(person, date, keys) {
 
 // Исходные массивы — только для досева демо «Дел на сегодня» (kernel/todayDemo.js): он дописывает демо-строки после
 // сбора сохранённого. ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: досева нет — уходит вместе с демо.
-export const demoRows = () => ({ assignments, events, profiles, reports, deadlines, priorities, cadRequests });
+export const demoRows = () => ({ assignments, events, profiles, reports, cadRequests });

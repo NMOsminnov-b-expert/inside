@@ -40,7 +40,7 @@ export function ensureTodayDemo() {
 
 function topUp() {
   const me = session.state.person;
-  const { assignments, events, profiles, reports, deadlines, cadRequests } = demoRows();
+  const { assignments, events, profiles, reports, cadRequests } = demoRows();
   const P = profiles.filter((p) => p && p.manager === me && !p.fired).map((p) => p.id).sort((a, b) => a.localeCompare(b, 'ru'));
   if (!P.length) return;
   const t0 = isoK(0);
@@ -63,19 +63,7 @@ function topUp() {
   const future = () => mix(waiting.filter((a) => a.plannedAt > t0 && freeA(a)));
   const mark = (a, slot, patch) => { Object.assign(a, patch, { demoTd: slot }); taken.add(a.id); quiet('inspections.assignments', a); };
 
-  // «Осмотрщики просят перенести выезд»: ближайшие выезды — на два рабочих дня позже, причины разные.
-  const MOVES = [['Объект закрыт', 'учреждение на ремонте до конца недели'], ['Нет доступа', 'завхоз в отпуске, ключи только у него'],
-    ['Другое', 'машина на ремонте до четверга']];
-  range(N).forEach((i) => {
-    const slot = `mv-${i}`;
-    if (slotUsed(slot)) return;
-    const a = future()[0];
-    if (!a) return;
-    const to = new Date(a.plannedAt + 'T00:00:00');
-    to.setDate(to.getDate() + 2);
-    while (!workday(to)) to.setDate(to.getDate() + 1);
-    mark(a, slot, { moveReq: { date: isoOf(to), reason: MOVES[i][0], note: MOVES[i][1], from: a.plannedAt, by: a.person, at: atK(-1 + (i ? 1 : 0), 8 + i * 3, 10) } });
-  });
+  // Просьб о переносе выезда нет (решение пользователя 14.12.2026): день выезда и его перенос — дело осмотрщика.
   // «Назначено давно — осмотр не идёт»: дальние назначения — без даты, назначены 6–12 дней назад.
   range(N).forEach((i) => {
     const slot = `st-${i}`;
@@ -159,18 +147,15 @@ function topUp() {
   });
   // Прошедший крайний срок — у объектов, назначенных закреплённым осмотрщикам и ещё не осмотренных (раздел «Срок
   // осмотра прошёл»; срок ставится при назначении — пользователь 07.12.2026).
-  const dlSeen = new Set(deadlines.map((d) => d.id));
+  // Срок — поле назначения (решение пользователя 14.12.2026 «Только в назначении»).
+  const dlSeen = new Set(assignments.filter((a) => a.deadline).map((a) => a.typeId + '|' + a.ocId));
   const liveDl = assignments.filter((a) => mine(a) && isLive(a) && !taken.has(a.id))
     .filter((a) => { const k = a.typeId + '|' + a.ocId; if (dlSeen.has(k)) return false; dlSeen.add(k); return true; });
   [['overA', [-2, -5, -9]]].forEach(([kind, ks]) => ks.forEach((k, i) => {
     const slot = `${kind}-${i}`;
-    if (deadlines.some((d) => d.demoTd === slot)) return;
+    if (slotUsed(slot)) return;
     const a = liveDl.shift();
-    if (!a) return;
-    const s = { typeId: a.typeId, id: a.ocId };
-    const d = { id: s.typeId + '|' + s.id, date: isoK(k), by: BY, at: atK(-10, 10), demo: true, demoTd: slot };
-    deadlines.push(d);
-    quiet('inspections.deadlines', d);
+    if (a) mark(a, slot, { deadline: isoK(k) });
   }));
 
   // Объекты в работе у закреплённых осмотрщиков — для запросов ЦОД, ответов Кадастра и сканов.

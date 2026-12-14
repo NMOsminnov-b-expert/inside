@@ -277,15 +277,10 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
   tidyDays(assignments, events, results, recs, today);
   demoInventoryRounds(assignments, recs);
   const { reports, profiles } = demoReports(names, assignments, recs, today, rnd);
-  const deadlines = demoAssignDetails(names, assignments, recs, profiles, today, me);
-  // Приоритеты осмотра (решение пользователя 14.12.2026): у части объектов — разные уровни, без генератора случайных чисел.
-  const LV = [3, 2, 1, 3, 4, 2, 5, 3];
-  const priorities = [...new Set([...assignments.map((a) => a.typeId + '|' + a.ocId), ...recs.filter((r) => r.status === READY).map((r) => r.typeId + '|' + r.ocId)])]
-    .map((id, j) => ({ id, level: LV[j % LV.length], by: 'Региональный менеджер (демо)', at: new Date(today).toISOString(), demo: true }))
-    .filter((x) => x.level !== 3);
+  demoAssignDetails(names, assignments, recs, profiles, today, me);
   // После увольнения (demoAssignDetails): описи — только на осмотры до его даты.
   demoMyInventories(assignments, recs, me, ((profiles.find((p) => p.id === me) || {}).firedDate) || '');
-  return { resultsVer: DEMO_RESULTS_VER, assignments, results, events, reports, profiles, activities: demoActivities(names, assignments, today), cadastre: demoCadastre(names, recs, today, me, assignments), plans: demoPlans(names, assignments, recs, today), deadlines, priorities };
+  return { resultsVer: DEMO_RESULTS_VER, assignments, results, events, reports, profiles, activities: demoActivities(names, assignments, today), cadastre: demoCadastre(names, recs, today, me, assignments), plans: demoPlans(names, assignments, recs, today) };
 }
 
 // Описи на осмотре (пользователь 04.12.2026: «добавь тестовые описи и от них в том числе и оборудование.
@@ -831,15 +826,13 @@ function demoAssignDetails(names, assignments, recs, profiles, today, me = '') {
     if (r && !a.docs.length) a.docs = [...r.defDocs];
     if ((a.state === 'assigned' || a.state === 'progress') && !a.note && (i++ % 3 === 0)) a.note = MANAGER_NOTES[i % MANAGER_NOTES.length];
   });
-  // Сроки: объекты очереди (удостоверены, не все ОИ покрыты) и часть
-  // назначенных — прошедший, ближайший, через две недели.
-  const by = 'Региональный менеджер (демо)';
-  const at = new Date(today).toISOString();
-  const deadlines = [];
-  const put = (k, date) => { if (!deadlines.some((d) => d.id === k)) deadlines.push({ id: k, date, by, at, demo: true }); };
-  const ready = recs.filter((r) => r.status === READY);
-  [-2, 3, 14].forEach((k, j) => { if (ready[j]) put(ready[j].typeId + '|' + ready[j].ocId, iso(k)); });
-  assignments.filter((a) => a.state === 'assigned' && a.plannedAt >= iso(0)).slice(0, 6).forEach((a, j) => put(a.typeId + '|' + a.ocId, iso(j % 2 ? 9 : 5)));
+  // Срок и приоритет — поля назначения: их ставит регионал осмотрщику при назначении (пользователь 14.12.2026:
+  // «Только в назначении»; объекты приходят в очередь от ЦОД без срока и приоритета). У части действующих —
+  // прошедший, ближайший, через две недели; приоритеты — разные уровни, без генератора случайных чисел.
+  const live = assignments.filter((a) => a.state === 'assigned' || a.state === 'progress');
+  [-2, 3, 14, 5, 9, 5, 9, 5, 9].forEach((k, j) => { if (live[j * 2]) live[j * 2].deadline = iso(k); });
+  const LV = [3, 2, 1, 3, 4, 2, 5, 3];
+  live.forEach((a, j) => { const lv = LV[j % LV.length]; if (lv !== 3) a.priority = lv; });
   // Отгул у третьего осмотрщика на день с плановым выездом.
   const who = names[2 % names.length];
   const clash = assignments.find((a) => a.person === who && a.state === 'assigned' && a.plannedAt >= iso(5));
@@ -858,7 +851,6 @@ function demoAssignDetails(names, assignments, recs, profiles, today, me = '') {
     const after = live.filter((a) => a.plannedAt >= fd);
     live.filter((a) => a.plannedAt < fd).slice(0, Math.max(0, 3 - after.length)).forEach((a, j) => { a.plannedAt = iso(5 + j * 2); });
   }
-  return deadlines;
 }
 
 // Демо вкладки «Результаты осмотра» карточки ОЦ (просьба пользователя

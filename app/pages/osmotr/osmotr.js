@@ -31,7 +31,7 @@ import { foldSearch, fmtEni } from '../../kernel/fmt.js';
 import { session, roleLabel } from '../../kernel/session.js';
 import { loadMapLibre, createMap, ownParcelsGL } from '../../kernel/mapgl.js';
 import { resultsOf, personValuesOf, peekPersonValues, coPeopleOf, saveResults, addResultPhoto } from '../../kernel/inspectionResults.js';
-import { ODO_UNITS, dayLegs, legsTotals, carryOver, nextWorkday, handReasons, takeForDay, priorityPill, planOf, absenceOn, absenceLabel, startWork, myAssignsOn, finishWork, requestMove, logEvent, eventsOf, changed, isLive, assignmentsOfPerson, reportOf, saveReport, lateWorkdays, LATE_REPORT_WORKDAYS, workdayOf, offBySchedule, allCadRequests, cadOfPerson, cadBranch, cadKindLabel, cadResultLabel, answerCadRow, detachCadFile, cadFileAccepted } from '../../kernel/inspections.js';
+import { ODO_UNITS, dayLegs, legsTotals, carryOver, nextWorkday, handReasons, takeForDay, priorityPill, planOf, absenceOn, absenceLabel, startWork, myAssignsOn, finishWork, logEvent, eventsOf, changed, isLive, assignmentsOfPerson, reportOf, saveReport, lateWorkdays, LATE_REPORT_WORKDAYS, workdayOf, offBySchedule, allCadRequests, cadOfPerson, cadBranch, cadKindLabel, cadResultLabel, answerCadRow, detachCadFile, cadFileAccepted } from '../../kernel/inspections.js';
 import { osrmKm, dayPoints } from '../inspections/route.js';
 import { periodOf, statsFor, fmtMetric, accountsFor, ACCOUNTS } from '../inspections/statsData.js';
 import { markItem, markOf, addItemPhoto, removeItemPhoto, extrasOf, addExtra, itemPriorities, sameKey } from '../../kernel/inventories.js';
@@ -1334,14 +1334,15 @@ function finishBlock(o, ui) {
         <button class="om-btn om-btn-primary" type="submit">Сдать с причиной</button></form></details>` : ''}</div>`
     : `<button type="button" class="om-btn om-btn-primary om-btn-wide" data-finish-ask>${o.docsOnly ? 'Выезд закончен' : 'Осмотр закончен'}</button>`;
   // «Перенести» и «Осмотр не состоялся» — один блок (пользователь 17.11.2026: «перенос и осмотр не состоялся объединяем
-  // в 1 поле. осмотр не состоялся»): причина, пояснение и, если нужно, новая дата — её подтверждает регионал (06.11.2026).
+  // в 1 поле. осмотр не состоялся»): причина, пояснение и, если нужно, новая дата — её выбирает сам осмотрщик, без
+  // подтверждения регионала (14.12.2026: день выезда — дело осмотрщика); регионалу — уведомление с причиной.
   const mv = o.moveReq ? `<p class="om-muted">Перенос запрошен на ${esc(shortDate(o.moveReq.date))}: ${esc(o.moveReq.reason)} — ждёт регионала.</p>` : '';
   const reasons = OUTCOMES.filter((x) => x !== 'Другое ТС' || o.entity === 'vehicle' || (o.ois || []).some((y) => y.kind === 'vehicle'));
   const fail = `<details class="om-card om-more-act"><summary>Осмотр не состоялся</summary><form class="om-found-add" data-outcome>
       <fieldset class="om-radios"><legend class="om-flabel">Причина</legend>${reasons.map((x, i) => `<label class="om-radio"><input type="radio" name="reason" value="${esc(x)}"${i ? '' : ' checked'}> ${esc(x)}</label>`).join('')}</fieldset>
       <textarea class="om-input" name="note" rows="2" maxlength="300" placeholder="Пояснение" aria-label="Пояснение"></textarea>
       ${o.moveReq ? '' : `<label class="om-flabel" for="om-move-date">Перенести на дату</label><input class="om-input" id="om-move-date" name="date" type="date" min="${isoDay()}">
-      <p class="om-hint">Необязательно. Перенос на дату подтверждает регионал; без даты выезд сам перейдёт на следующий рабочий день — ${esc(shortDate(next))}.</p>`}
+      <p class="om-hint">Необязательно. Без даты выезд перейдёт на следующий рабочий день — ${esc(shortDate(next))}.</p>`}
       <button class="om-btn" type="submit">Отправить регионалу</button></form></details>`;
   return `<section class="om-finish">${last}${ask}${mv}${fail}</section>`;
 }
@@ -2287,7 +2288,6 @@ export function mountOsmotr(host) {
   });
 
   // --- исход выезда ---
-  const mine = () => myAssignsOn(session.state.person, cur.typeId, cur.ocId);
   scope.on('click', '[data-finish-ask]', () => { ui.asking = true; ui.askFor = q.id; render(); });
   scope.on('click', '[data-finish-cancel]', () => { ui.asking = false; render(); });
   scope.on('click', '[data-docs-attach]', () => {
@@ -2397,13 +2397,10 @@ export function mountOsmotr(host) {
     const reason = (form.querySelector('[name=reason]:checked') || {}).value || OUTCOMES[0];
     const note = form.note.value.trim();
     const date = form.date ? form.date.value : '';
-    if (date) mine().filter(isLive).forEach((a) => requestMove(a.id, { date, reason, note }));
     outcomeOf(cur, reason, note);
-    // Без даты — сам на следующий рабочий день (аудит 17.11.2026), регионалу — уведомление с причиной.
-    if (!date) {
-      const to = carryOver(session.state.person, cur.typeId, cur.ocId, { reason: [reason, note].filter(Boolean).join(' — '), failed: true });
-      host.toast(`Выезд перенесён на ${shortDate(to)}`, 'ok');
-    }
+    // На выбранную дату или, без даты, на следующий рабочий день (аудит 17.11.2026); регионалу — уведомление с причиной.
+    const to = carryOver(session.state.person, cur.typeId, cur.ocId, { reason: [reason, note].filter(Boolean).join(' — '), failed: true, day: date });
+    host.toast(`Выезд перенесён на ${shortDate(to)}`, 'ok');
   });
 
   // «Добавить литеру»: буква обязательна и не повторяет букву литеры состава.

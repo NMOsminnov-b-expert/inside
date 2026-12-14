@@ -7,9 +7,8 @@
   * план месяца не сохраняется из ячейки или не виден в календаре выездов;
   * маршрут дня не строится от дома и обратно, нет карты;
   * точка дома не ставится щелчком по карте;
-  * убранный из предложений объект остаётся в маршруте;
-  * «Назначить выбранные» доступна без отметок, назначает неотмеченные предложенные или не назначает отмеченный;
-  * щелчок по предложенному не раскрывает сводку «ОЦ + ОИ» или в ней не все ОИ с состоянием;
+  * в маршруте осталось добавление объектов на день (день выбирает осмотрщик, 14.12.2026);
+  * выезд, поставленный осмотрщиком на день, не виден в маршруте;
   * правка нормы осмотра не меняет расчёт маршрута; прогноз времени осмотра
     снова виден на экране (убран 13.10.2026);
   * в консоли ошибки.
@@ -106,27 +105,22 @@ def run(t):
     t.ck(t.wait_until("async ([w, b]) => { const h = (await %s).profileOf(w).homeGps; return !!h && h !== b; }" % K, [WHO, before]),
          'точка дома не сохранилась щелчком по карте')
 
-    # Предложения на день скрыты по умолчанию (29.10.2026 «По умолчанию пускай
-    # будет скрыто») — вкладка «Предложено» под маршрутом (24.11.2026: «Вкладкой, на карте — при открытой»).
     t.wait_for('.ip-stop.home')
     # Щелчок проверил сохранение дома; точка щелчка зависит от того, во что вписана карта, и уводила дом
-    # за 240 км (Токтогул, 05.12.2026) — предложений с возвращением тогда честно нет. Дальше — дом в Бишкеке.
+    # за 240 км (Токтогул, 05.12.2026). Дальше — дом в Бишкеке.
     pg.evaluate("async (w) => { const K = await %s; K.saveProfile(w, { ...K.profileOf(w), homeGps: '42.874600, 74.569800' }); }" % K, WHO)
-    # День без назначений: ближайший рабочий бывал занят демо-выездом в другую область, и день переполнен —
-    # предлагать нечего (выходной 05.12.2026 → понедельник с выездом в Джалал-Абад).
-    free = pg.evaluate("""async (w) => { const R = await import('./app/pages/inspections/route.js'); const M = await import('./app/pages/inspections/model.js');
-      const K = await %s; const all = M.summaries(); const d = new Date();
-      for (let i = 0; i < 30; i++, d.setDate(d.getDate() + 1)) { const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-        if (!K.workdayOf(w, iso).ok) continue; const r = R.dayRoute(all, w, iso); if (!r.stops.some((x) => x.fixed)) return iso; } return ''; }""" % K, WHO)
-    if free and pg.input_value('[data-ip-route-set]') != free:
-        pg.fill('[data-ip-route-set]', free)
-        pg.dispatch_event('[data-ip-route-set]', 'change')
-        t.wait_until("([d]) => (document.querySelector('[data-ip-route-set]') || {}).value === d", [free])
-        t.wait_for('.ip-stop.home')
-    t.ck(pg.locator('.ip-stop.cand.prop').count() == 0, 'предложения на день видны по умолчанию')
-    pg.click('[data-ip-route-add="prop"]')
-    t.ck(t.wait_until("() => document.querySelectorAll('.ip-stop.cand.prop').length > 0"), 'вкладка «Предложено» не показала предложения на день: дом %s, %s' % (pg.evaluate("async (w) => (await %s).profileOf(w).homeGps" % K, WHO),
-         pg.evaluate("async ([w, d]) => { const R = await import('./app/pages/inspections/route.js'); const M = await import('./app/pages/inspections/model.js'); const r = R.dayRoute(M.summaries(), w, d); const all = M.summaries(); const c = M.queueBase(all).filter((s) => M.regionFits(r.regions, M.regionOf(s))); return { far: r.far && r.far.km, prop: r.proposed.length, work: r.work.ok, regions: r.regions, day: d, stops: r.stops.length, over: r.over, end: r.end, cand: c.length, gps: c.filter((s) => R.gpsOfObject && R.gpsOfObject(s.typeId, s.id)).length }; }", [WHO, pg.input_value('[data-ip-route-set]')])))
+    # Регионал день выезда не ставит (14.12.2026: день выбирает осмотрщик) — в маршруте нет ни «Предложено»,
+    # ни «Добавить на …», ни «Поставить на …».
+    t.ck(pg.locator('[data-ip-route-add], [data-ip-route-pick], [data-ip-route-assign]').count() == 0 and 'Добавить на' not in pg.inner_text('.ip-route-side'),
+         'в маршруте дня осталось добавление на день')
+    # Маршрут строится по выездам, которые осмотрщик сам поставил на день; нет такого — осмотрщик выбирает день
+    # одному из своих назначений (данные для сценария).
+    rday = pg.input_value('[data-ip-route-set]')
+    pg.evaluate("""async ([w, d]) => { const K = await %s; if (K.allAssignments().some((a) => a.person === w && a.plannedAt === d && ['assigned', 'progress'].includes(a.state))) return;
+      const a = K.allAssignments().find((x) => x.person === w && x.state === 'assigned'); if (a) K.takeForDay(a.id, d); }""" % K, [WHO, rday])
+    pg.fill('[data-ip-route-set]', rday)
+    pg.dispatch_event('[data-ip-route-set]', 'change')
+    t.ck(t.wait_for('.ip-stop:not(.home)', timeout=5000), 'маршрут дня не показал выезд, выбранный осмотрщиком, на %s' % rday)
     # Список прокручивается колесом (замечание 29.10.2026), шапка на месте.
     lst = pg.locator('.ip-route-side')
     if pg.viewport_size['width'] > 1100 and pg.evaluate("() => { const l = document.querySelector('.ip-route-side'); return l.scrollHeight > l.clientHeight; }"):
@@ -134,37 +128,6 @@ def run(t):
         pg.mouse.move(bb['x'] + 40, bb['y'] + 40)
         pg.mouse.wheel(0, 300)
         t.ck(t.wait_until("() => document.querySelector('.ip-route-side').scrollTop > 0"), 'список остановок не прокручивается колесом')
-    # убрать предложенное
-    skip = pg.locator('[data-ip-route-skip]')
-    if skip.count():
-        key = skip.first.get_attribute('data-ip-route-skip')
-        skip.first.click()
-        t.ck(t.wait_until("(k) => !document.querySelector('[data-ip-route-skip=\"' + k + '\"]')", key), 'убранный объект остался в маршруте')
-
-    # Предложенное выбирают, а не назначают всё (пользователь 24.11.2026: «выбрали - добавили»); щелчок по названию —
-    # сводка «ОЦ + ОИ» под строкой.
-    if pg.locator('[data-ip-route-assign]').count():
-        t.ck(pg.is_disabled('[data-ip-route-assign]'), '«Поставить на …» доступна, хотя ничего не отмечено')
-        first = pg.locator('.ip-stop.cand.prop [data-ip-route-open]').first
-        okey = first.get_attribute('data-ip-route-open')
-        first.click()
-        t.ck(t.wait_until("(k) => !!document.querySelector('[data-ip-stop-more=\"' + k + '\"] .ip-sum-oc')", okey), 'щелчок по предложенному не раскрыл сводку по объекту')
-        more = pg.inner_text('[data-ip-stop-more="%s"]' % okey)
-        nois = pg.evaluate("async (k) => { const [ty, id] = k.split('|'); return ((await import('./app/kernel/registry.js')).getType(ty).records.loadRecord(id).oi || []).length; }", okey)
-        t.ck(pg.locator('[data-ip-stop-more="%s"] .ip-sum-ois li' % okey).count() == nois and ('свободен' in more or 'назначен' in more or nois == 0),
-             'в сводке не все ОИ объекта или нет их состояния (ОИ %s): %r' % (nois, more[:300]))
-        rday = pg.input_value('[data-ip-route-set]')
-        cnt = "async ([w, d]) => (await %s).allAssignments().filter((a) => a.person === w && a.plannedAt === d && a.state !== 'removed').length" % K
-        n0 = pg.evaluate(cnt, [WHO, rday])
-        props = pg.locator('[data-ip-route-pick]').count()
-        pg.locator('[data-ip-route-pick]').first.check()
-        t.ck(t.wait_until("() => !document.querySelector('[data-ip-route-assign]').disabled && /· 1/.test(document.querySelector('[data-ip-route-assign]').textContent)"),
-             'после отметки кнопка не «Поставить на … · 1»')
-        pg.click('[data-ip-route-assign]')
-        t.ck(t.wait_until("async ([w, d, n]) => (await %s).allAssignments().filter((a) => a.person === w && a.plannedAt === d && a.state !== 'removed').length === n" % K, [WHO, rday, n0 + 1]),
-             '«Поставить на …» назначило не один отмеченный объект на %s (было %s, предложено %s): %s' % (rday, n0, props, pg.evaluate(cnt, [WHO, rday])))
-    else:
-        t.ck(False, 'в маршруте дня нет предложенных объектов (демо)')
 
     # --- нормы осмотра ---------------------------------------------------------
     # С 13.10.2026 время осмотра в маршруте не показывается (указание
