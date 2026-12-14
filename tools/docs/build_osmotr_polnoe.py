@@ -713,9 +713,69 @@ def to_xhtml(path):
             tr = ['<tr>%s</tr>' % ''.join('<th>%s</th>' % e(h) for h in head)]
             tr += ['<tr>%s</tr>' % ''.join('<td>%s</td>' % e(v) for v in r) for r in rows]
             out.append('<table><tbody>%s</tbody></table>' % ''.join(tr))
+    if path is None:
+        return '\n'.join(out)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
         f.write('\n'.join(out))
+
+
+# Подстраницы «Осмотра» (просьба 14.12.2026: «Подстраницы пожалуй»): заголовок → номера глав. Нумерация глав сквозная,
+# чтобы ссылки «глава 8», «раздел 6.2» оставались верными.
+PAGES = [
+    ('Осмотр: путь объекта, понятия, статусы', [1, 2, 3]),
+    ('Осмотр: экран регионала', [4, 5, 6, 7, 9, 10]),
+    ('Осмотр: личная карточка осмотрщика', [8]),
+    ('Осмотр: страница осмотрщика', [11, 12, 13]),
+    ('Осмотр: описи, механизмы, ТС', [14, 15]),
+    ('Осмотр: приёмка ЦОД и сканы', [16, 17]),
+    ('Осмотр: уведомления', [18]),
+]
+GL = '<ac:link ac:anchor="%s"><ri:page ri:content-title="Глоссарий" ri:space-key="BE" /><ac:plain-text-link-body><![CDATA[%s]]></ac:plain-text-link-body></ac:link>'
+USERS = ', '.join('<ac:link><ri:user ri:userkey="%s" /></ac:link>' % k for k in
+                  ('ff808181a139e59301a139ea7093008e', 'ff808181a139e59301a139ea708b006e', 'ff808181a1ba6f9801a1d08b44e00002'))
+DOCX_NAME = 'Осмотры — бизнес-процессы (обновлённая версия 14.12.2026).docx'
+
+
+def head_xhtml():
+    rows = [('Владелец', GL % ('cod', 'ЦОД')),
+            ('Статус', '<ac:structured-macro ac:name="status" ac:schema-version="1"><ac:parameter ac:name="colour">Yellow</ac:parameter>'
+                       '<ac:parameter ac:name="title">На проверке</ac:parameter></ac:structured-macro>'),
+            ('Проверяющие', USERS),
+            ('Источник', 'Макет осмотра на %s; файл «%s» на странице «Осмотр»' % (datetime.date.today().strftime('%d.%m.%Y'), e(DOCX_NAME))),
+            ('В системе', 'Макет: экран регионала, страница осмотрщика, приёмка ЦОД')]
+    tb = ''.join('<tr><th>%s</th><td>%s</td></tr>' % r for r in rows)
+    return '<ac:structured-macro ac:name="details" ac:schema-version="1"><ac:rich-text-body><table><tbody>%s</tbody></table></ac:rich-text-body></ac:structured-macro>' % tb
+
+
+def chapters():
+    out, cur = {}, None
+    for b in B:
+        if b[0] == 'h1':
+            cur = int(b[1].split('.')[0])
+        out.setdefault(cur, []).append(b)
+    return out
+
+
+def to_pages(folder):
+    ch = chapters()
+    global B
+    keep = B
+    for i, (title, nums) in enumerate(PAGES, 1):
+        B = [b for n in nums for b in ch[n]]
+        body = body_levels(B)
+        with open(os.path.join(folder, 'podstr-%d.xhtml' % i), 'w', encoding='utf-8') as f:
+            f.write(head_xhtml() + '<p><strong>%s</strong></p>' % e(title) + body)
+    B = keep
+
+
+def body_levels(blocks):
+    global B
+    keep = B
+    B = blocks
+    s = to_xhtml(None)
+    B = keep
+    return s.replace('<h3>', '<h2>').replace('</h3>', '</h2>').replace('<h4>', '<h3>').replace('</h4>', '</h3>')
 
 
 def words():
@@ -733,6 +793,7 @@ def words():
 if __name__ == '__main__':
     to_docx(OUT_DOCX)
     to_xhtml(OUT_XHTML)
+    to_pages(os.path.dirname(OUT_XHTML))
     print(OUT_DOCX)
     print(OUT_XHTML)
     print('слов:', words())
