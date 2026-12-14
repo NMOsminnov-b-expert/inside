@@ -46,12 +46,12 @@ import { EARLY_STATES, EARLY_FROM, earlyOf, markEarlyDone } from '../../kernel/e
 
 ensureStyle('./app/pages/inspection/results.css');
 
-const OBJ = '__obj';
+export const OBJ = '__obj';
 // «Осмотрен» — все сдали осмотр; «Удостоверен после осмотра» — приёмка ЦОД (kernel/inspections.js, 14.12.2026).
 const ddmm = (iso) => (iso ? new Date(iso).toLocaleDateString('ru-RU') : '');
 const dt = (iso) => (iso ? new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 // Выезд за документами — не осмотр: в приёмку не идёт (kernel/inspections.js isDocsTrip).
-const assignsOf = (typeId, ocId) => allAssignments().filter((a) => a.typeId === typeId && a.ocId === ocId && a.state !== 'removed' && !isDocsTrip(a));
+export const assignsOf = (typeId, ocId) => allAssignments().filter((a) => a.typeId === typeId && a.ocId === ocId && a.state !== 'removed' && !isDocsTrip(a));
 const stateText = (a) => {
   const label = (ASSIGN_STATES.find((s) => s.key === a.state) || {}).label || a.state;
   return a.state === 'done' && a.incomplete ? `${label} · неполный` : label;
@@ -64,14 +64,14 @@ const plural = (n, one, few, many) => {
 const num = (n) => Number(n).toLocaleString('ru-RU');
 
 // Значение поля строкой; составные (место, координаты) — не значения поля.
-function shown(v) {
+export function shown(v) {
   if (v == null || v === '') return '';
   if (Array.isArray(v)) return v.filter((x) => x != null && x !== '' && typeof x !== 'object').join(', ');
   if (typeof v === 'boolean') return v ? 'да' : 'нет';
   if (typeof v === 'object') return '';
   return String(v);
 }
-const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[\s,.;]+/g, ' ').trim();
+export const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[\s,.;]+/g, ' ').trim();
 
 // Состояние вкладки по объекту — в памяти страницы.
 const views = new Map();
@@ -101,7 +101,7 @@ function has(typeId, ocId) {
 const ownDoc = (oi, key) => (!String(key).includes('.') && oi && Object.prototype.hasOwnProperty.call(oi, key)
   ? Object.assign((o) => { const v = o && o[key]; return Array.isArray(v) ? v.filter(Boolean).join(', ') : v == null ? '' : String(v); }, { path: key })
   : null);
-function compareSections(typeId, oi, values) {
+export function compareSections(typeId, oi, values) {
   const old = sections(typeId, oi);
   const pwa = pwaSections(oi).filter((sec) => !sec.fixed);
   if (!pwa.length) return old;
@@ -112,7 +112,7 @@ function compareSections(typeId, oi, values) {
   const rest = old.map((sec) => ({ title: sec.title, fields: sec.fields.filter((f) => !named.has(f.key)) })).filter((sec) => sec.fields.length);
   return [...out, ...rest];
 }
-function compareOf(typeId, rec, oi, r, own = null) {
+export function compareOf(typeId, rec, oi, r, own = null) {
   setNetsRec(rec);
   const values = own || (r && r.assets && r.assets[oi.id]) || {};
   return compareSections(typeId, oi, values).flatMap((s) => s.fields.map((f) => {
@@ -183,7 +183,7 @@ function coStage(x) {
 }
 
 // Строки: объект в целом, ОИ записи, выявленное.
-function itemsOf(typeId, rec, r, list) {
+export function itemsOf(typeId, rec, r, list) {
   const items = [];
   const photosOf = (id) => (r ? r.photos.filter((p) => (p.oiId || '') === id) : []);
   const voicesOf = (id) => (r ? (r.voices || []).filter((x) => (x.oiId || '') === id) : []);
@@ -223,28 +223,28 @@ function itemsOf(typeId, rec, r, list) {
 // ОИ, которые принимаются: все ОИ объекта (решение пользователя 04.12.2026 «На приемке нужны все ОИ» — запись графа
 // tz-mehanizmy-kartochki-iz-opisi-osmotrschik-gruppiruet-cod-validiruet). Досрочно направлены выбранные ОИ
 // (kernel/earlyInspection.js) — только они: остальные на осмотр не направляли.
-function toAccept(items, rec) {
+export function toAccept(items, rec) {
   const e = rec ? earlyOf(rec) : null;
   const scope = e && e.state === 'sent' && (e.oiIds || []).length ? new Set(e.oiIds) : null;
   return items.filter((x) => x.kind === 'oi' && (!scope || scope.has(x.id)));
 }
 // Что держит приёмку, кроме ОИ (решение 04.12.2026 «И да, ждем»): сканы объекта без разбора и пересъёмки, которые
 // ещё не пришли (kernel/scanQueue.js).
-function scansHolding(typeId, rec) {
+export function scansHolding(typeId, rec) {
   const wait = scanQueue({ state: 'wait' }).filter((x) => x.typeId === typeId && x.ocId === rec.id).length;
   return { wait, retake: retakesOf(typeId, rec.id).length };
 }
 
 // Пустой ОИ — ни снимка, ни голосовой, ни значения, ни отметки по описи: принять нельзя
 // (решение пользователя 06.11.2026 «Запрещать»), только вернуть на доосмотр.
-const isEmptyOi = (x) => !x.photos.length && !(x.voices || []).length && !x.values && !(x.mech && (x.mech.seen + x.mech.missing));
+export const isEmptyOi = (x) => !x.photos.length && !(x.voices || []).length && !x.values && !(x.mech && (x.mech.seen + x.mech.missing));
 
 // Шкала ОИ от приёмки ЦОД (решение 06.11.2026 «Шаг — по приёмке ЦОД»): принят — «Осмотрено»,
 // возвращён на доосмотр — снова «Заполнено». Только с этих шагов: «Оценено» не трогаем.
 // ОИ-сама запись (ТС, механизмы — ocSelf) своей шкалы не имеет: у неё шкала ОЦ.
-const OI_DONE = OI_FLOW.main[2];
-const OI_FILLED = OI_FLOW.main[1];
-function stepOi(oi, to) {
+export const OI_DONE = OI_FLOW.main[2];
+export const OI_FILLED = OI_FLOW.main[1];
+export function stepOi(oi, to) {
   if (!oi || oi.ocSelf) return;
   const cur = oiStageOf(oi);
   if (to === OI_DONE ? OI_FLOW.main.indexOf(cur) < OI_FLOW.main.indexOf(OI_DONE) : cur === OI_DONE) oi.stage = to;
@@ -369,7 +369,7 @@ function compareHTML(cmp, v) {
 // записал, длительность. Файл недоступен (запись не пережила перезагрузку в
 // макете) — так и сказано, а не пустой плеер.
 const durText = (sec) => (sec > 0 ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}` : '');
-function voicesHTML(list) {
+export function voicesHTML(list) {
   if (!list || !list.length) return '';
   return `<p class="ir-sub">Голосовые заметки <b>${list.length}</b></p>
     <ul class="ir-voices">${list.map((x, i) => `<li class="ir-voice">
@@ -539,7 +539,7 @@ const say = (v, msg, tone = 'warn') => Object.assign(v, { msg, tone });
 // Механизмы-ОЦ: ОИ «mech» — копия rec.mech (tasks.js, selfMech), пишем в саму
 // запись. Журнал правок карточки ловит изменение сам (снимок модуля), событие
 // осмотра говорит, откуда значение.
-function applyToCard(c, row) {
+export function applyToCard(c, row) {
   const oi = c.item.oi;
   const target = oi.ocSelf && oi.card === 'mech' ? c.rec.mech : oi;
   const keys = row.path.split('.');
@@ -582,7 +582,7 @@ function foundDecisionHTML(item, v) {
       <button type="button" class="btn btn-ghost ir-btn-warn" data-ir-found-no>Отклонить…</button></div>`;
 }
 
-function decideFound(c, f, patch) {
+export function decideFound(c, f, patch) {
   const r = peekResults(c.typeId, c.rec.id);
   const i = r.found.indexOf(f);
   if (i >= 0) r.found.splice(i, 1);
@@ -593,7 +593,7 @@ function decideFound(c, f, patch) {
   changed();
 }
 
-function confirmFound(c, f) {
+export function confirmFound(c, f) {
   let oi = null;
   if (f.card === 'building') {
     oi = newBuildingOi(c.rec, { label: f.name || 'Здание', card: 'building', residential: !!f.residential, litKind: f.litKind || '' }, { nextId: () => f.id, letter: '' });
@@ -638,7 +638,7 @@ function coLeft(x) {
   return [wait.length ? `Ждут приёмки: ${wait.join(', ')}.` : '', left ? `Выберите разные значения: ${left}.` : ''].filter(Boolean).join(' ');
 }
 
-function acceptAll(c) {
+export function acceptAll(c) {
   const need = toAccept(c.items, c.rec);
   const pending = need.filter((x) => x.stage.key !== 'accepted');
   if (!need.length) return say(c.v, 'Принимать нечего: у объекта нет ОИ.');
@@ -889,7 +889,8 @@ function inspectors(rec) {
   return [...by].map(([p, ois]) => `${p} — ${ois.join(', ')}`);
 }
 
-// Строка осмотра в шапке карточки ОИ (kernel/inspectionTab.js, inspectionOiStripHTML).
+// Строка осмотра в шапке карточки ОИ (kernel/inspectionTab.js, inspectionOiStripHTML). «С осмотров» — закладка ящика
+// карточки (pages/inspection/cardReview.js): вкладки «Результаты осмотра» у карточек с ОИ больше нет (14.12.2026).
 function oiStrip(typeId, rec, oi) {
   const r = peekResults(typeId, rec.id);
   const x = itemsOf(typeId, rec, r, assignsOf(typeId, rec.id)).find((it) => it.kind === 'oi' && it.id === oi.id);
@@ -900,7 +901,7 @@ function oiStrip(typeId, rec, oi) {
   return `<div class="ir-oistrip" role="group" aria-label="Осмотр ОИ">
     <span class="ir-oistrip-h">Осмотр</span>${who || '<span class="ir-muted">не назначен</span>'} ${stagePill(x.stage)}
     ${facts ? `<span class="ir-oistrip-f">${facts}</span>` : ''}
-    <a class="btn btn-ghost btn-sm ir-oistrip-go" href="#/oc/${esc(typeId)}/${esc(rec.id)}?tab=inspection" data-ir-goto="${esc(typeId)}|${esc(rec.id)}|${esc(oi.id)}">Результаты осмотра →</a></div>`;
+    <button type="button" class="btn btn-ghost btn-sm ir-oistrip-go" data-cr-drawer>С осмотров</button></div>`;
 }
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-ir-goto]');

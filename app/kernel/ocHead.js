@@ -1,4 +1,4 @@
-import { INSPECTION_TAB, inspectionStepNote } from './inspectionTab.js';
+import { INSPECTION_TAB, inspectionStepNote, inspectionHeadActionsHTML } from './inspectionTab.js';
 import { esc } from './dom.js';
 import { flagBadgesHTML } from './flagBadges.js';
 import { statusFlowHTML } from './status/flow.view.js';
@@ -30,7 +30,8 @@ import { flowOf } from './status/flow.js';
 //             разный; у типа без объектов имущества (ТС) меню нет;
 //   actions — своя разметка действий вместо «Редактировать» и «Удалить»:
 //             карточка ТС правится прямо на месте и сохраняется кнопкой;
-//   tabs    — вкладки [{ key, label }]; «Логи» есть не у всех ролей.
+//   tabs    — вкладки [{ key, label }]; «Логи» есть не у всех ролей. Нет среди них «Результатов осмотра» — приёмка
+//             осмотра в самой карточке: кнопки «Удостоверить после осмотра» и «Вернуть на доосмотр» (inspectionTab.js).
 
 const hm = (f) => `<div class="hm ${f.wide ? 'hm-wide' : ''}"><span class="lbl">${esc(f.label)}</span>
   <b title="${esc(f.title || f.value)}">${esc(f.value)}</b></div>`;
@@ -53,6 +54,7 @@ export function ocHeadHTML(ctx, { meta = [], flags = [], menu = '', actions = nu
         ${flagBadgesHTML(flags)}
 
         <span class="head-actions">
+          ${tabs.some((t) => t.key === INSPECTION_TAB.key) ? '' : inspectionHeadActionsHTML(ctx.manifest.id, rec)}
           ${menu ? `<div class="dd" id="ddAddOi">
             <button class="btn btn-primary" data-dd-toggle>+ Добавить ОИ ▾</button>
             <div class="dd-menu">${menu}</div>

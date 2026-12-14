@@ -24,7 +24,8 @@ const blank = (typeId, ocId) => ({ id: key(typeId, ocId), typeId, ocId, note: ''
 // Пустой результат (заведён чтением через resultsOf) — не данные: в сохранение не идёт,
 // иначе каждая копия писала бы пустые записи в свой файл.
 const isEmpty = (r) => !(r.note || r.done || (r.photos || []).length || (r.found || []).length || (r.foundDecided || []).length || (r.contacts || []).length
-  || (r.scans || []).length || (r.voices || []).length || Object.keys(r.assets || {}).length || Object.keys(r.people || {}).length || Object.keys(r.review || {}).length);
+  || (r.scans || []).length || (r.voices || []).length || Object.keys(r.assets || {}).length || Object.keys(r.people || {}).length || Object.keys(r.review || {}).length
+  || Object.keys(r.fields || {}).length);
 
 registerPersisted('inspections.results', {
   snapshot: () => [...results.values()].filter((r) => !isEmpty(r)),
@@ -353,4 +354,26 @@ export function setPersonReview(typeId, ocId, oiId, person, patch) {
   r.review[oiId] = { ...was, people: { ...(was.people || {}), [person]: { ...patch, at: new Date().toISOString() } } };
   scheduleSave();
   return r.review[oiId].people[person];
+}
+
+// Решения ЦОД по полям осмотра — приёмка прямо в карточке (пользователь 14.12.2026: «Мы должны суметь принять осмотр
+// либо отклонить его с комментарием. Удостоверить - принять все по сути. Мы можем отклонить некоторые поля намеренно.
+// Тогда принимается все кроме отклоненного. Но можно вернуться и посмотреть что предлагалось по осмотрам. (значения не
+// теряем)»; отклонённое поле оставляет прежнее значение карточки — ответ «Вариант А»).
+// r.fields[oiId][path] = { state: 'accepted' | 'rejected', value, prev, by, at }: value — предложенное осмотром,
+// prev — значение карточки до принятия (отмена принятия возвращает его). Значения осмотра (r.assets) не трогаются.
+export function fieldDecisionsOf(typeId, ocId, oiId) {
+  const r = results.get(key(typeId, ocId));
+  return (r && r.fields && r.fields[oiId]) || {};
+}
+// d = null — снять решение (поле снова ждёт приёмки).
+export function setFieldDecision(typeId, ocId, oiId, path, d) {
+  const r = resultsOf(typeId, ocId);
+  if (!r.fields || typeof r.fields !== 'object') r.fields = {};
+  const box = r.fields[oiId] || (r.fields[oiId] = {});
+  if (d) box[path] = { ...d, at: new Date().toISOString() };
+  else delete box[path];
+  if (!Object.keys(box).length) delete r.fields[oiId];
+  scheduleSave();
+  return d ? box[path] : null;
 }

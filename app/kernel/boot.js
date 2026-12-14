@@ -1,4 +1,4 @@
-import { initShell, contentRoot, setCrumbs, setDrawer, updateDrawer, setActiveNav, setUserMenuExtra, navOfType } from '../shell/shell.js';
+import { initShell, contentRoot, setCrumbs, setDrawer, updateDrawer, openDrawerTab, setActiveNav, setUserMenuExtra, navOfType } from '../shell/shell.js';
 import { createScope } from './scope.js';
 import { esc } from './dom.js';
 import { closePopout } from './viewer/popout.js';
@@ -22,6 +22,8 @@ import { mountInstitutions } from '../pages/institutions/institutions.js';
 // (kernel/inspectionTab.js) — до первой карточки. Прежде её подгружал экран
 // осмотрщика #/insp, убранный 16.11.2026 (осмотрщики — приложение «Осмотр»).
 import '../pages/inspection/results.js';
+// Приёмка осмотра в самой карточке (закладка «С осмотров», подсветка полей, кнопки шапки; 14.12.2026).
+import '../pages/inspection/cardReview.js';
 // Поездка выбранной пилюли переключателей (data-glide) — на весь макет.
 import './glide.js';
 import { mountInspections } from '../pages/inspections/inspections.js';
@@ -142,6 +144,7 @@ function makeHost(route, scope, typeId) {
     setDrawer: live(setDrawer),
     setUserMenuExtra: live(setUserMenuExtra),
     updateDrawer: live(updateDrawer),
+    openDrawerTab: live(openDrawerTab),
 
     // Общий визуал служебных вещей
     toast,

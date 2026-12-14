@@ -1,4 +1,4 @@
-import { syncInspectionViewer } from '../../kernel/inspectionTab.js';
+import { syncInspectionViewer, cardDrawer, markInspectionFields, REVIEW_TAB_KEY } from '../../kernel/inspectionTab.js';
 import { manifest } from './manifest.js';
 import { loadRecord } from './records.js';
 import { viewVehicle } from './view.js';
@@ -33,6 +33,9 @@ function forRecord(id) {
   ui.recId = id;
 }
 
+// Открыть закладку «С осмотров» после перехода со старой ссылки «?tab=inspection» (draw).
+let openReview = false;
+
 export function main(host) {
   const scope = host.scope;
   let route = host.route;
@@ -43,8 +46,9 @@ export function main(host) {
   forRecord(route.ocId);
   const ctx = {
     host, scope, manifest, today: todayStr(), ui, view: 'oc',
-    // Вкладка — из адреса (?tab=inspection — «Результаты осмотра», kernel/inspectionTab.js).
-    get tab() { return (route.query && route.query.tab) || 'general'; },
+    // Вкладки «Результаты осмотра» нет — приёмка в самой карточке (kernel/inspectionTab.js); старая ссылка
+    // «?tab=inspection» ведёт на «Общие данные» с открытой закладкой «С осмотров» (draw).
+    get tab() { const t = (route.query && route.query.tab) || 'general'; return t === 'inspection' ? 'general' : t; },
     get rec() { return rec; },
     // Снимки ТС держит сама запись — просмотрщик ядра берёт их у ctx.oi
     // (photos.js). Вид экрана остаётся «oc»: документы — объекта оценки.
@@ -60,14 +64,18 @@ export function main(host) {
       scope.$('[data-vehicle-back]').onclick = () => host.toMenu();
       return;
     }
+    if (route.query && route.query.tab === 'inspection') { openReview = true; host.navigate({ ocId: rec.id, rest: [], query: {}, replace: true }); return; }
     host.setCrumbs([...host.originCrumbs(), { label: manifest.label, current: true }]);
-    host.setDrawer(null);
+    // Ящик — только закладка «С осмотров», когда по объекту был осмотр (заметок у ТС нет).
+    host.setDrawer(cardDrawer(manifest.id, rec, null, null));
+    if (openReview) { openReview = false; host.openDrawerTab(REVIEW_TAB_KEY); }
     // Просмотрщик виден по умолчанию; прячется только крестиком.
     if (!ui.viewerClosed && !ui.viewer) ui.viewer = { mode: 'doc' };
-    // «Результаты осмотра»: при входе — снимки осмотра (kernel/inspectionTab.js).
-    syncInspectionViewer(ui, ctx.tab === 'inspection');
+    syncInspectionViewer(ui, false);
     scope.setHTML(viewVehicle(ctx));
     bindVehicle(ctx);
+    // Поля, пришедшие с осмотра, — подсветка и решение у поля.
+    markInspectionFields(scope.root, manifest.id, rec, null);
     scope.$$('[data-tab]').forEach((b) => b.onclick = () => host.navigate({ ocId: rec.id, rest: [], query: b.dataset.tab === 'general' ? {} : { tab: b.dataset.tab } }));
     // Шапка после отрисовки — новый узел: следить за её высотой заново, иначе
     // просмотрщик остаётся со старым отступом и заезжает под шапку (так же

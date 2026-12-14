@@ -1,0 +1,94 @@
+/* Приёмка осмотра в карточке ОЦ (pages/inspection/cardReview.js): закладка ящика «С осмотров», подсветка полей
+   карточки, окно у поля. Цвета — токены ядра; тон осмотров — бирюзовый (как закладка и вкладка осмотра). */
+
+/* --- закладка «С осмотров» --- */
+body[data-module] .cr { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 16px; }
+body[data-module] .cr-title { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--teal-700); }
+body[data-module] .cr-sub { margin: 10px 0 4px; font-size: 11px; font-weight: 700; color: var(--slate-500); text-transform: uppercase; letter-spacing: .4px; }
+body[data-module] .cr-sub b { font-variant-numeric: tabular-nums; }
+body[data-module] .cr-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+body[data-module] .cr-sec.open { border-color: var(--teal-100); }
+body[data-module] .cr-sec-h { width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 9px 10px; border: 0; background: none;
+  text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 10px; transition: background .12s; }
+body[data-module] .cr-sec-h:hover { background: var(--teal-50); }
+body[data-module] .cr-sec-h:active { transform: scale(.995); }
+body[data-module] .cr-sec-h:focus-visible { outline: 2px solid var(--teal-600); outline-offset: -2px; }
+body[data-module] .cr-sec-h.cr-static { cursor: default; }
+body[data-module] .cr-sec-h.cr-static:hover { background: none; }
+body[data-module] .cr-sec-h .chev { width: 12px; color: var(--slate-500); }
+body[data-module] .cr-sec-t { flex: 1 1 140px; font-weight: 700; font-size: 13px; }
+body[data-module] .cr-sec-b { padding: 0 10px 10px; }
+body[data-module] .cr-who { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+
+/* Значения: подпись; «было → стало»; решение и действия. */
+body[data-module] .cr-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+body[data-module] .cr-row { padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; }
+body[data-module] .cr-row.cr-new { border-color: var(--teal-100); background: var(--teal-50); }
+body[data-module] .cr-row.cr-rejected { background: var(--slate-50); }
+body[data-module] .cr-row.cr-info { border-style: dashed; }
+body[data-module] .cr-row-l { font-size: 11.5px; color: var(--slate-500); }
+body[data-module] .cr-row-v { font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; overflow-wrap: anywhere; }
+body[data-module] .cr-rejected .cr-row-v b { text-decoration: line-through; color: var(--slate-500); font-weight: 600; }
+body[data-module] .cr-card { color: var(--slate-500); }
+body[data-module] .cr-arrow { color: var(--teal-600); }
+body[data-module] .cr-row-s { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+body[data-module] .cr-row-s .btn { min-height: 28px; }
+body[data-module] .cr-st { font-size: 11px; font-weight: 700; }
+body[data-module] .cr-st-new { color: var(--teal-700); }
+body[data-module] .cr-st-accepted { color: var(--teal-700); }
+body[data-module] .cr-st-rejected { color: var(--amber-700); }
+body[data-module] .cr-st-same { color: var(--slate-400); font-weight: 600; }
+body[data-module] .cr-was { font-size: 11.5px; color: var(--muted); }
+body[data-module] .cr-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+body[data-module] .cr-form { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+
+/* Снимки: миниатюры, щелчок — крупно на месте (без окна поверх экрана). */
+body[data-module] .cr-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
+body[data-module] .cr-thumb { aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--slate-50);
+  cursor: zoom-in; font-size: 10px; color: var(--muted); transition: transform .12s, border-color .12s; }
+body[data-module] .cr-thumb:hover { border-color: var(--teal-600); }
+body[data-module] .cr-thumb:active { transform: scale(.95); }
+body[data-module] .cr-thumb.on { outline: 2px solid var(--teal-600); outline-offset: 1px; }
+body[data-module] .cr-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body[data-module] .cr-big { margin: 0 0 6px; }
+body[data-module] .cr-big img { width: 100%; max-height: 320px; object-fit: contain; background: var(--slate-50); border-radius: 8px; display: block; }
+body[data-module] .cr-big figcaption { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+/* История осмотров. */
+body[data-module] .cr-hist { padding: 8px 10px; }
+body[data-module] .cr-hist .cr-sub { margin-top: 0; }
+body[data-module] .cr-hist-l { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+body[data-module] .cr-hist-l li { display: grid; grid-template-columns: 1fr; gap: 1px; }
+body[data-module] .cr-hist-at { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+body[data-module] .cr-hist-t { display: block; color: var(--slate-500); overflow-wrap: anywhere; }
+
+/* --- подсветка полей карточки --- */
+/* Кольцо с отступом (тень, а не рамка): раскладка полей не сдвигается, подпись не прилегает к линии. */
+body[data-module] .field.cr-mark { position: relative; border-radius: 6px; background: var(--teal-50); box-shadow: 0 0 0 4px var(--teal-50), 0 0 0 6px var(--teal-100); }
+body[data-module] .field.cr-mark-new { box-shadow: 0 0 0 4px var(--teal-50), 0 0 0 6px var(--teal-600); }
+body[data-module] .field.cr-mark-rejected { background: var(--amber-50); box-shadow: 0 0 0 4px var(--amber-50), 0 0 0 6px var(--amber-100); }
+body[data-module] .cr-chip { position: absolute; top: -13px; right: 2px; z-index: 2; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--teal-600);
+  background: var(--teal-600); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 16px; cursor: pointer; white-space: nowrap;
+  transition: transform .12s, box-shadow .12s; }
+body[data-module] .cr-chip:hover { box-shadow: var(--shadow); }
+body[data-module] .cr-chip:active { transform: scale(.94); }
+body[data-module] .cr-chip:focus-visible { outline: 2px solid var(--teal-700); outline-offset: 2px; }
+body[data-module] .cr-chip-accepted { background: var(--teal-50); color: var(--teal-700); border-color: var(--teal-100); }
+body[data-module] .cr-chip-rejected { background: var(--amber-50); color: var(--amber-700); border-color: var(--amber-100); }
+
+/* Метка в заголовке раздела карточки, где есть поля с осмотра (раздел бывает свёрнут). */
+body[data-module] .cr-head-chip { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--teal-600); color: #fff; font-size: 10.5px;
+  font-weight: 700; line-height: 16px; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+body[data-module] .cr-head-chip-done { background: var(--teal-50); color: var(--teal-700); border: 1px solid var(--teal-100); }
+
+/* --- окна у места действия --- */
+.cr-pop .apop-h { background: var(--teal-50); color: var(--teal-700); display: flex; align-items: center; gap: 8px; }
+.cr-pop-kv { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.cr-pop-kv div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; }
+.cr-pop-kv dt { font-size: 12px; color: var(--muted); }
+.cr-pop-kv dd { margin: 0; overflow-wrap: anywhere; }
+.cr-pop .cr-pop-all { margin-right: auto; }
+.cr-ret-ois { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cr-ret-oi { display: flex; align-items: baseline; gap: 6px; font-size: 13px; cursor: pointer; }
+.cr-pop-msg { margin: 0; min-height: 1em; font-size: 12px; color: var(--amber-700); }
+.cr-pop .cr-sub { margin: 6px 0 2px; font-size: 11px; font-weight: 700; color: var(--slate-500); text-transform: uppercase; letter-spacing: .4px; }

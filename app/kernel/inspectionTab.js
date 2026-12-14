@@ -88,3 +88,28 @@ let pendingDoc = null;
 export function openDocNext(scope, id) {
   pendingDoc = id ? { scope: scope || 'oc', id, at: Date.now() } : null;
 }
+
+// --- Приёмка осмотра в карточке ОЦ (пользователь 14.12.2026) ---------------------------------------------------------
+// Поля, пришедшие с осмотра, подсвечены прямо в карточке: щелчок — принять или отклонить, принятое можно отменить;
+// в шапке — «Удостоверить после осмотра» (принять всё, кроме отклонённого) и «Вернуть на доосмотр»; в ящике карточки —
+// закладка «С осмотров» (как «Заметки»): значения, комментарии, голосовые, снимки, выявленное и история осмотров
+// («Туда комментарии и значения как раз выйдет убрать. Тогда и экран уже не нужен будет»). Отдельная вкладка
+// «Результаты осмотра» остаётся только у карточки, которая её показывает сама (механизмы: «Позиции описи не убираем.
+// Там приемка остается такой же»). Рисуют общие части осмотров (pages/inspection/cardReview.js) — регистрацией.
+let review = null;
+export function setCardReview(fns) { review = fns; }
+
+export const REVIEW_TAB_KEY = 'insp';
+// Ящик карточки: закладка «Заметки» (notes — прежняя настройка ящика модуля или null) и «С осмотров», когда по
+// объекту был осмотр. oi — ОИ открытой карточки ОИ (его раздел в закладке — первым) или null.
+export function cardDrawer(typeId, rec, oi, notes) {
+  const insp = review && rec && review.has(typeId, rec) ? review.tab(typeId, rec, oi) : null;
+  if (!insp) return notes || null;
+  return { tabs: [notes ? { key: 'notes', label: 'Заметки', ...notes } : null, { key: REVIEW_TAB_KEY, ...insp }] };
+}
+// Подсветить в отрисованной карточке поля, пришедшие с осмотра (root — область карточки).
+export function markInspectionFields(root, typeId, rec, oi) {
+  if (review && root && rec) review.mark(root, typeId, rec, oi);
+}
+// Кнопки приёмки в шапке карточки ОЦ — у карточки без вкладки «Результаты осмотра» (kernel/ocHead.js).
+export const inspectionHeadActionsHTML = (typeId, rec) => (review && rec ? review.headActions(typeId, rec) : '');

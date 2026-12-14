@@ -1,4 +1,4 @@
-import { inspectionViewerCtx, syncInspectionViewer } from '../../kernel/inspectionTab.js';
+import { inspectionViewerCtx, syncInspectionViewer, cardDrawer, markInspectionFields, REVIEW_TAB_KEY } from '../../kernel/inspectionTab.js';
 import { archiveOi } from '../../kernel/archive.js';
 import { migrateMovable, migrateMechUnits } from '../mechanisms/card.js';
 import { migrateLiterKinds } from '../civil/card.js';
@@ -44,6 +44,9 @@ function todayStr() {
 }
 
 // ГЛАВНАЯ ФУНКЦИЯ МОДУЛЯ: её вызывает меню ОЦ при клике по объекту этого типа.
+// Открыть закладку «С осмотров» после перехода со старой ссылки «?tab=inspection» (draw).
+let openReview = false;
+
 export function main(host) {
   // Открыт экран этого типа ОЦ: справочники карточек читаются по нему,
   // включая карточки, приехавшие из чужих модулей (kernel/ocType.js).
@@ -65,7 +68,9 @@ export function main(host) {
     get rec() { return rec; },
     get route() { return route; },
     get view() { return viewName(); },
-    get tab() { return route.query.tab || 'general'; },
+    // Вкладки «Результаты осмотра» у карточки нет (приёмка — в самой карточке, kernel/inspectionTab.js): старые
+    // ссылки «?tab=inspection» ведут на «Общие данные» с открытой закладкой «С осмотров» (draw).
+    get tab() { const t = route.query.tab || 'general'; return t === 'inspection' ? 'general' : t; },
     get oi() { return route.rest[0] === 'oi' ? getOi(rec, route.rest[1]) : null; },
 
     toast: host.toast,
@@ -233,6 +238,8 @@ export function main(host) {
       host.setDrawer(null);
       return;
     }
+    // Старая ссылка на вкладку «Результаты осмотра» — «Общие данные» с закладкой «С осмотров».
+    if (!route.rest.length && route.query.tab === 'inspection') { openReview = true; ctx.navigate({ rest: [], query: {}, replace: true }); return; }
 
     // Каждый клик (добавить документ, снять ответственного, отметить
     // заметку и т.д.) раньше пересобирал экран с нуля и отбрасывал вверх —
@@ -272,7 +279,9 @@ export function main(host) {
     // Ящик заметок показывается там же, где и в макете:
     // общие данные ОЦ и карточка ОИ.
     const showDrawer = (ctx.view === 'oc' && ctx.tab === 'general') || ctx.view === 'oi';
-    host.setDrawer(showDrawer ? {
+    // Закладки ящика: «Заметки» и «С осмотров» — значения, снимки и история осмотров (kernel/inspectionTab.js).
+    const drawerOi = ctx.view === 'oi' ? ctx.oi : null;
+    host.setDrawer(showDrawer ? cardDrawer(manifest.id, rec, drawerOi, {
       count: () => drawerCount(rec),
       html: () => drawerNotesHTML(rec, ui),
       bind: (drawerScope) => bindDrawerNotes(drawerScope, {
@@ -281,9 +290,12 @@ export function main(host) {
         refresh: () => { host.updateDrawer(); updatePlate(ctx); },
         toast: host.toast,
       }),
-    } : null);
+    }) : null);
+    if (showDrawer && openReview) { openReview = false; host.openDrawerTab(REVIEW_TAB_KEY); }
 
     bindBody();
+    // Поля, пришедшие с осмотра, — подсветка и решение у поля.
+    if (showDrawer) markInspectionFields(scope.root, manifest.id, rec, drawerOi);
     bindPlateActions(ctx);
     // На вкладке «Результаты осмотра» — снимки осмотра (kernel/inspectionTab.js).
     bindViewer(inspectionViewerCtx(ctx));
