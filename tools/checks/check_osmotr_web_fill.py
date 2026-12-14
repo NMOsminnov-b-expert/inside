@@ -16,7 +16,7 @@
   * поля не как в приложении «Осмотр» (Params.kt, сводка «Поля осмотра PWA»):
     у ТС есть «Адрес на момент осмотра» (убран 16.11.2026) или нет руля,
     топлива, общего состояния; у строения есть класс капитальности; тип
-    участка не переключает сельхозхарактеристики и сети;
+    участка (плашкой из карточки ОЦ, с 14.12.2026) не переключает сельхозхарактеристики и сети или правится;
   * тип ОИ правится осмотрщиком или не тот, что в составе объекта (в том
     числе при прежнем значении в результатах); у строения или квартиры
     остались «Общие параметры» (пользователь 18.11.2026: «в составе объекта
@@ -166,14 +166,18 @@ def run(t):
         t.ck(w not in lb, 'у строения есть «%s» — в приложении нет' % w)
     land = kinds['land']
     pg.evaluate(FINISH, [land['obj'], False])
-    go(t, qs(land['obj'], land['oi'], 'type'), '.om-app[data-v="sec"] .om-title')
-    t.ck(pg.locator('select[data-f="landType"]').count() == 1, 'у участка нет «Тип земельного участка»')
-    pg.locator('select[data-f="landType"]').select_option(label='Сельскохозяйственный')
-    t.ck(t.wait_until("() => !!document.querySelector('.om-acc[data-sec=agri]') && !document.querySelector('.om-acc[data-sec=nets]')"),
-         'сельхозучасток: нет «Сельскохозяйственных характеристик» или остались инженерные сети')
-    pg.locator('select[data-f="landType"]').select_option(label='Несельскохозяйственный')
-    t.ck(t.wait_until("() => !document.querySelector('.om-acc[data-sec=agri]') && !!document.querySelector('.om-acc[data-sec=nets]')"),
-         'несельхозучасток: остались сельхозхарактеристики или нет сетей')
+    # Тип участка — плашкой из карточки ОЦ, осмотрщик его не указывает (14.12.2026); по нему — сельхозхарактеристики
+    # или инженерные сети.
+    LAND = """async ([id, oi, v]) => { const [t, c] = id.split('|'); const R = await import('./app/kernel/registry.js');
+      const o = (R.getType(t).records.loadRecord(c).oi || []).find((x) => x.id === oi); o.landType = v; }"""
+    for lt, agri in (('Сельскохозяйственный', True), ('Несельскохозяйственный', False)):
+        pg.evaluate(LAND, [land['obj'], land['oi'], lt])
+        t.open('#/', wait='body')
+        go(t, qs(land['obj'], land['oi']), '.om-app[data-v="oi"] .om-oifacts')
+        t.ck(pg.evaluate(FACT, 'Тип земельного участка') == lt, 'тип участка — не из карточки (%s): %s' % (lt, pg.evaluate(FACT, 'Тип земельного участка')))
+        t.ck(pg.locator('[data-f="landType"]').count() == 0, 'тип участка можно поменять')
+        t.ck(t.wait_until("([a]) => !!document.querySelector('.om-acc[data-sec=agri]') === a && !document.querySelector('.om-acc[data-sec=nets]') === a", [agri]),
+             '%s: сельхозхарактеристики и сети не по типу участка' % lt)
 
     # --- правка полей строения: список, мультивыбор; число — у ТС ---
     go(t, qs(obj, oi, 'nets'), '.om-app[data-v="sec"] .om-form')
