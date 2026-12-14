@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """
 Веб-страница осмотрщика, этап 3 (16.11.2026): описи — как в приложении
-«Осмотр» (Inventory.kt): осмотрено — есть снимки или отметка «осмотрено
-ранее»; «Нерабочее» — только после снимков; несколько позиций — в одну
-карточку с общими снимками; рекомендация «Такие же в описи»; для опознания —
-инв. номер, модель, тип имущества, МОЛ (пользователь 16.11.2026).
+«Осмотр» (Inventory.kt): осмотрено — есть снимки; «Нерабочее» — только после
+снимков; для опознания — инв. номер, МОЛ. С 14.12.2026: одна позиция — одна
+карточка; «Такие же в описи» — только посмотреть; снимок — прямо из строки
+описи; МОЛ — в строке; модели у позиций описи нет (у единиц механизмов — есть).
 
 Что ловит сценарий:
   * опись в объекте не ведёт на экран описи; позиций не столько, сколько в
@@ -19,20 +19,18 @@
     единиц механизмов (МОЛ и кода нет) поля не пустые (пользователь 18.11.2026);
   * у позиции остались ручные «Найдено / Не найдено» или «Требуется ремонт»
     (16.11.2026: «заполняет только если нерабочее»);
-  * в карточке нет МОЛ, модели, типа имущества, балансовой стоимости (у описи и
-    у единицы механизмов; пользователь 18.11.2026);
-  * выбранные позиции не собираются в одну карточку; снимок карточки не
-    засчитывается всем её позициям;
-  * «Нерабочее» ставится без снимков; «Отметить осмотренным» не ставит
-    отметку описи;
-  * «Такие же в описи», «Добавить из описи», «Убрать из карточки» не меняют
-    состав карточки;
+  * в карточке нет инв. номера, МОЛ, балансовой стоимости (у описи и у единицы
+    механизмов; пользователь 18.11.2026) или есть пустая «Модель»;
+  * в строке описи нет МОЛ; снимок из строки не отмечает позицию осмотренной
+    или уводит из описи (14.12.2026);
+  * «Нерабочее» ставится без снимков; вернулось «Отметить осмотренным»;
+  * «Такие же в описи» нет у позиции с одинаковыми или в нём есть кнопки
+    добавления (14.12.2026: «посмотреть, не добавить»);
   * отметки механизмов-ОИ не доходят до значений единиц в результатах осмотра;
   * «Нет в описи» не добавляется; на 360 пикселях экраны прокручиваются вбок;
   * (19.11.2026) «Списано» в карточке: не ставится без снимков, не засчитывается
-    осмотром, не ставится всей группе карточки, не снимается; нет вкладки
-    «Списано» в описи или в ней не те позиции; у списанной остались кнопки
-    «Нерабочее» и «Отметить осмотренным»; у единицы механизмов отметка не доходит
+    осмотром, не снимается; нет вкладки «Списано» в описи или в ней не те
+    позиции; у списанной осталась кнопка «Нерабочее»; у единицы механизмов отметка не доходит
     до результатов осмотра; ход описи не считает списанные.
 """
 import re
@@ -47,7 +45,7 @@ TOUCHES = ('app/pages/osmotr/*', 'app/kernel/inventories.js', 'app/kernel/inspec
 OBJS = """async () => { const d = await import('./app/pages/osmotr/data.js'); const s = (await import('./app/kernel/session.js')).session.state;
   return d.myObjects(s.person).flatMap((o) => o.inventories.map((x) => ({ obj: o.id, inv: x.id, kind: x.kind, count: x.count }))); }"""
 INV = """async ([obj, inv]) => { const d = await import('./app/pages/osmotr/data.js'); const s = (await import('./app/kernel/session.js')).session.state;
-  const x = d.inventoryOf(s.person, obj, inv); return x && { kind: x.kind, oiId: x.oiId || '', items: x.items.map((it) => ({ id: it.id, inv: it.inv, name: it.name, cost: it.cost, balance: it.balance, mol: it.mol, acc: it.acc, list: it.list, no: it.no, qty: it.qty, priority: String(it.priority || ''), own: it.own !== false, model: it.model || '' })) }; }"""
+  const x = d.inventoryOf(s.person, obj, inv); return x && { kind: x.kind, oiId: x.oiId || '', items: x.items.map((it) => ({ id: it.id, inv: it.inv, name: it.name, cost: it.cost, balance: it.balance, mol: it.mol, acc: it.acc, list: it.list, no: it.no, qty: it.qty, priority: String(it.priority || ''), own: it.own !== false, model: it.model || '', kind: it.kind || '' })) }; }"""
 
 
 def balance_shown(body, it):
@@ -113,8 +111,8 @@ def run(t):
     link.click()
     t.ck(t.wait_until("() => !!document.querySelector('.om-app[data-v=\"inv\"] .om-invrow')"), 'опись не открылась')
     t.ck(pg.locator('.om-invrow').count() == min(len(data['items']), 200), 'позиций на экране %d, в описи %d' % (pg.locator('.om-invrow').count(), len(data['items'])))
-    # Позиция с моделью: у позиции без модели строки «Модель» в карточке нет (демо-описи — генератор, 04.12.2026).
-    it0 = next(x for x in own if x['inv'] and x['model'])
+    # Позиция с инв. номером и МОЛ (модели у позиций описи нет, 14.12.2026).
+    it0 = next((x for x in own if x['inv'] and x['mol']), None) or next(x for x in own if x['inv'])
     pg.fill('[data-invq]', it0['inv'])
     t.ck(t.wait_until("(n) => document.querySelectorAll('.om-invrow').length >= 1 && [...document.querySelectorAll('.om-invrow')].every((r) => r.textContent.includes(n))", it0['inv']),
          'поиск по инв. номеру не отобрал позицию')
@@ -133,7 +131,9 @@ def run(t):
     pg.locator('[data-filters]').click()
     t.wait_for('.om-filters')
     t.ck(pg.locator('.om-filters .om-seg', has_text='Вне ТЗ').count() == 0, 'в разбивке по спискам есть «Вне ТЗ»')
-    t.ck(pg.locator('.om-filters .om-seg', has_text='Основной').count() == 1, 'нет разбивки по спискам')
+    # Списки — из данных описи («На оценку» / «На рассмотрении», 14.12.2026; прежде «Основной / Резерв»).
+    lst = next((x['list'] for x in own if x['list'] and not OUT_RE.match(x['list'])), '')
+    t.ck(lst and pg.locator('.om-filters .om-seg', has_text=lst).count() == 1, 'нет разбивки по спискам («%s»)' % lst)
     data['items'] = [x for x in data['items'] if x['id'] != out['id']]
     own = [x for x in own if x['id'] != out['id']]
 
@@ -207,63 +207,47 @@ def run(t):
             t.ck(sel.is_disabled() and sel.evaluate("(e) => e.options.length === 1 && e.value === '' && e.options[0].text === ''"),
                  'у единиц механизмов поле «%s» не пустое (значений нет)' % k)
 
-    # --- позиция: опознание, нет ручных «найдено» и «ремонта», нерабочее — после снимков, осмотрено ранее ---
+    # --- позиция: опознание, нет ручных «найдено» и «ремонта», нерабочее — после снимков ---
     go(t, item_q(obj, inv, it0['id']), '.om-app[data-v="item"] .om-members')
     body = pg.locator('.om-scr').inner_text()
-    for w in ('Модель', 'Тип имущества', 'МОЛ', 'Инв. номер'):
-        t.ck(w in body, 'в карточке позиции нет «%s»' % w)
+    for w, k in (('Инв. номер', 'inv'), ('МОЛ', 'mol'), ('Тип имущества', 'kind')):
+        if it0[k]:
+            t.ck(w in body, 'в карточке позиции нет «%s»' % w)
+    t.ck(('Модель' in body) == bool(it0['model']), 'строка «Модель» в карточке позиции не по данным (модель: %r)' % it0['model'])
     t.ck(balance_shown(body, it0), 'в карточке позиции описи нет балансовой стоимости (%s)' % it0.get('balance'))
     t.ck('Место' not in body, 'в карточке позиции есть «Место» — в описях его нет (16.11.2026: «Не выдумывай»)')
-    for w in ('Не найдено', 'Требуется ремонт', 'Причина ремонта'):
-        t.ck(w not in body, 'в карточке позиции осталось «%s» (16.11.2026: «заполняет только если нерабочее»)' % w)
+    for w in ('Не найдено', 'Требуется ремонт', 'Причина ремонта', 'Отметить осмотренным', 'Добавить из описи'):
+        t.ck(w not in body, 'в карточке позиции осталось «%s»' % w)
+    t.ck(pg.locator('.om-members .om-member').count() == 1, 'в карточке не одна позиция')
     t.ck(pg.locator('[data-mk-broken]').first.is_disabled(), '«Нерабочее» доступно без снимков')
-    pg.locator('[data-mk-earlier]').first.click()
-    t.ck(t.wait_until("async (a) => { const m = await (%s)(a); return m.state === 'seen' && m.earlier; }" % MARK, [inv, it0['id']]), '«Отметить осмотренным» не дошло до отметки описи')
-    pg.locator('[data-mk-earlier]').first.click()
-    t.ck(t.wait_until("async (a) => { const m = await (%s)(a); return m.state === '' && !m.earlier; }" % MARK, [inv, it0['id']]), 'отметка «осмотрено» не снялась')
 
-    # --- две позиции — в одну карточку, снимок карточки — обеим ---
-    pair = [x for x in own if x['id'] != it0['id']][:2]
-    go(t, inv_q(obj, inv), '.om-app[data-v="inv"] .om-invrow')
-    for x in pair:
-        pg.locator('.om-check[data-sel="%s"]' % x['id']).click()
-        t.wait_until("(i) => document.querySelector('.om-check[data-sel=\"' + i + '\"]').getAttribute('aria-pressed') === 'true'", x['id'])
-    pg.locator('[data-sel-group]').click()
-    t.ck(t.wait_until("() => /v=item/.test(location.hash) && document.querySelectorAll('.om-member').length === 2"), 'выбранные позиции не собрались в одну карточку')
-    g = [pg.evaluate(MARK, [inv, x['id']]).get('group') for x in pair]
-    t.ck(g[0] and g[0] == g[1], 'у позиций карточки разная группа: %s' % g)
-    pg.locator('[data-mk-shoot]').first.set_input_files([{'name': 'p.png', 'mimeType': 'image/png', 'buffer': PNG}])
-    t.ck(t.wait_until("() => document.querySelectorAll('.om-item .om-thumb').length === 1"), 'снимок карточки не появился')
-    t.ck(all(pg.evaluate(MARK, [inv, x['id']]).get('state') == 'seen' for x in pair), 'снимок карточки не отметил осмотренными все её позиции')
-    t.ck(t.wait_until("() => [...document.querySelectorAll('[data-mk-broken]')].every((b) => !b.disabled)"), 'после снимков «Нерабочее» недоступно')
-    pg.locator('[data-mk-broken="%s"]' % pair[1]['id']).click()
-    t.ck(t.wait_until("async (a) => (await (%s)(a)).cond === 'Нерабочее'" % MARK, [inv, pair[1]['id']]), '«Нерабочее» не дошло до отметки описи')
-    t.ck(pg.evaluate(MARK, [inv, pair[0]['id']]).get('cond', '') == '', '«Нерабочее» встало и соседней позиции карточки')
+    # --- снимок прямо из строки описи: позиция осмотрена, остаёмся в описи; МОЛ — в строке (14.12.2026) ---
+    shot = next(x for x in own if x['id'] != it0['id'] and x['mol'])
+    go(t, inv_q(obj, inv, '&q=' + quote(shot['inv'] or shot['name'], safe='')), '.om-app[data-v="inv"] .om-invrow')
+    row = pg.locator('.om-invrow', has=pg.locator('a.om-row-tx[href*="it=%s"]' % quote(shot['id'], safe=''))).first
+    t.ck(shot['mol'] in row.inner_text(), 'в строке описи нет МОЛ «%s»' % shot['mol'])
+    row.locator('[data-mk-shoot]').set_input_files([{'name': 'p.png', 'mimeType': 'image/png', 'buffer': PNG}])
+    t.ck(t.wait_until("async (a) => (await (%s)(a)).state === 'seen'" % MARK, [inv, shot['id']]), 'снимок из строки не отметил позицию осмотренной')
+    t.ck(pg.evaluate("() => /v=inv/.test(location.hash)"), 'снимок из строки увёл из описи')
+    go(t, item_q(obj, inv, shot['id']), '.om-app[data-v="item"] .om-members')
+    t.ck(t.wait_until("() => document.querySelectorAll('.om-item .om-thumb').length === 1"), 'снимок из строки не виден в карточке позиции')
+    t.ck(t.wait_until("() => !document.querySelector('[data-mk-broken]').disabled"), 'после снимков «Нерабочее» недоступно')
+    pg.locator('[data-mk-broken]').first.click()
+    t.ck(t.wait_until("async (a) => (await (%s)(a)).cond === 'Нерабочее'" % MARK, [inv, shot['id']]), '«Нерабочее» не дошло до отметки описи')
 
-    # --- «Добавить из описи» и «Убрать из карточки» ---
-    lead = pair[0]['id']
-    pg.locator('a.om-btn', has_text='Добавить из описи').click()
-    t.ck(t.wait_until("() => /v=inv/.test(location.hash) && /to=/.test(location.hash) && !!document.querySelector('.om-selbar')"), '«Добавить из описи» не открыло опись с выбором')
-    extra = next(x for x in own if x['id'] not in (it0['id'], pair[0]['id'], pair[1]['id']))
-    pg.locator('.om-check[data-sel="%s"]' % extra['id']).click()
-    pg.locator('[data-sel-add]').click()
-    t.ck(t.wait_until("() => /v=item/.test(location.hash) && document.querySelectorAll('.om-member').length === 3"), '«Добавить из описи» не добавило позицию в карточку')
-    pg.locator('[data-card-remove="%s"]' % extra['id']).click()
-    t.ck(t.wait_until("() => document.querySelectorAll('.om-member').length === 2"), '«Убрать из карточки» не убрало позицию')
-    t.ck(not pg.evaluate(MARK, [inv, extra['id']]).get('group'), 'у убранной позиции осталась группа')
-
-    # --- рекомендация «Такие же в описи» ---
+    # --- «Такие же в описи» — только посмотреть ---
     def unit(x):
         return (float(x['cost'] or 0) / (x['qty'] or 1)) if x['cost'] else None
-    twin = next((a for a in own if a['id'] not in (it0['id'], pair[0]['id'], pair[1]['id'], extra['id'])
-                 and sum(1 for b in own if b['id'] != a['id'] and b['name'] == a['name'] and unit(b) == unit(a)) >= 1), None)
-    t.ck(twin, 'в описи нет одинаковых позиций для рекомендации — нечем проверить')
+    twin = next((a for a in own if a['id'] not in (it0['id'], shot['id'])
+                 and any(b['id'] != a['id'] and b['name'] == a['name'] for b in own)), None)
+    t.ck(twin, 'в описи нет одинаковых позиций — «Такие же» нечем проверить')
     if twin:
         go(t, item_q(obj, inv, twin['id']), '.om-app[data-v="item"] .om-members')
-        t.ck(t.wait_until("() => !!document.querySelector('[data-card-similar]')"), 'нет рекомендации «Такие же в описи»')
-        n = int(''.join(ch for ch in pg.locator('[data-card-similar]').inner_text().split(':')[1].split('—')[0] if ch.isdigit()))
-        pg.locator('[data-card-similar]').click()
-        t.ck(t.wait_until("([n]) => document.querySelectorAll('.om-member').length === n", [n + 1]), '«Такие же в описи» не добавило %d позиций' % n)
+        t.ck(t.wait_until("() => document.querySelectorAll('.om-similar-row').length >= 1"), 'нет списка «Такие же в описи»')
+        t.ck(pg.locator('.om-similar-list button, [data-card-similar], [data-card-remove]').count() == 0, 'в «Такие же в описи» есть кнопки добавления')
+        hrefs = pg.locator('.om-similar-row a.om-row-tx').evaluate_all("(l) => l.map((a) => new URLSearchParams(a.getAttribute('href').split('?')[1] || '').get('it'))")
+        t.ck(twin['id'] not in hrefs and all(by_id.get(i, {'name': twin['name']})['name'] == twin['name'] for i in hrefs),
+             '«Такие же в описи» — не позиции с тем же наименованием: %s' % hrefs[:5])
 
     # --- отбор «Нерабочие» ---
     go(t, inv_q(obj, inv, '&f=broken'), '.om-app[data-v="inv"] .om-title')
@@ -278,34 +262,30 @@ def run(t):
     t.ck(t.wait_until("async (i) => (await import('./app/kernel/inventories.js')).extrasOf(i).some((x) => x.name === 'Принтер без бирки')", inv),
          '«Нет в описи» не добавилось')
 
-    # --- «Списано»: без снимков, засчитывается осмотром, на всю карточку; вкладка «Списано» (19.11.2026) ---
-    used = {it0['id'], pair[0]['id'], pair[1]['id'], extra['id']} | ({twin['id']} if twin else set())
-    one = next(x for x in own if x['id'] not in used and not pg.evaluate(MARK, [inv, x['id']]).get('group'))
-    go(t, item_q(obj, inv, one['id']), '.om-app[data-v="item"] [data-mk-off]')
-    t.ck(pg.locator('[data-mk-off]').inner_text().strip() == 'Списано' and pg.locator('.om-item .om-thumb').count() == 0, 'у позиции без снимков нет кнопки «Списано»')
-    pg.locator('[data-mk-off]').click()
-    t.ck(t.wait_until("async (a) => !!(await (%s)(a)).off" % MARK, [inv, one['id']]), '«Списано» не дошло до отметки описи')
+    # --- «Списано»: без снимков, засчитывается осмотром; вкладка «Списано» (19.11.2026) ---
+    used = {it0['id'], shot['id']} | ({twin['id']} if twin else set())
+    free = [x for x in own if x['id'] not in used]
+    offs = sorted(x['id'] for x in free[:2])
+    for i in offs:
+        go(t, item_q(obj, inv, i), '.om-app[data-v="item"] [data-mk-off]')
+        t.ck(pg.locator('[data-mk-off]').inner_text().strip() == 'Списано' and pg.locator('.om-item .om-thumb').count() == 0, 'у позиции без снимков нет кнопки «Списано»')
+        pg.locator('[data-mk-off]').click()
+        t.ck(t.wait_until("async (a) => !!(await (%s)(a)).off" % MARK, [inv, i]), '«Списано» не дошло до отметки описи')
     t.ck(t.wait_until("() => document.querySelector('[data-mk-off]').getAttribute('aria-pressed') === 'true' && /снять отметку/.test(document.querySelector('[data-mk-off]').textContent)"),
          'кнопка «Списано» не показывает, что отметка стоит')
-    t.ck(pg.locator('.om-member .om-chip', has_text='Списано').count() == 1 and pg.locator('[data-mk-broken], [data-mk-earlier]').count() == 0,
-         'у списанной позиции нет отметки «Списано» или остались «Нерабочее» / «Отметить осмотренным»')
-    go(t, item_q(obj, inv, lead), '.om-app[data-v="item"] [data-mk-off]')
-    t.ck(pg.locator('[data-mk-off]').inner_text().strip() == 'Списано — все 2', 'у карточки из двух позиций кнопка не «Списано — все 2»: %r' % pg.locator('[data-mk-off]').inner_text())
-    pg.locator('[data-mk-off]').click()
-    t.ck(t.wait_until("async ([a, b, c]) => { const f = %s; return !!(await f([a, b])).off && !!(await f([a, c])).off; }" % MARK, [inv, pair[0]['id'], pair[1]['id']]),
-         '«Списано» встало не всем позициям карточки')
-    offs = sorted([one['id'], pair[0]['id'], pair[1]['id']])
+    t.ck(pg.locator('.om-member .om-chip', has_text='Списано').count() == 1 and pg.locator('[data-mk-broken]').count() == 0,
+         'у списанной позиции нет отметки «Списано» или осталось «Нерабочее»')
     go(t, inv_q(obj, inv, '&f=off'), '.om-app[data-v="inv"] .om-title')
-    t.ck(sorted(pg.evaluate(ROWS)) == offs and pg.locator('.om-invrow .om-chip', has_text='Списано').count() == 3,
+    t.ck(sorted(pg.evaluate(ROWS)) == offs and pg.locator('.om-invrow .om-chip', has_text='Списано').count() == len(offs),
          'вкладка «Списано» показала не те позиции: %s' % pg.evaluate(ROWS))
-    t.ck(pg.locator('.om-seg.on', has_text='Списано').inner_text().replace('Списано', '').strip() == '3', 'у вкладки «Списано» не то число')
+    t.ck(pg.locator('.om-seg.on', has_text='Списано').inner_text().replace('Списано', '').strip() == str(len(offs)), 'у вкладки «Списано» не то число')
     go(t, inv_q(obj, inv, '&f=none'), '.om-app[data-v="inv"] .om-title')
     t.ck(not set(pg.evaluate(ROWS)) & set(offs), 'списанные позиции во вкладке «Не осмотрено»')
-    t.ck(pg.evaluate("async (i) => (await import('./app/kernel/inventories.js')).progressOf(i).off", inv) == 3, 'ход описи не считает списанные')
-    go(t, item_q(obj, inv, one['id']), '.om-app[data-v="item"] [data-mk-off]')
+    t.ck(pg.evaluate("async (i) => (await import('./app/kernel/inventories.js')).progressOf(i).off", inv) == len(offs), 'ход описи не считает списанные')
+    go(t, item_q(obj, inv, offs[0]), '.om-app[data-v="item"] [data-mk-off]')
     pg.locator('[data-mk-off]').click()
-    t.ck(t.wait_until("async (a) => !(await (%s)(a)).off" % MARK, [inv, one['id']]), 'отметка «Списано» не снялась')
-    t.ck(t.wait_until("() => !!document.querySelector('[data-mk-earlier]')"), 'после снятия «Списано» не вернулось «Отметить осмотренным»')
+    t.ck(t.wait_until("async (a) => !(await (%s)(a)).off" % MARK, [inv, offs[0]]), 'отметка «Списано» не снялась')
+    t.ck(t.wait_until("() => !!document.querySelector('[data-mk-broken]')"), 'после снятия «Списано» не вернулось «Нерабочее»')
 
     # --- механизмы-ОИ: значения единиц ---
     if mech:
@@ -330,7 +310,8 @@ def run(t):
 
     # --- ширины ---
     pg.set_viewport_size({'width': 360, 'height': 780})
-    for q in (inv_q(obj, inv), item_q(obj, inv, lead)):
+    for q in (inv_q(obj, inv), item_q(obj, inv, shot['id'])):
         go(t, q, '.om-app .om-title')
         over = pg.evaluate("() => { const s = document.querySelector('.om-scr'); return s.scrollWidth - s.clientWidth; }")
         t.ck(over <= 0, '%s на 360 px прокручивается вбок на %d px' % (q, over))
+
