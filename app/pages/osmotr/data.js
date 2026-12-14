@@ -16,6 +16,7 @@ import { geoByEni, centerOf, featuresInBox, dashed } from '../../kernel/cadastre
 import { PARCEL_FIELDS, BUILD_FIELDS, buildsOfParcel } from '../../kernel/cadastreTip.js';
 import { scheduleSave } from '../../kernel/persist.js';
 import { institutionChain } from '../../kernel/contacts.js';
+import { localIso } from '../../kernel/fmt.js';
 import { staffProfile } from '../../kernel/staffProfiles.js';
 import { loadTask, ownOis, oiLabel } from '../inspection/tasks.js';
 import { gpsOfObject } from '../inspections/route.js';
@@ -264,7 +265,11 @@ export function myObjects(person) {
       .map((c) => ({ name: c.name || '', role: c.position || '', phone: c.phone || '' })).filter((c) => c.name || c.phone).slice(0, 12);
     out.push({
       id: key, typeId, ocId, entity, typeLabel: t ? t.manifest.label : typeId === INV_TYPE ? 'Опись' : '', title: titleOf(rec, ocId),
-      state, plannedAt: list.map((a) => a.plannedAt).filter(Boolean).sort()[0] || '', deadline: deadlineOf(typeId, ocId) || '',
+      // День выезда — закрепление на сегодня (пользователь 14.12.2026: «Дату осмотрщик выбирает косвенно. Он может себе
+      // на сегодня закрепить в списке обьекты»): не осмотренный в закреплённый день объект назавтра сам откреплён;
+      // будущий день (перенос «Осмотр не состоялся», остаток) в свой день сам становится сегодняшним.
+      state, plannedAt: list.filter((a) => a.plannedAt && (a.state === 'done' || a.plannedAt >= localIso(new Date()))).map((a) => a.plannedAt).sort()[0] || '',
+      deadline: deadlineOf(typeId, ocId) || '',
       // Приоритет осмотра — ставит регионал (решение пользователя 14.12.2026).
       priority: priorityOf(typeId, ocId),
       note: list.map((a) => a.note).filter(Boolean).join('\n'), by: list[0].by || '',

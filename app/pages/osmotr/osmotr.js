@@ -31,7 +31,7 @@ import { foldSearch, fmtEni } from '../../kernel/fmt.js';
 import { session, roleLabel } from '../../kernel/session.js';
 import { loadMapLibre, createMap, ownParcelsGL } from '../../kernel/mapgl.js';
 import { resultsOf, personValuesOf, peekPersonValues, coPeopleOf, saveResults, addResultPhoto } from '../../kernel/inspectionResults.js';
-import { ODO_UNITS, dayLegs, legsTotals, carryOver, nextWorkday, handReasons, takeForDay, priorityPill, planOf, absenceOn, absenceLabel, startWork, myAssignsOn, finishWork, logEvent, eventsOf, changed, isLive, assignmentsOfPerson, reportOf, saveReport, lateWorkdays, LATE_REPORT_WORKDAYS, workdayOf, offBySchedule, allCadRequests, cadOfPerson, cadBranch, cadKindLabel, cadResultLabel, answerCadRow, detachCadFile, cadFileAccepted } from '../../kernel/inspections.js';
+import { ODO_UNITS, dayLegs, legsTotals, carryOver, nextWorkday, handReasons, takeForDay, releaseDay, priorityPill, planOf, absenceOn, absenceLabel, startWork, myAssignsOn, finishWork, logEvent, eventsOf, changed, isLive, assignmentsOfPerson, reportOf, saveReport, lateWorkdays, LATE_REPORT_WORKDAYS, workdayOf, offBySchedule, allCadRequests, cadOfPerson, cadBranch, cadKindLabel, cadResultLabel, answerCadRow, detachCadFile, cadFileAccepted } from '../../kernel/inspections.js';
 import { osrmKm, dayPoints } from '../inspections/route.js';
 import { periodOf, statsFor, fmtMetric, accountsFor, ACCOUNTS } from '../inspections/statsData.js';
 import { markItem, markOf, addItemPhoto, removeItemPhoto, extrasOf, addExtra, itemPriorities, sameKey } from '../../kernel/inventories.js';
@@ -177,8 +177,9 @@ function objRow(o) {
 
 // --- экраны -------------------------------------------------------------------------------------
 // --- планы: 28 дней вперёд (как в приложении «Осмотр», EstateDay.kt, PlansScreen) ------------------------------
-// Не сделано раньше; по дням — область из плана месяца, отсутствие, выезды; нерабочий день — бледно. Внизу — задачи
-// без даты с «Взять на день»: на любой из ближайших 28 дней, не только на сегодня (автор приложения, 06.11.2026).
+// По дням — область из плана месяца, отсутствие, выезды; нерабочий день — бледно. Внизу — «День не выбран» с
+// «На сегодня»: осмотрщик закрепляет объекты только на сегодня (пользователь 14.12.2026: «Дату осмотрщик выбирает
+// косвенно. Он может себе на сегодня закрепить в списке обьекты»); не начатое закреплённое — «Открепить».
 const PLAN_DAYS = 28;
 const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return isoDay(d); };
 function dayHead(iso, today) {
@@ -186,27 +187,20 @@ function dayHead(iso, today) {
   const rel = iso === today ? 'Сегодня' : iso === addDays(today, 1) ? 'Завтра' : WEEKDAYS[d.getDay()];
   return `${rel}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
-const chipDay = (iso) => { const d = new Date(iso + 'T00:00:00'); return `${['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][d.getDay()]} ${shortDate(iso)}`; };
-function planRow(o, sub = '', take = null) {
+// act: 'take' — «На сегодня»; 'release' — «Открепить» (закреплено на сегодня, осмотр не начат).
+function planRow(o, sub = '', act = '') {
   const subs = [sub, o.moveReq ? 'запрошен перенос на ' + shortDate(o.moveReq.date) : ''].filter(Boolean).join(' · ');
-  const open = take && take.open === o.id;
-  return `<div class="om-planrow${open ? ' open' : ''}">
-    <a class="om-row" href="${href({ v: 'obj', id: o.id })}"><span class="om-row-tx"><b>${esc(o.title)}</b>${subs ? `<small>${esc(subs)}</small>` : ''}</span>${priorityPill(o.priority)}${take ? '' : ico('chev', 18)}</a>
-    ${take ? `<button type="button" class="om-btn om-take-btn" data-take="${esc(o.id)}" aria-expanded="${open}">Взять на день</button>` : ''}
-    ${open ? `<form class="om-take" data-take-form="${esc(o.id)}">
-      <div class="om-segs om-segs-line" role="radiogroup" aria-label="День">${Array.from({ length: PLAN_DAYS }, (_, i) => addDays(take.today, i)).map((d) => `<label class="om-seg om-opt-r${d === take.day ? ' on' : ''}"><input type="radio" name="day" value="${d}"${d === take.day ? ' checked' : ''} hidden>${chipDay(d)}</label>`).join('')}</div>
-      <p class="om-muted">${esc(dayHead(take.day, take.today))}</p>
-      <button class="om-btn om-btn-primary" type="submit">Взять</button>
-    </form>` : ''}
+  return `<div class="om-planrow">
+    <a class="om-row" href="${href({ v: 'obj', id: o.id })}"><span class="om-row-tx"><b>${esc(o.title)}</b>${subs ? `<small>${esc(subs)}</small>` : ''}</span>${priorityPill(o.priority)}${act ? '' : ico('chev', 18)}</a>
+    ${act === 'take' ? `<button type="button" class="om-btn om-take-btn" data-take="${esc(o.id)}">На сегодня</button>` : ''}
+    ${act === 'release' ? `<button type="button" class="om-btn om-take-btn" data-release="${esc(o.id)}">Открепить</button>` : ''}
   </div>`;
 }
 function viewPlans(all, ui) {
   const person = session.state.person;
   const today = isoDay();
   const live = all.filter((o) => o.state !== 'done' && !o.removed);
-  const overdue = live.filter((o) => o.plannedAt && o.plannedAt < today);
   const noDate = live.filter((o) => !o.plannedAt);
-  const take = { open: ui.take, day: ui.takeDay || today, today };
   const days = Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, i)).map((d) => {
     const plan = planOf(person, d);
     const ab = absenceOn(person, d);
@@ -217,14 +211,13 @@ function viewPlans(all, ui) {
   });
   return `${listBack(ui.listFrom, 'menu')}
     <h1 class="om-title om-title-sm">Планы</h1>
-    ${overdue.length ? `<h2 class="om-cap om-sec">Не сделано раньше · ${overdue.length}</h2><div class="om-group">${overdue.map((o) => planRow(o, 'с ' + shortDate(o.plannedAt))).join('')}</div>` : ''}
     <div class="om-days">${days.map((x) => `<section class="om-card om-day${x.off && !x.items.length ? ' off' : ''}" data-day="${x.d}">
       <div class="om-day-h"><b>${esc(dayHead(x.d, today))}</b>${x.off ? '<span class="om-muted">Нерабочий</span>' : ''}</div>
       ${x.region ? `<p class="om-muted">${esc(x.region)}</p>` : ''}
       ${x.absence ? `<span class="om-chip om-t-amber">${esc(x.absence)}</span>` : ''}
-      ${x.items.map((o) => planRow(o)).join('')}
+      ${x.items.map((o) => planRow(o, '', x.d === today && o.state === 'assigned' ? 'release' : '')).join('')}
     </section>`).join('')}</div>
-    ${noDate.length ? `<h2 class="om-cap om-sec" id="om-nodate">День не выбран · ${noDate.length}</h2><div class="om-group">${noDate.map((o) => planRow(o, o.deadline ? 'срок ' + shortDate(o.deadline) : '', take)).join('')}</div>` : ''}`;
+    ${noDate.length ? `<h2 class="om-cap om-sec" id="om-nodate">День не выбран · ${noDate.length}</h2><div class="om-group">${noDate.map((o) => planRow(o, o.deadline ? 'срок ' + shortDate(o.deadline) : '', 'take')).join('')}</div>` : ''}`;
 }
 
 // --- инструкции по осмотрам (как в приложении «Осмотр»: InstructionsScreen.kt) --------------------------------
@@ -362,7 +355,8 @@ function viewToday(all, q, unread) {
   const open = list.filter((o) => o.state !== 'done' && !o.removed);
   const work = open.filter(inWork);
   const back2 = open.filter((o) => (o.returned || []).length);
-  const late = open.filter((o) => o.plannedAt && o.plannedAt < today);
+  // Просрочено — крайний срок прошёл (дня выезда вперёд нет: закрепляется на сегодня).
+  const late = open.filter((o) => o.deadline && o.deadline < today);
   const noDateN = open.filter((o) => !o.plannedAt).length;
   const d = new Date();
   // Имя — если оно есть полностью («Осминнов Никита»); одни инициалы в приветствие не ставятся.
@@ -381,7 +375,7 @@ function viewToday(all, q, unread) {
       ${dayRow()}
       ${statsRow()}
       ${waitingCad(session.state.person) ? `<a class="om-row" href="${href({ v: 'cad' })}"><span class="om-row-ico om-t-violet">${ico('docs')}</span><span class="om-row-tx">Запросы документов</span><b class="om-n om-t-violet">${waitingCad(session.state.person)}</b>${ico('chev', 18)}</a>` : ''}
-      ${noDateN ? `<a class="om-row" href="${href({ v: 'plans', at: 'nodate' })}"><span class="om-row-ico">${ico('today')}</span><span class="om-row-tx"><span>День не выбран</span><small>выбрать день выезда</small></span><b class="om-n">${noDateN}</b>${ico('chev', 18)}</a>` : ''}
+      ${noDateN ? `<a class="om-row" href="${href({ v: 'plans', at: 'nodate' })}"><span class="om-row-ico">${ico('today')}</span><span class="om-row-tx"><span>День не выбран</span><small>закрепить на сегодня</small></span><b class="om-n">${noDateN}</b>${ico('chev', 18)}</a>` : ''}
     </div>`;
 }
 
@@ -391,7 +385,7 @@ const TRIP_TABS = [
   { key: 'all', label: 'Все', test: () => true },
 ];
 const EXTRA = { back: { label: 'На доосмотр', test: (o) => (o.returned || []).length && o.state !== 'done' },
-  late: { label: 'Просрочено', test: (o) => o.plannedAt && o.plannedAt < isoDay() && o.state !== 'done' && !o.removed } };
+  late: { label: 'Просрочено', test: (o) => o.deadline && o.deadline < isoDay() && o.state !== 'done' && !o.removed } };
 
 // Отбор по подведомственным (пользователь 18.11.2026: «добавить фильтры по учреждениям где можно будет выбрать
 // несколько учреждений через чекбоксы, а также одновременно фильтровать по типу имущества»; уточнение — «по
@@ -2333,19 +2327,26 @@ export function mountOsmotr(host) {
   // --- инструкции: переход к разделу ---
   scope.on('click', '[data-instr-go]', (e, b) => { const h = scope.$('#om-ib-' + b.dataset.instrGo); if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
 
-  // --- планы: взять на день ---
-  scope.on('click', '[data-take]', (e, b) => { ui.take = ui.take === b.dataset.take ? '' : b.dataset.take; ui.takeDay = isoDay(); render(); });
-  scope.on('change', '[data-take-form] input[name=day]', (e, r) => { ui.takeDay = r.value; render(); });
-  scope.on('submit', '[data-take-form]', (e, form) => {
-    e.preventDefault();
-    const o = myObjects(session.state.person).find((x) => x.id === form.dataset.takeForm);
-    const day = ui.takeDay || isoDay();
+  // --- планы: закрепить на сегодня и открепить ---
+  scope.on('click', '[data-take]', (e, b) => {
+    const o = myObjects(session.state.person).find((x) => x.id === b.dataset.take);
     if (!o) return;
-    myAssignsOn(session.state.person, o.typeId, o.ocId).filter((a) => isLive(a) && !a.plannedAt).forEach((a) => takeForDay(a.id, day));
-    ui.take = '';
+    const day = isoDay();
+    // Без дня — и закреплённые в прошлые дни, но не осмотренные (они сами откреплены).
+    myAssignsOn(session.state.person, o.typeId, o.ocId).filter((a) => isLive(a) && (!a.plannedAt || a.plannedAt < day)).forEach((a) => takeForDay(a.id, day));
     changed();
     render();
-    host.toast(`Взято на ${shortDate(day)}`, 'ok');
+    host.toast('Закреплено на сегодня', 'ok', { action: { label: 'Отменить', run: () => {
+      myAssignsOn(session.state.person, o.typeId, o.ocId).filter((a) => a.plannedAt === day).forEach((a) => releaseDay(a.id));
+      render();
+    } } });
+  });
+  scope.on('click', '[data-release]', (e, b) => {
+    const o = myObjects(session.state.person).find((x) => x.id === b.dataset.release);
+    if (!o) return;
+    myAssignsOn(session.state.person, o.typeId, o.ocId).filter((a) => a.plannedAt === isoDay()).forEach((a) => releaseDay(a.id));
+    render();
+    host.toast('Откреплено', 'ok');
   });
 
   // --- контакты на месте ---

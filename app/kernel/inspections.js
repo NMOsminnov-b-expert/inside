@@ -941,6 +941,19 @@ export function takeForDay(id, date) {
   return a;
 }
 
+// Открепить закреплённое на сегодня (пользователь 14.12.2026: осмотрщик закрепляет объекты на сегодня) — назначение
+// снова без дня. Только не начатое: начатое остаётся днём, в который начато.
+export function releaseDay(id) {
+  const a = assignmentById(id);
+  if (!a || a.state !== 'assigned' || !a.plannedAt) return a;
+  const was = a.plannedAt;
+  a.plannedAt = '';
+  a.updatedAt = now();
+  logEvent('taken', a, { date: '', was, text: `${was} → без дня` });
+  changed();
+  return a;
+}
+
 // Снятый с дня выезд остаётся назначенным, но без даты: следующую ставит
 // выбирает сам осмотрщик (14.12.2026). Снятие хранится у назначения (skips).
 export function skipDay(id, date, reason, note = '') {

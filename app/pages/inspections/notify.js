@@ -24,7 +24,6 @@ export const NOTE_KINDS = [
   { key: 'noMorning', label: 'Нет утреннего отчёта', tone: 'off' },
   { key: 'late', label: 'Поздний выезд', tone: 'warn' },
   { key: 'noEvening', label: 'Нет вечернего отчёта', tone: 'off' },
-  { key: 'missed', label: 'Пропущен выезд', tone: 'off' },
   { key: 'skipped', label: 'Снято с дня осмотрщиком', tone: 'off' },
   { key: 'overdue', label: 'Крайний срок прошёл', tone: 'off' },
   { key: 'stalled', label: 'Назначение зависло', tone: 'warn' },
@@ -89,12 +88,9 @@ export function notifications(all, people, days = 7) {
   });
   allAssignments().forEach((a) => {
     if (!isLive(a)) return;
-    // Пропущен выезд: день прошёл, осмотр не начат.
-    if (a.state === 'assigned' && a.plannedAt && a.plannedAt < today && a.plannedAt >= since) {
-      push({ kind: 'missed', person: a.person, date: a.plannedAt, ref: a.id, text: titleOf(a), go: { assign: a.id } }, a);
-    }
-    // Зависло — кроме не начатых с прошедшей датой: те уже «пропущен выезд».
-    const st = a.state === 'assigned' && a.plannedAt && a.plannedAt < today ? '' : stallOf(a);
+    // «Пропущен выезд» не считается (пользователь 14.12.2026): осмотрщик закрепляет объекты на сегодня, не осмотренный
+    // назавтра сам откреплён — пропуском это не считается.
+    const st = stallOf(a);
     if (st) push({ kind: 'stalled', person: a.person, date: today, ref: a.id, text: `${titleOf(a)} — ${st}`, go: { assign: a.id } }, a);
     // Крайний срок осмотра прошёл, осмотр не завершён (пользователь 07.12.2026: «срок осмотра прошел — для
     // назначенных срок прошел... а не к назначению»; срок ставится при назначении вместе с плановой датой).
@@ -140,9 +136,9 @@ export function notifications(all, people, days = 7) {
     if (!log.length) return;
     const e = log[log.length - 1];
     const mine = allAssignments().filter((a) => a.person === p.name && isLive(a));
-    const late = mine.filter((a) => a.plannedAt && a.plannedAt < today && a.state === 'assigned').length;
+    const late = mine.filter((a) => { const dl = deadlineOf(a.typeId, a.ocId); return dl && dl < today; }).length;
     push({ kind: 'transferred', person: p.name, date: e.at.slice(0, 10), ref: e.at,
-      text: [`от ${e.from}`, `в работе ${mine.length}`, late ? `пропущено выездов ${late}` : ''].filter(Boolean).join(' · '), go: { person: true } });
+      text: [`от ${e.from}`, `в работе ${mine.length}`, late ? `срок прошёл ${late}` : ''].filter(Boolean).join(' · '), go: { person: true } });
   });
 
   // Доверенность: за 14 дней и после окончания.

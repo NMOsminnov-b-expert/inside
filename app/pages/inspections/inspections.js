@@ -459,10 +459,19 @@ export function mountInspections(host) {
   function queueGroups(rows) {
     const cmp = qCmp();
     // Без группировки — одним списком в выбранном порядке («Если фильтра нет — вперемешку»).
-    if (qGroupOf() === 'none') return [{ place: '__all', flat: true, rows, free: 0, nearest: '9999' }];
-    const gs = queueGroups0(rows);
+    // Досрочно направленные — отдельной категорией сверху (пользователь 14.12.2026: «Досрочные должны предлагаться
+    // отдельной категорией. (фильтр в том числе)»); остальные — в выбранной группировке.
+    const early = rows.filter((s) => s.early);
+    const rest = early.length ? rows.filter((s) => !s.early) : rows;
+    const earlyG = early.length ? [{ place: '__early', title: 'Досрочно направлены ЦОД', rows: cmp ? early.slice().sort(cmp) : early,
+      free: early.reduce((n, s) => n + s.cov.free, 0), nearest: '9999' }] : [];
+    if (qGroupOf() === 'none') {
+      if (!early.length) return [{ place: '__all', flat: true, rows, free: 0, nearest: '9999' }];
+      return [...earlyG, ...(rest.length ? [{ place: '__all', title: 'Остальные объекты', rows: rest, free: rest.reduce((n, s) => n + s.cov.free, 0), nearest: '9999' }] : [])];
+    }
+    const gs = queueGroups0(rest);
     if (cmp) gs.forEach((g) => g.rows.sort(cmp));
-    return gs;
+    return [...earlyG, ...gs];
   }
   function queueGroups0(rows) {
     if (qGroupOf() !== 'inst') return tripGroups(rows);
@@ -627,7 +636,7 @@ export function mountInspections(host) {
       : objCell(s, [who, s.typeLabel, s.institution, eniOfAssign(a, s)].filter(Boolean).join(' · '), '', !!a.early);
     return `<tr data-ip-row="${esc(a.id)}" draggable="true" class="${inGroup ? 'ip-in-grp' : ''} ${current === a.id ? 'cur' : ''} ${checked.has(a.id) ? 'sel' : ''}" aria-selected="${current === a.id}">
       <td class="c-check"><input type="checkbox" data-ip-acheck="${esc(a.id)}" ${checked.has(a.id) ? 'checked' : ''} aria-label="Отметить"></td>
-      <td class="num"><span class="ip-prio-cell">${priorityPill(priorityOf(a.typeId, a.ocId))}${a.plannedAt ? `<span class="ip-day${picks.has('late') ? ' ip-late' : ''}" title="День выезда, выбранный осмотрщиком">${esc(fmtDate(a.plannedAt).slice(0, 5))}</span>` : ''}</span></td>
+      <td class="num"><span class="ip-prio-cell">${priorityPill(priorityOf(a.typeId, a.ocId))}${a.plannedAt && (a.state === 'done' || a.plannedAt >= todayIso()) ? `<span class="ip-day" title="День, на который осмотрщик закрепил объект">${esc(fmtDate(a.plannedAt).slice(0, 5))}</span>` : ''}</span></td>
       <td>${obj}</td>
       <td>${oiScope(a, s)}</td>
       <td class="num ip-td-docs" title="Выдано осмотрщику: документов ${(a.docs || []).length}, описей ${(a.inventories || []).length}">${(a.docs || []).length + (a.inventories || []).length || '—'}</td>
@@ -3089,7 +3098,7 @@ export function mountInspections(host) {
       mine, ofMine, objOf, active,
       // Досрочно направленные ЦОД и ещё не назначенные (аудит 24.11.2026); новые сверху.
       earlyQ: q0.filter((s) => s.early && s.cov.state === 'none').sort((x, y) => String(y.sentAt || '').localeCompare(String(x.sentAt || ''))),
-      fired: kind('fired'), overdue: kind('overdue'), stalled: kind('stalled'), missed: kind('missed'), absence: kind('absence'),
+      fired: kind('fired'), overdue: kind('overdue'), stalled: kind('stalled'), absence: kind('absence'),
       noMorning: kind('noMorning').filter((n) => n.date === todayD), noEvening: kind('noEvening'), poa: kind('poa'),
       retake: kind('retake'), cadGot: kind('cadGot'),
       failed: long.filter((n) => n.kind === 'failed'),
@@ -3106,7 +3115,7 @@ export function mountInspections(host) {
     };
   }
   // Число дел — на вкладке: всё, кроме обзора «Выезжают сегодня»; отсутствующие — только с выездами на сегодня.
-  const todayCount = (L) => ['earlyQ', 'overdue', 'stalled', 'missed', 'absence', 'noMorning', 'noEvening', 'poa', 'retake', 'cadGot',
+  const todayCount = (L) => ['earlyQ', 'overdue', 'stalled', 'absence', 'noMorning', 'noEvening', 'poa', 'retake', 'cadGot',
     'failed', 'handed', 'transferred', 'moves', 'dqs'].reduce((n, k) => n + L[k].length, 0) + L.away.filter((x) => x.n).length;
   let todayOpen = '';        // «Дела на сегодня»: открытый для разбора запрос ЦОД или перенос
   let journalSince = '';     // «Журнал событий»: граница «новое» — прошлый заход
@@ -3179,7 +3188,6 @@ export function mountInspections(host) {
       // При назначении есть 2 срока. Плановая дата осмотра и крайний для осмотра (НЕ ДЛЯ НАЗНАЧЕНИЯ) срок… блок
       // непонятно откуда. Убираем»): он собирался из сроков объектов очереди, до назначения.
       sec('overdue', G_DUE, 'Срок осмотра прошёл', L.overdue, noteRow, 'Назначений с прошедшим крайним сроком нет.', nText),
-      sec('missed', G_DUE, 'Выезд был в плане — осмотр не начат', L.missed, noteRow, 'Пропущенных выездов нет.', nText),
       sec('stalled', G_DUE, 'Назначено давно — осмотр не идёт', L.stalled, noteRow, 'Таких назначений нет.', nText),
       sec('absence', G_DUE, 'Выезд назначен на день отсутствия', L.absence, noteRow, 'Выездов на дни отсутствия нет.', nText),
       sec('trips', G_PPL, 'Выезжают сегодня', trips, ({ p, r }) => li(`data-ip-today-day="${esc(p.name)}"`, p.name, `${r.trips} ${r.trips === 1 ? 'выезд' : r.trips < 5 ? 'выезда' : 'выездов'}`,
