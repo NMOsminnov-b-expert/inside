@@ -30,12 +30,6 @@ function mulberry32(a) {
 }
 
 const READY = 'Удостоверен по документам';
-const NOTES = [
-  'Кровля протекает над входом', 'Доступ в подвал закрыт — нужен ключ у завхоза',
-  'Табличка с номером отсутствует', 'Фасад после ремонта', 'Котёл не работает с прошлого сезона',
-  'Ограждение частично разобрано', 'Ответственный на месте — сопровождал',
-];
-
 const dayAt = (base, shift, hour) => {
   const d = new Date(base);
   d.setDate(d.getDate() + shift);
@@ -111,7 +105,6 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
   if (!names.length || !recs.length) return { assignments: [], events: [], reports: [], profiles: [] };
 
   const rnd = mulberry32(20261012);
-  const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const assignments = [];
@@ -188,7 +181,8 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
         ev(a, 'assigned', at);
         const photos = 6 + Math.floor(rnd() * 34);
         ev(a, 'photos', start, { count: photos });
-        if (rnd() < 0.35) ev(a, 'note', dayAt(today, -back, 11 + j * 2), { text: pick(NOTES) });
+        // «Заметки» и «Расхождения» убраны (ответы 14.12.2026); два вызова rnd() — чтобы остальной демо-набор не сдвинулся.
+        rnd(); rnd();
         if (rnd() < 0.08) ev(a, 'found', dayAt(today, -back, 11 + j * 2), { text: 'Навес у склада' });
         ev(a, 'done', done);
       }
@@ -254,7 +248,6 @@ export function demoInspections({ isDefaultDoc = () => false, me = '' } = {}) {
     assignments.push(a1);
     ev(a1, 'assigned', new Date(a1.at));
     ev(a1, 'photos', dayAt(today, -4, 10), { count: 41 });
-    ev(a1, 'note', dayAt(today, -4, 11), { text: 'Доступ на кровлю закрыт' });
     ev(a1, 'done', doneDay);
     const a2 = {
       // Выезд «недвижимость + ТС» (заметка пользователя 27.10.2026 «Часто ТС

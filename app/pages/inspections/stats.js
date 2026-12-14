@@ -151,7 +151,7 @@ export function periodBar(period, action = '<button class="btn btn-ghost btn-sm"
 function tilesHTML(t) {
   const kinds = OI_KINDS.filter(([k]) => t.kinds[k]);
   return `<div class="ip-tiles">${stile('Объектов', t.objects)}${stile('ОИ', t.oi)}${stile('Снимков', t.photos)}
-      ${stile('Заметок', t.notes)}${stile('Выявлено', t.found)}</div>
+      ${stile('Выявлено', t.found)}</div>
     <p class="ipc-kinds"><span class="ip-flabel">ОИ по видам</span>${kinds.length ? kinds.map(([k, l]) => `<span class="ipc-kind">${esc(l)} <b>${t.kinds[k]}</b></span>`).join('') : '<span class="ip-muted">осмотренных ОИ нет</span>'}</p>`;
 }
 
@@ -331,7 +331,7 @@ export function eventText(e) {
   // Приёмка ЦОД (вкладка «Результаты осмотра»): причина возврата, принятый ОИ,
   // перенесённое в карточку значение — словами из события.
   if (e.kind === 'earlySent' || e.kind === 'earlyEdited') return `${base}${e.text ? `: ${e.text}` : ''}`;
-  if (e.kind === 'note' || e.kind === 'found' || e.kind === 'returned' || e.kind === 'accepted' || e.kind === 'applied' || e.kind === 'outcome') return `${base}: ${e.text || ''}`;
+  if (e.kind === 'found' || e.kind === 'returned' || e.kind === 'accepted' || e.kind === 'applied' || e.kind === 'outcome') return `${base}: ${e.text || ''}`;
   // Перенос, изменение, переназначение, снятие — «было → стало» словами события.
   return e.text ? `${base}: ${e.text}` : base;
 }

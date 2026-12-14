@@ -314,7 +314,7 @@ export const EVENT_LABELS = {
   assigned: 'назначен на осмотр', updated: 'назначение изменено', progress: 'начал осмотр',
   earlySent: 'досрочно направил на осмотр', earlyEdited: 'изменил досрочное направление', earlyCancelled: 'отозвал досрочное направление',
   done: 'закончил осмотр', removed: 'назначение снято', restored: 'снятие назначения отменено', moved: 'перенесена дата',
-  photos: 'загрузил снимки', note: 'внёс заметку', found: 'отметил выявленное',
+  photos: 'загрузил снимки', found: 'отметил выявленное',
   transferred: 'ОИ передан другому осмотрщику', received: 'ОИ передан от другого осмотрщика',
   // Приёмка ЦОД во вкладке «Результаты осмотра» (решение 02.11.2026).
   returned: 'ЦОД вернул ОИ на доосмотр', accepted: 'ЦОД принял ОИ', applied: 'значение осмотра перенесено в карточку',
@@ -492,7 +492,6 @@ export function tripsOfDay(all, person, day) {
       a, s, kind,
       oi: a.oiIds && a.oiIds.length && c ? c.oi.filter((o) => a.oiIds.includes(o.id)).map((o) => o.label) : [],
       photos: mine.filter((e) => e.kind === 'photos').reduce((n, e) => n + (e.count || 0), 0),
-      notes: mine.filter((e) => e.kind === 'note').map((e) => e.text),
       // Выявленные на месте ОИ этого осмотрщика по объекту (ответ пользователя 14.12.2026), а не события.
       found: (() => { const r = peekResults(a.typeId, a.ocId); return [...((r && r.found) || []).filter((f) => !f.unsaved), ...((r && r.foundDecided) || [])]
         .filter((f) => f.foundBy === a.person).map((f) => f.name || f.letter || ''); })(),

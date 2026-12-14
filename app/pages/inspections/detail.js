@@ -54,8 +54,7 @@ function dayParts(all, sel) {
       <div class="ip-dp-trip-meta">${esc(t.s ? [t.s.typeLabel, t.s.institution].filter(Boolean).join(' · ') : '')}</div>
       <div class="ip-dp-line"><span>Что</span><span class="ip-dp-v">${t.oi.length ? esc(t.oi.join('; ')) : 'объект целиком'}</span></div>
       <div class="ip-dp-line"><span>Зачем</span><span class="ip-dp-v">${t.a.note ? esc(t.a.note) : `осмотр${(t.a.docs || []).length ? ` · документов ${(t.a.docs || []).length}` : ''}${(t.a.inventories || []).length ? ` · описей ${(t.a.inventories || []).length}` : ''}`}</span></div>
-      ${t.kind === 'done' ? `<div class="ip-dp-line"><span>Итог</span><span class="ip-dp-v">снимков ${t.photos}${t.notes.length ? ` · заметок ${t.notes.length}` : ''}${t.found.length ? ` · выявлено ${t.found.length}` : ''}</span></div>
-        ${t.notes.map((n) => `<div class="ip-dp-note">${esc(n)}</div>`).join('')}` : ''}
+      ${t.kind === 'done' ? `<div class="ip-dp-line"><span>Итог</span><span class="ip-dp-v">снимков ${t.photos}${t.found.length ? ` · выявлено ${t.found.length}` : ''}</span></div>` : ''}
     </li>`).join('')}</ul>` : '<p class="ip-hint">В этот день выездов нет.</p>';
   const acts = sel.person ? activitiesHTML(sel.person, sel.day) : { list: '', form: '' };
   return { sub, body, acts, trips: trips.length, objects };
