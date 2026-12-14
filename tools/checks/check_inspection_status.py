@@ -3,22 +3,28 @@
 
 Решения пользователя 06.11.2026 по сквозному разбору «от вноса актива до результатов»:
 «Шаг — по приёмке ЦОД» («Сам список не меняем»): назначение — ОЦ «Направлен на осмотр»,
-снятие всех назначений — снова «Удостоверен по документам», «Принять осмотр» — «Осмотрен»,
-приём ОИ — шкала ОИ «Осмотрено», возврат на доосмотр — ОИ «Заполнено», ОЦ «Направлен на
-осмотр». Пустой ОИ (ни снимка, ни значения) — «Запрещать».
+снятие всех назначений — снова «Удостоверен по документам», приём ОИ — шкала ОИ «Осмотрено»,
+возврат на доосмотр — ОИ «Заполнено», ОЦ «Направлен на осмотр». Пустой ОИ (ни снимка, ни
+значения) — «Запрещать». С 14.12.2026: «Осмотрен» — когда осмотрщики сдали осмотр, приёмка ЦОД
+(«Удостоверить после осмотра» в шапке карточки) — «Удостоверен после осмотра»; приёмка ОИ и
+возврат — в закладке «С осмотров» карточки.
 
 Что ловит сценарий:
   * назначение не двигает статус ОЦ или снятие не возвращает его;
   * объект с частью назначенных ОИ выпадает из «К назначению» после смены статуса;
   * ОИ без снимков и значений принимается;
   * приём ОИ не ставит «Осмотрено», возврат не откатывает ОИ и ОЦ;
-  * «Принять осмотр» проходит, пока не приняты все ОИ объекта (решение 04.12.2026 «На приемке нужны все ОИ»):
+  * сданный осмотр не ставит «Осмотрен»;
+  * «Удостоверить после осмотра» проходит, пока не приняты все ОИ объекта (решение 04.12.2026 «На приемке нужны все ОИ»):
     у объекта сценария ОИ бывает больше двух — остальные на осмотр не назначены;
-  * под шагом «Направлен на осмотр» нет подписи, где осмотр (назначен, закончен, на доосмотре).
+  * приёмка ЦОД не ставит «Удостоверен после осмотра»;
+  * под шагом нет подписи, где осмотр (назначен, ждёт приёмки, на доосмотре).
 """
+from card_review import open_review, close_review, open_section, section, last_toast, certify, reopen
+
 NAME = 'статус от осмотра'
 
-TOUCHES = ('app/kernel/inspections.js', 'app/pages/inspection/results.js', 'app/pages/inspection/tasks.js',
+TOUCHES = ('app/kernel/inspections.js', 'app/pages/inspection/results.js', 'app/pages/inspection/cardReview.js', 'app/pages/inspection/tasks.js',
            'app/pages/inspections/model.js', 'app/kernel/oiStage.js', 'app/kernel/status/flow.view.js', 'app/kernel/ocHead.js',
            'app/kernel/inspectionTab.js', 'app/kernel/cards.css')
 
@@ -35,10 +41,22 @@ SUB = "() => ((document.querySelector('.st-full .st-cur .st-sub') || {}).textCon
 QN = "() => +((document.querySelector('[data-ip-team=\"queue\"] b') || {}).textContent || -1)"
 
 
-def accept(t, pg, oi):
-    pg.click('[data-ir-sel="%s"]' % oi)
-    t.wait_until("(id) => !!document.querySelector('.ir-det[data-oi=\"' + id + '\"]')", oi)
-    pg.click('[data-ir-accept]')
+def accept(t, pg, oc, oi):
+    """«Принять ОИ» в закладке «С осмотров»; возвращает сообщение."""
+    open_review(t, '#/oc/civil/%s' % oc)
+    pg.evaluate("() => window.dispatchEvent(new CustomEvent('inside:redraw'))")
+    key = 'civil|%s|%s' % (oc, oi)
+    open_section(t, key)
+    btn = section(pg, key).locator('[data-cr-oi-accept]')
+    if not btn.count():
+        close_review(t)
+        return ''
+    n = pg.locator('#toastWrap .toast').count()
+    btn.click()
+    t.wait_until("([n]) => document.querySelectorAll('#toastWrap .toast').length > n", [n])
+    msg = last_toast(pg)
+    close_review(t)
+    return msg
 
 
 def run(t):
@@ -71,41 +89,45 @@ def run(t):
       const r = IR.resultsOf('civil', oc);
       r.photos.push({ id: 'st-a', name: 'a.jpg', dataUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', oiId: a, cat: 'Фасад', at: new Date().toISOString(), by: 'Айдай' });
       IR.saveResults(); K.finishWork('Айдай', 'civil', oc, true); }""" % K, [oc, a, b])
-    t.open('#/oc/civil/%s?tab=inspection' % oc, wait='.ir')
+    reopen(t, '#/oc/civil/%s' % oc)
+    t.ck(pg.evaluate(STATE, keys)['status'] == 'Осмотрен', 'сданный осмотр не поставил «Осмотрен»: %s' % pg.evaluate(STATE, keys))
     t.ck(pg.evaluate(SUB) == 'ждёт приёмки', 'нет подписи «ждёт приёмки» под шагом: %r' % pg.evaluate(SUB))
-    accept(t, pg, b)
-    t.ck(t.wait_until("() => /принять нельзя/.test((document.querySelector('.ir-msg') || {}).textContent || '')"), 'пустой ОИ не остановлен при приёмке')
-    t.ck('принят' not in pg.inner_text('.ir-nav-tbl tr.on'), 'пустой ОИ принят')
-    accept(t, pg, a)
-    t.ck(t.wait_until("() => /принят/.test(document.querySelector('.ir-nav-tbl tr.on').textContent)"), 'ОИ со снимком не принят')
+    msg = accept(t, pg, oc, b)
+    t.ck('нет ни снимков, ни значений' in msg, 'пустой ОИ не остановлен при приёмке: %r' % msg)
+    t.ck(pg.evaluate(STATE, keys)['b'] != 'Осмотрено', 'пустой ОИ принят')
+    msg = accept(t, pg, oc, a)
+    t.ck('принят' in msg, 'ОИ со снимком не принят: %r' % msg)
     t.ck(pg.evaluate(STATE, keys)['a'] == 'Осмотрено', 'приём ОИ не поставил «Осмотрено»: %s' % pg.evaluate(STATE, keys))
 
-    # b получает снимок — принимается; весь осмотр — «Осмотрен».
+    # b получает снимок — принимается.
     pg.evaluate("""async ([oc, b]) => { const IR = await import('./app/kernel/inspectionResults.js'); const r = IR.resultsOf('civil', oc);
       r.photos.push({ id: 'st-b', name: 'b.jpg', dataUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', oiId: b, cat: 'Фасад', at: new Date().toISOString(), by: 'Айдай' }); IR.saveResults(); }""", [oc, b])
-    t.open('#/oc/civil/%s?tab=inspection' % oc, wait='.ir')
-    accept(t, pg, b)
-    t.ck(t.wait_until("() => /принят/.test(document.querySelector('.ir-nav-tbl tr.on').textContent)"), 'ОИ со снимком (b) не принят')
-    # Остальные ОИ объекта не приняты (осмотр на них не назначали) — приёмка отказывает и статус не меняется.
+    msg = accept(t, pg, oc, b)
+    t.ck('принят' in msg, 'ОИ со снимком (b) не принят: %r' % msg)
+    # Остальные ОИ объекта на осмотр не назначали — приёмка отказывает и статус не меняется.
     rest = pg.evaluate("async ([oc, a, b]) => { const T = await import('./app/pages/inspection/tasks.js'); const R = await import('./app/kernel/registry.js'); return T.ownOis(R.getType('civil').records.loadRecord(oc)).map((o) => o.id).filter((id) => id !== a && id !== b); }", keys)
     if rest:
-        pg.click('[data-ir-accept-all]')
-        t.ck(t.wait_until("() => /Не приняты/.test((document.querySelector('.ir-msg') || {}).textContent || '')"), '«Принять осмотр» прошёл без приёмки всех ОИ')
-        t.ck(pg.evaluate(STATE, keys)['status'] != 'Осмотрен', 'ОЦ «Осмотрен» без приёмки всех ОИ')
-        pg.evaluate("async ([oc, ids]) => { const IR = await import('./app/kernel/inspectionResults.js'); ids.forEach((id) => IR.setReview('civil', oc, id, { state: 'accepted', by: 'проверка' })); }", [oc, rest])
-        t.open('#/oc/civil/%s?tab=inspection' % oc, wait='.ir')
-    pg.click('[data-ir-accept-all]')
-    t.wait_until("() => /Осмотр принят/.test((document.querySelector('.ir-msg') || {}).textContent || '')")
-    t.ck(pg.evaluate(STATE, keys)['status'] == 'Осмотрен', '«Принять осмотр» не перевёл ОЦ в «Осмотрен»: %s, %r' % (pg.evaluate(STATE, keys), pg.inner_text('.ir-msg') if pg.locator('.ir-msg').count() else ''))
+        msg = certify(t, '#/oc/civil/%s' % oc)
+        t.ck('нельзя' in msg, '«Удостоверить после осмотра» прошло без приёмки всех ОИ: %r' % msg)
+        t.ck(pg.evaluate(STATE, keys)['status'] == 'Осмотрен', 'статус сменился без приёмки всех ОИ: %s' % pg.evaluate(STATE, keys))
 
     # Возврат ОИ a: ОИ — «Заполнено», ОЦ — «Направлен на осмотр».
-    pg.click('[data-ir-sel="%s"]' % a)
-    pg.click('[data-ir-return]')
-    pg.fill('[data-ir-reason]', 'Нет снимков кровли')
-    pg.click('[data-ir-return-go]')
-    t.wait_until("() => /на доосмотре/.test(document.querySelector('.ir-nav-tbl tr.on').textContent)")
+    open_review(t, '#/oc/civil/%s' % oc)
+    pg.evaluate("() => window.dispatchEvent(new CustomEvent('inside:redraw'))")
+    open_section(t, 'civil|%s|%s' % (oc, a))
+    section(pg, 'civil|%s|%s' % (oc, a)).locator('[data-cr-return]').click()
+    t.wait_for('.cr-ret-pop #cr-ret-why')
+    pg.fill('#cr-ret-why', 'Нет снимков кровли')
+    pg.click('.cr-ret-pop [data-cr-ret-go]')
+    t.wait_until("() => !document.querySelector('.cr-ret-pop')")
     st = pg.evaluate(STATE, keys)
     t.ck(st['a'] == 'Заполнено' and st['b'] == 'Осмотрено', 'возврат не откатил шкалу ОИ: %s' % st)
     t.ck(st['status'] == 'Направлен на осмотр', 'возврат не вернул ОЦ в «Направлен на осмотр»: %s' % st)
     t.ck(t.wait_until("() => ((document.querySelector('.st-full .st-cur .st-sub') || {}).textContent || '') === 'на доосмотре'"),
          'нет подписи «на доосмотре» под шагом: %r' % pg.evaluate(SUB))
+    close_review(t)
+
+    # Доосмотр сдан, остальные ОИ приняты — приёмка ЦОД: «Удостоверен после осмотра».
+    pg.evaluate("async ([oc, ids]) => { const K = %s; const IR = await import('./app/kernel/inspectionResults.js'); K.finishWork('Айдай', 'civil', oc, true); ids.forEach((id) => IR.setReview('civil', oc, id, { state: 'accepted', by: 'проверка' })); }" % K, [oc, rest])
+    msg = certify(t, '#/oc/civil/%s' % oc)
+    t.ck(pg.evaluate(STATE, keys)['status'] == 'Удостоверен после осмотра', 'приёмка ЦОД не поставила «Удостоверен после осмотра»: %s · %r' % (pg.evaluate(STATE, keys), msg))

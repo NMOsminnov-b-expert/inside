@@ -83,3 +83,10 @@ def certify(t, route):
     pg.click('[data-cr-certify]')
     t.wait_until("([n]) => document.querySelectorAll('#toastWrap .toast').length > n", [n])
     return last_toast(pg)
+
+
+def reopen(t, route):
+    """Открыть карточку и перерисовать: тот же адрес не перерисовывает, а сценарий меняет данные из кода."""
+    t.open(route, wait='[data-oc-head]')
+    t.page.evaluate("() => window.dispatchEvent(new CustomEvent('inside:redraw'))")
+    t.wait_for('[data-oc-head]')
