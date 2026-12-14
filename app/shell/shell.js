@@ -8,7 +8,7 @@ import { scanCounts } from '../kernel/scanQueue.js';
 import { mountGoto } from './goto.js';
 
 // Каркас окна. Ничего не знает про ОЦ/ОИ: рисует только то, что ему отдали.
-const state = { collapsed: false, drawer: null, drawerOpen: false, userExtra: null };
+const state = { collapsed: false, drawer: null, drawerOpen: false, drawerTab: '', userExtra: null };
 let drawerScope = null;
 
 export function initShell() {
@@ -175,15 +175,32 @@ function bindSidebar() {
   toggle.onclick = () => { state.collapsed = !state.collapsed; apply(); };
 }
 
+// Закладки ящика — вертикальными ярлыками у правого края: «Заметки» и «С осмотров» (пользователь 14.12.2026: «В карточку
+// добавь закладку заметки с осмотров (как с заметками)»). Щелчок по открытой — закрыть, по другой — переключить.
 function bindDrawerTab() {
-  const tab = $('[data-notes-toggle]');
-  if (!tab) return;
-
-  tab.onclick = () => {
-    state.drawerOpen = !state.drawerOpen;
+  const box = $('#drawerTabs');
+  if (!box) return;
+  box.onclick = (e) => {
+    const b = e.target.closest('[data-drawer-tab]');
+    if (!b) return;
+    const key = b.dataset.drawerTab;
+    if (state.drawerOpen && state.drawerTab === key) state.drawerOpen = false;
+    else { state.drawerOpen = true; state.drawerTab = key; }
     const dr = $('#notesDrawer');
     if (dr) dr.classList.toggle('open', state.drawerOpen);
+    updateDrawer();
   };
+}
+// Настройка ящика: { tabs: [{ key, label, tone, count, html, bind }] } или одна закладка { count, html, bind } — «Заметки».
+const drawerTabs = (conf) => (!conf ? [] : conf.tabs ? conf.tabs.filter(Boolean) : [{ key: 'notes', label: 'Заметки', ...conf }]);
+// Открыть ящик на закладке (кнопка «С осмотров» в шапке карточки, подсвеченное поле).
+export function openDrawerTab(key) {
+  if (!drawerTabs(state.drawer).some((t) => t.key === key)) return;
+  state.drawerOpen = true;
+  state.drawerTab = key;
+  const dr = $('#notesDrawer');
+  if (dr) dr.classList.add('open');
+  updateDrawer();
 }
 
 export function setCrumbs(items = []) {
@@ -241,15 +258,22 @@ export function updateDrawer() {
   const box = $('#drawerNotes');
   if (!conf || !box) return;
 
+  const tabs = drawerTabs(conf);
+  if (!tabs.some((t) => t.key === state.drawerTab)) state.drawerTab = tabs[0].key;
+  const cur = tabs.find((t) => t.key === state.drawerTab);
   if (!drawerScope) drawerScope = createScope(box);
-  drawerScope.setHTML(conf.html());
-  if (conf.bind && !drawerBound) { drawerBound = true; conf.bind(drawerScope); }
+  drawerScope.setHTML(cur.html());
+  // Обработчики закладок делегированные — привязываются все и один раз на область.
+  if (!drawerBound) { drawerBound = true; tabs.forEach((t) => t.bind && t.bind(drawerScope)); }
 
-  const badge = $('#drawerCount');
-  if (badge && conf.count) {
-    const n = conf.count();
-    badge.textContent = n;
-    badge.className = 'pill-mini ' + (n ? 'pill-pend' : 'pill-done');
+  const strip = $('#drawerTabs');
+  if (strip) {
+    strip.innerHTML = tabs.map((t) => {
+      const n = t.count ? t.count() : 0;
+      const on = state.drawerOpen && t.key === state.drawerTab;
+      return `<button type="button" class="notes-tab${t.tone ? ' notes-tab-' + esc(t.tone) : ''}${on ? ' on' : ''}" data-drawer-tab="${esc(t.key)}" aria-pressed="${on}">
+        <span>${esc(t.label)}</span><span class="pill-mini ${n ? 'pill-pend' : 'pill-done'}">${n}</span></button>`;
+    }).join('');
   }
 }
 

@@ -75,7 +75,13 @@
    Правый край закладки прижат к панели (right:0), а не отсчитан влево от неё:
    при left:-30px закладка шириной 34px вылезала за окно на 4px, и внизу каждого
    экрана висела горизонтальная полоса прокрутки. */
-.notes-tab{position:absolute;right:0;top:calc(var(--plate-h, 0px) + 26px);writing-mode:vertical-rl;text-orientation:mixed;background:var(--amber-600);color:#fff;border:1px solid var(--amber-600);border-right:none;border-radius:8px 0 0 8px;padding:10px 6px;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;z-index:40}
+.drawer-tabs{position:absolute;right:0;top:calc(var(--plate-h, 0px) + 26px);display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:40}
+.notes-tab{position:relative;writing-mode:vertical-rl;text-orientation:mixed;background:var(--amber-600);color:#fff;border:1px solid var(--amber-600);border-right:none;border-radius:8px 0 0 8px;padding:10px 6px;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:padding .15s,box-shadow .15s}
+.notes-tab.on{box-shadow:-3px 0 0 rgba(0,0,0,.18) inset}
+.notes-tab:active{transform:translateX(1px)}
+/* Закладка «С осмотров» — тон осмотров (бирюзовый), рядом с жёлтыми «Заметками» */
+.notes-tab-teal{background:var(--teal-600);border-color:var(--teal-600)}
+.notes-tab-teal .pill-mini:not(.pill-pend):not(.pill-done){color:var(--teal-700)}
 /* Пилюля счётчика: белая, пока у неё нет классов pill-pend/pill-done.
    Когда классы есть — цвет задают токены (как в исходном каскаде). */
 .notes-tab .pill-mini{writing-mode:horizontal-tb}
