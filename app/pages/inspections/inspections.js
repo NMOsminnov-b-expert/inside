@@ -2376,7 +2376,7 @@ export function mountInspections(host) {
       const targets = [...checked.values()].filter(Boolean);
       ensureDraft('many:' + [...checked.keys()].join(','), pre, view.assignDay);
       // Раскладки по дням нет: день выезда выбирает осмотрщик (решение пользователя 14.12.2026).
-      return paneHTML({ mode: 'many', people: pickable(draft.person), person: draft.person, targets, plan: planHTML(targets, false), co: draft.co || [], purpose: draft.purpose, prio: draft.prio });
+      return paneHTML({ mode: 'many', people: pickable(draft.person), person: draft.person, targets, plan: planHTML(targets, false), co: draft.co || [], purpose: draft.purpose, prio: draft.prio, prioOf: draft.prioOf || {} });
     }
     if (view.section === 'assign' && view.tab === 'assigned' && !view.aPerson) return peekHTML();
     const objKey = view.section === 'history' && current.includes('|') ? current : '';
@@ -4915,7 +4915,9 @@ export function mountInspections(host) {
   const deadlineKeys = () => (view.tab === 'queue' && checked.size > 1 ? [...checked.keys()]
     : (() => { const a = paneAssign(); return [a ? a.typeId + '|' + a.ocId : current]; })());
   scope.on('change', '[data-ip-f-deadline]', (e, el) => { draft.deadline = el.value; });
-  scope.on('change', '[data-ip-f-prio]', (e, el) => { draft.prio = el.value; });
+  // «Приоритет для всех» — всем объектам пачки (строки перерисовываются); в строке — только этому объекту.
+  scope.on('change', '[data-ip-f-prio]', (e, el) => { draft.prio = el.value; draft.prioOf = {}; if (scope.$('.ip-pane [data-ip-f-oprio]')) redraw(); });
+  scope.on('change', '[data-ip-f-oprio]', (e, el) => { draft.prioOf = { ...(draft.prioOf || {}), [el.dataset.ipFOprio]: el.value }; });
   scope.on('change', '[data-ip-hperson]', (e, el) => { view.histPerson = el.value; view.shown = STEP; render(); });
   scope.on('change', '[data-ip-kind]', (e, el) => { view.histKind = el.value; view.shown = STEP; render(); });
   scope.on('change', '[data-ip-hist-new]', (e, el) => { view.histNew = el.checked; view.shown = STEP; render(); });
@@ -5004,6 +5006,7 @@ export function mountInspections(host) {
     // Срок и его объекты — до назначения: assign перерисовывает экран и сбрасывает черновик панели.
     const dl = draft.deadline;
     const pr = draft.prio;
+    const prOf = draft.prioOf || {};
     const dlKeys = deadlineKeys();
     const res = submitPane(paneEl, { targets: targets.filter(Boolean), prev, purpose: draft.purpose || '' });
     if (res.error) {
@@ -5012,7 +5015,8 @@ export function mountInspections(host) {
       return;
     }
     if (dl !== undefined) { setDeadline(dlKeys, dl); delete draft.deadline; }
-    if (pr) { setPriority(dlKeys, pr); delete draft.prio; }
+    dlKeys.forEach((k) => { const lv = prOf[k] || pr; if (lv) setPriority([k], lv); });
+    draft.prio = undefined; draft.prioOf = {};
     checked.clear();
     planPop = false;
     draft.co = [];

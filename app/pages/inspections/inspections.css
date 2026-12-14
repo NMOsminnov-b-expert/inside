@@ -2438,6 +2438,14 @@ body[data-page="inspections"] .ip-tgt-fold > summary .ell{flex:1 1 auto;min-widt
 body[data-page="inspections"] .ip-tgt-fold > summary .ip-fold-n{flex:none;font-weight:500;color:var(--muted);font-size:12px}
 body[data-page="inspections"] .ip-tgt-fold > summary:hover{background:var(--blue-50);border-radius:8px}
 body[data-page="inspections"] .ip-tgt-fold[open] > summary{color:var(--blue-700)}
+/* Строка объекта пачки: приоритет и «убрать» справа, поверх строки summary (не сворачивают её). */
+body[data-page="inspections"] .ip-tgt{position:relative}
+body[data-page="inspections"] .ip-tgt.has-ctl > .ip-tgt-fold > summary{padding-right:168px;flex-wrap:wrap;row-gap:0}
+body[data-page="inspections"] .ip-tgt.has-ctl > .ip-tgt-fold > summary .ell{flex-basis:100%}
+body[data-page="inspections"] .ip-tgt-ctl{position:absolute;top:6px;right:6px;display:flex;align-items:center;gap:4px}
+body[data-page="inspections"] .ip-tgt-ctl .select,body[data-page="inspections"] .ip-tgt-ctl .pick-btn{width:130px;height:30px}
+body[data-page="inspections"] .ip-picked-days .ip-tgt-ctl{position:static}
+body[data-page="inspections"] .ip-picked.ip-picked-days li{grid-template-columns:minmax(0,1fr) auto}
 body[data-page="inspections"] .ip-tgt-fold > .ip-scope{padding:4px 10px 10px;background:var(--panel);border-radius:0 0 8px 8px}
 body[data-page="inspections"] .ip-set-h{display:flex;align-items:center;gap:8px}
 body[data-page="inspections"] .ip-set-h i{flex:none;width:10px;height:10px;border-radius:999px;background:#54718f}

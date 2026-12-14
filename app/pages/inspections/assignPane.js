@@ -50,7 +50,7 @@ function coHTML(people, person, co, listed = false) {
 
 // Приоритет осмотра и крайний срок — вместо плановой даты (решение пользователя 14.12.2026, запись графа
 // prioritet-osmotra-vmesto-planovoy-daty-5-urovney-stavit-regional-po-ka): день выезда выбирает осмотрщик. Приоритет —
-// у каждого ОЦ; при нескольких объектах — «не менять» по умолчанию, иначе один уровень всем.
+// у каждого ОЦ; при нескольких объектах — «Приоритет для всех» ставит уровень всем строкам состава, в строке — свой.
 function prioField(targets, prio) {
   const many = targets.length > 1;
   // Новое назначение — «Обычный»; правка — приоритет назначения (14.12.2026: ставится осмотрщику в назначении).
@@ -197,11 +197,23 @@ const scopeSum = (c, pick) => [c.oi.length ? (pick.oi.size ? `ОИ ${pick.oi.siz
 // ОИ осматриваем, какие доки прикрепляем и т.д. Функционал персонального назначения утерян»; ответ «И то, и другое» —
 // свой состав у каждого объекта и у каждого осмотрщика). Один объект — форма как есть; несколько — свёрнутой строкой
 // на объект, в строке — что отмечено.
-function setHTML(who, items, prev, pi) {
+// ctl(t) — приоритет и «убрать» в строке объекта (у основного осмотрщика пачки); вне summary, чтобы не сворачивать строку.
+function setHTML(who, items, prev, pi, ctl = null) {
   const sid = (t) => `${who}§${t.typeId}|${t.ocId}`;
-  if (items.length === 1) return contentsHTML(items[0].c, items[0].pick, prev, sid(items[0].t), `${pi}`);
-  return `<div class="ip-tgts">${items.map(({ t, c, pick }, i) => `<details class="ip-tgt-fold"><summary><span class="ell">${esc(t.title)}</span>
-      <span class="ip-fold-n" data-ip-scope-n>${scopeSum(c, pick)}</span></summary>${contentsHTML(c, pick, null, sid(t), `${pi}-${i}`)}</details>`).join('')}</div>`;
+  if (items.length === 1 && !ctl) return contentsHTML(items[0].c, items[0].pick, prev, sid(items[0].t), `${pi}`);
+  return `<div class="ip-tgts">${items.map(({ t, c, pick }, i) => `<div class="ip-tgt${ctl ? ' has-ctl' : ''}"><details class="ip-tgt-fold"><summary><span class="ell">${esc(t.title)}</span>
+      <span class="ip-fold-n" data-ip-scope-n>${scopeSum(c, pick)}</span></summary>${contentsHTML(c, pick, null, sid(t), `${pi}-${i}`)}</details>${ctl ? ctl(t) : ''}</div>`).join('')}</div>`;
+}
+
+// Приоритет объекта пачки и «Убрать из выбора» (пользователь 14.12.2026: «Вот тут ставим приоритеты вместо дат»).
+function rowCtl(prio, prioOf) {
+  return (t) => {
+    const k = t.typeId + '|' + t.ocId;
+    const cur = String(prioOf[k] || prio || PRIORITY_NORMAL);
+    return `<span class="ip-tgt-ctl"><select class="select" data-ip-f-oprio="${esc(k)}" aria-label="Приоритет: ${esc(t.title)}">
+      ${PRIORITIES.map((p) => `<option value="${p.level}"${cur === String(p.level) ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select>
+      <button type="button" class="ip-x" data-ip-unpick="${esc(k)}" aria-label="Убрать из выбора" title="Убрать из выбора">×</button></span>`;
+  };
 }
 
 // «Вместе с»: у каждого добавленного — «Тот же состав» (по умолчанию), снят — свой состав по объектам.
@@ -223,7 +235,7 @@ function purposeHTML(purpose) {
   return `<section class="ip-sec"><h3 id="ip-purpose-h">Цель</h3><div class="ip-segf" role="radiogroup" aria-labelledby="ip-purpose-h">${b('', 'Осмотр')}${b('docs', 'Документы')}</div></section>`;
 }
 
-export function paneHTML({ mode, people, person, target, targets = [], prev = null, plan = null, transfer = null, co = [], purpose = '', prio }) {
+export function paneHTML({ mode, people, person, target, targets = [], prev = null, plan = null, transfer = null, co = [], purpose = '', prio, prioOf = {} }) {
   const docsTrip = purpose === 'docs';
   if (mode === 'none') {
     return `<aside class="ip-pane ip-pane-none" aria-label="Назначение"><div class="ip-pane-body"><p class="ip-hint">Выберите объект в списке.</p></div></aside>`;
@@ -237,13 +249,11 @@ export function paneHTML({ mode, people, person, target, targets = [], prev = nu
       <div class="ip-pane-body">
         ${purposeHTML(purpose)}
         ${whoWhen(people, person, plan, targets, co, prio)}
-        <section class="ip-sec">
-          <div class="ip-sec-head"><h3>Объекты</h3></div>
-          <ul class="ip-picked">${targets.map((t) => { const k = t.typeId + '|' + t.ocId; return `<li><span class="ell">${esc(t.title)}</span>
-            <button class="ip-x" data-ip-unpick="${esc(k)}" aria-label="Убрать из выбора" title="Убрать из выбора">×</button></li>`; }).join('')}</ul>
+        ${docsTrip ? `<section class="ip-sec"><h3>Объекты</h3>
+          <ul class="ip-picked ip-picked-days">${targets.map((t) => `<li><span class="ell">${esc(t.title)}</span>${rowCtl(prio, prioOf)(t)}</li>`).join('')}</ul>
         </section>
-        ${docsTrip ? targets.map((t) => docReqHTML(t, true, true)).join('') : `<section class="ip-sec"><h3 class="ip-set-h">${co.length ? `<i class="h0" aria-hidden="true"></i>${esc(person || 'Выбранный осмотрщик')}` : 'Состав'}</h3>
-          ${setHTML('', items, null, 0)}</section>
+        ${targets.map((t) => docReqHTML(t, true, true)).join('')}` : `<section class="ip-sec"><h3 class="ip-set-h">${co.length ? `<i class="h0" aria-hidden="true"></i>${esc(person || 'Выбранный осмотрщик')}` : 'Состав'}</h3>
+          ${setHTML('', items, null, 0, rowCtl(prio, prioOf))}</section>
         ${co.length ? `<section class="ip-sec">${coSetsHTML(co, person, items)}</section>` : ''}`}
         ${note('')}
       </div>
