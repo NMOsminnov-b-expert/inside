@@ -6,18 +6,21 @@
 доосмотр» с причиной (объект снова «Направлен на осмотр»).
 
 Что ловит сценарий:
-  * рост пробега помечен «расходится»; уменьшение не помечено;
+  * в закладке «С осмотров» карточки ТС рост пробега помечен «меньше» или без «+N»; уменьшение не помечено;
   * срез «Мне оценить» не видит объект с принятым осмотром в «Готов к оценке»;
   * возврат на доосмотр с этапа оценки меняет статус ОЦ (откат — только с «Осмотрен»).
 """
+from card_review import open_review, open_section, close_review
+
 NAME = 'счётчики ТС и оценка после осмотра'
 
-TOUCHES = ('app/pages/inspection/results.js', 'app/pages/ocMenu/slices.js', 'app/kernel/inspections.js')
+TOUCHES = ('app/pages/inspection/cardReview.js', 'app/pages/inspection/results.js', 'app/pages/ocMenu/slices.js', 'app/kernel/inspections.js')
 
 K = "await import('./app/kernel/inspections.js')"
 SET = """async ([m, h]) => { const IR = await import('./app/kernel/inspectionResults.js'); const F = await import('./app/kernel/fieldSchema.js');
   const v = IR.valuesOf('vehicle', 'oc-vehicle-d2', 'ts'); F.setValue(v, 'f.mileage', m); F.setValue(v, 'f.engineHours', h); IR.saveResults(); }"""
-ROW = """(l) => { const tr = [...document.querySelectorAll('.ir-cmp tbody tr')].find((r) => r.innerText.includes(l)); return tr ? [tr.className, tr.innerText] : null; }"""
+ROW = """(l) => { const li = [...document.querySelectorAll('#drawerNotes .cr-row')].find((r) => (r.querySelector('.cr-row-l') || {}).textContent.includes(l));
+  return li ? [!!li.querySelector('.ir-pill-warn'), li.innerText] : null; }"""
 
 
 def run(t):
@@ -26,11 +29,14 @@ def run(t):
     pg.evaluate("async () => { const K = %s; if (!K.assignmentsOf('vehicle', 'oc-vehicle-d2').length) K.assign({ typeId: 'vehicle', ocId: 'oc-vehicle-d2', person: 'Айдай' }); }" % K)
     # Карточка: пробег 214000, моточасы 6100. Пробег вырос, моточасы уменьшились.
     pg.evaluate(SET, ['215500', '6000'])
-    t.open('#/oc/vehicle/oc-vehicle-d2?tab=inspection', wait='.ir-cmp')
+    t.open('#/', wait='body')  # тот же адрес без перехода не перерисует карточку
+    open_review(t, '#/oc/vehicle/oc-vehicle-d2')
+    open_section(t, 'vehicle|oc-vehicle-d2|ts')
     up = pg.evaluate(ROW, 'Пробег')
     down = pg.evaluate(ROW, 'Моточас')
-    t.ck(up and 'diff' not in up[0] and '+1 500 с данных карточки' in up[1].replace(' ', ' '), 'рост пробега помечен расхождением или без «+N»: %s' % up)
-    t.ck(down and 'diff' in down[0] and 'меньше' in down[1], 'уменьшение моточасов не помечено: %s' % down)
+    t.ck(up and not up[0] and '+1 500 с данных карточки' in up[1].replace('\u00a0', ' ').replace('\u202f', ' '), 'рост пробега помечен расхождением или без «+N»: %s' % up)
+    t.ck(down and down[0] and 'меньше' in down[1], 'уменьшение моточасов не помечено: %s' % down)
+    close_review(t)
 
     # Оценка: объект «Готов к оценке» у оценщика — в «Мне оценить»; возврат на доосмотр — «Направлен на осмотр».
     st = pg.evaluate("""async () => { const R = await import('./app/kernel/registry.js'); const K = %s; const Q = await import('./app/pages/ocMenu/query.js');
@@ -47,3 +53,4 @@ def run(t):
     t.ck(st['inSlice'], 'объект «Готов к оценке» с принятым осмотром не в «Мне оценить»')
     # Пользователь 06.11.2026: «Откатывать только с «Осмотрен»» — с этапа оценки статус ОЦ не меняется.
     t.ck(st['status'] == 'Готов к оценке', 'возврат на доосмотр с этапа оценки изменил статус ОЦ: %s' % st)
+

@@ -183,10 +183,13 @@ function rowHTML(key, x, row, i) {
     : row.state === 'accepted' || row.state === 'rejected' ? `<button type="button" class="btn btn-ghost btn-sm" data-cr-undo="${esc(id)}">Отменить</button>` : '';
   const was = row.state === 'accepted' ? `<span class="cr-was">было: ${esc(shown(row.dec.prev) || '—')}</span>`
     : row.state === 'rejected' ? `<span class="cr-was">в карточке: ${esc(row.card || '—')}</span>` : '';
+  // Счётчики (пробег, моточасы): рост к карточке — норма, уменьшение — расхождение (решение 06.11.2026, results.js compareOf).
+  const meter = row.fell ? '<span class="pill ir-pill-warn" title="Меньше, чем в карточке: счётчик не может уменьшиться">меньше</span>'
+    : row.grew ? `<span class="cr-was">+${row.grew.toLocaleString('ru-RU')} с данных карточки</span>` : '';
   return `<li class="cr-row cr-${row.state}" data-cr-row="${esc(id)}">
     <div class="cr-row-l">${esc(row.label)}</div>
     <div class="cr-row-v">${row.state === 'new' ? `<span class="cr-card">${esc(row.card || '—')}</span><span class="cr-arrow" aria-hidden="true">→</span>` : ''}<b>${esc(row.insp)}</b></div>
-    ${row.state !== 'info' ? `<div class="cr-row-s"><span class="cr-st cr-st-${row.state}">${STATE_LABEL[row.state]}</span>${was}${acts}</div>` : ''}
+    ${row.state !== 'info' ? `<div class="cr-row-s"><span class="cr-st cr-st-${row.state}">${STATE_LABEL[row.state]}</span>${meter}${was}${acts}</div>` : ''}
   </li>`;
 }
 function photosHTML(key, list, v) {
