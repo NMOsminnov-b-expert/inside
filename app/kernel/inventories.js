@@ -55,18 +55,26 @@ const DEPT_OF = { 'Каб.': 'Администрация', 'Конф.-зал': '
 function makeItems(seed, n, prefix, pool = KINDS) {
   const r = rng(seed);
   return Array.from({ length: n }, (_, i) => {
-    const [name, place, ci, cb, model, kind, acc] = pool[Math.floor(r() * pool.length)];
+    const [name, place, ci, cb, , kind, acc] = pool[Math.floor(r() * pool.length)];
     const qty = r() < 0.15 ? 2 + Math.floor(r() * 6) : 1;
     const k = 0.6 + r() * 0.4;
-    const pr = ci >= 500000 ? 1 : ci >= 40000 ? (r() < 0.6 ? 1 : 2) : r() < 0.3 ? 2 : 3;
+    // Вызовы r() — в прежнем порядке: состав демо-описей и отметки по ним не сдвигаются.
+    const roll = ci >= 500000 ? 1 : r();
+    const tail = Math.floor(r() * 5);
+    const costInitial = Math.round(ci * qty);
+    // Как в обработанных описях (14.12.2026, лист «Правила»): приоритет — по первоначальной стоимости строки; вместо
+    // «Основной / Резерв» — статус описи «На оценку» / «На рассмотрении»; модели нет (в описях — только кусок
+    // наименования, «У нас и не будет модели»); тип имущества — только у компьютерной и офисной техники (31123120,
+    // 31123130); инв. номер — код учёта и номер, как в описях («311231100021»).
+    const pr = costInitial >= 1000000 ? 1 : costInitial >= 500000 ? 2 : costInitial >= 100000 ? 3 : costInitial >= 20000 ? 4 : 5;
     return {
-      id: `${prefix}-${i + 1}`, no: i + 1, inv: `${prefix.toUpperCase()}-${String(1000 + i * 7 + Math.floor(r() * 5)).padStart(6, '0')}`,
+      id: `${prefix}-${i + 1}`, no: i + 1, inv: `${acc}${String(i * 7 + tail + 1).padStart(4, '0')}`,
       name, place: `${place} ${place === 'Каб.' ? 100 + Math.floor(r() * 30) : ''}`.trim(),
-      qty, costInitial: Math.round(ci * qty), costBalance: Math.round(cb * qty * k), priority: pr,
-      list: pr === 3 ? 'Резерв' : 'Основной', sheet: 'Опись', year: 2012 + Math.floor(r() * 13),
+      qty, costInitial, costBalance: Math.round(cb * qty * k), priority: pr,
+      list: roll < 0.2 ? 'На рассмотрении' : 'На оценку', sheet: 'Опись', year: 2012 + Math.floor(r() * 13),
       // Отдел учреждения — из ответа учреждения на нормализованную опись (демо: по месту).
       dept: DEPT_OF[place] || 'Администрация',
-      model, kind, acc, mol: MOL_OF[DEPT_OF[place] || 'Администрация'],
+      kind: /^3112312|^3112313/.test(acc) ? kind : '', acc, mol: MOL_OF[DEPT_OF[place] || 'Администрация'],
     };
   });
 }
@@ -242,7 +250,7 @@ export function unresolveConflict(invId, itemId) {
 export const PART_KINDS = [
   { key: 'all', label: 'Вся опись' },
   { key: 'priority', label: 'Приоритет' },
-  { key: 'list', label: 'Список' },
+  { key: 'list', label: 'Статус в описи' },
   { key: 'dept', label: 'Отдел учреждения' },
   { key: 'range', label: 'Позиции' },
 ];
@@ -406,7 +414,7 @@ export function inventoryReportSheets(invId) {
   const total = [];
   lists.forEach((l) => {
     total.push([l, 'все', ...sumBy((x) => x.it.list === l)]);
-    [1, 2, 3].forEach((p) => { if (rowsOf.some((x) => x.it.list === l && x.it.priority === p)) total.push([l, `П${p}`, ...sumBy((x) => x.it.list === l && x.it.priority === p)]); });
+    [1, 2, 3, 4, 5].forEach((p) => { if (rowsOf.some((x) => x.it.list === l && x.it.priority === p)) total.push([l, `П${p}`, ...sumBy((x) => x.it.list === l && x.it.priority === p)]); });
   });
   total.push(['Всего', '', ...sumBy(() => true)]);
   const head = ['№', 'Инв. номер', 'Наименование', 'Место', 'Отдел', 'Кол-во', 'Первонач. стоимость, сом', 'Балансовая стоимость, сом', 'Приоритет',
@@ -423,11 +431,47 @@ export function inventoryReportSheets(invId) {
   const days = new Map();
   rowsOf.forEach(({ m }) => { if (m.state && m.at) { const d = m.at.slice(0, 10); days.set(d, (days.get(d) || 0) + 1); } });
   return [
-    { name: 'Итог', head: ['Список', 'Приоритет', 'Позиций', 'Осмотрено', 'Не осмотрено', '% осмотрено', 'Первонач. стоимость осмотренного, сом', 'Нерабочих', 'Не найдено'],
+    { name: 'Итог', head: ['Статус в описи', 'Приоритет', 'Позиций', 'Осмотрено', 'Не осмотрено', '% осмотрено', 'Первонач. стоимость осмотренного, сом', 'Нерабочих', 'Не найдено'],
       rows: total, widths: [12, 10, 10, 10, 12, 11, 20, 10, 11] },
     ...listSheets,
     { name: 'По дням', head: ['Дата', 'Отмечено позиций'], rows: [...days.entries()].sort().map(([d, n]) => [ddmm(d), n]), widths: [12, 12] },
     { name: 'Нет в описи', head: ['Название', 'Комментарий', 'Кто', 'Когда'],
       rows: extrasOf(invId).map((x) => [x.name, x.comment || '', x.by || '', ddmm(x.at)]), widths: [36, 40, 18, 12] },
   ];
+}
+
+// --- Приоритет позиции описи у осмотрщика (задача tz-osmotrschik-i-priemka-prioritet-poziciy-opisi-snimok-iz-spiska-1-in,
+// решения пользователя 14.12.2026; книга с правилом и примерами — docs/осмотры/prioritet-poziciy-opisi.xlsx) ---
+//
+// Обёртка над приоритетом описи: k — столбец «Приоритет» обработанной описи как есть (опись по своим правилам уже
+// отсеяла ненужное; «Используй за основу выходной приоритет описи»), расчёт только опускает его по ходу съёмки и
+// никогда не делает выше («не должно получаться так, что выходной приоритет ВЫШЕ, чем у исходной описи»).
+//   такие же — строки той же описи с тем же наименованием (без регистра и лишних пробелов), в штуках:
+//   m = Σ q по таким же строкам (включая эту), n = Σ q по сфотографированным (к строке прикреплён снимок);
+//   P̃ = k + (6 − k) · s^(6 − k), s = n / m — дорогие держат приоритет, пока не снята бо́льшая часть («Вариант А»);
+//   P = k при k = 0 или стоимости строки C ≥ T (1 500 000, «Порог не трогаем»), иначе min(5, ⌊P̃⌋);
+//   оранжевая — n ≥ 1, k ≥ 1 и C < T («Да, с первого»: подобные уже снимали, на позицию можно не тратить время).
+// items — позиции описи ({ id, name, qty, cost — первоначальная стоимость строки, priority — из описи }), shot(it) —
+// сфотографирована ли строка. Возвращает Map id → { p, exact, orange, n, m }; позиции без приоритета в описи — p 0.
+export const PRIORITY_KEEP_FROM = 1500000;
+const sameKey = (name) => String(name || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+export function itemPriorities(items, shot) {
+  const qty = (it) => Math.max(1, Number(it.qty) || 1);
+  const groups = new Map();
+  items.forEach((it) => {
+    const key = sameKey(it.name);
+    const g = groups.get(key) || { m: 0, n: 0 };
+    g.m += qty(it);
+    if (shot(it)) g.n += qty(it);
+    groups.set(key, g);
+  });
+  const out = new Map();
+  items.forEach((it) => {
+    const k = Number(it.priority) || 0;
+    const { m, n } = groups.get(sameKey(it.name));
+    const keep = !k || (Number(it.cost) || 0) >= PRIORITY_KEEP_FROM;
+    const exact = keep ? k : k + (6 - k) * (n / m) ** (6 - k);
+    out.set(it.id, { p: keep ? k : Math.min(5, Math.floor(exact)), exact, orange: !keep && n >= 1, n, m });
+  });
+  return out;
 }

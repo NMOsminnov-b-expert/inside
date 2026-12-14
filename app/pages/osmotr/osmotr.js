@@ -34,7 +34,7 @@ import { resultsOf, personValuesOf, peekPersonValues, coPeopleOf, saveResults, a
 import { ODO_UNITS, dayLegs, legsTotals, carryOver, nextWorkday, handReasons, takeForDay, planOf, absenceOn, absenceLabel, startWork, myAssignsOn, finishWork, requestMove, logEvent, eventsOf, changed, isLive, assignmentsOfPerson, reportOf, saveReport, lateWorkdays, LATE_REPORT_WORKDAYS, workdayOf, offBySchedule, allCadRequests, cadOfPerson, cadBranch, cadKindLabel, cadResultLabel, answerCadRow, detachCadFile, cadFileAccepted } from '../../kernel/inspections.js';
 import { osrmKm, dayPoints } from '../inspections/route.js';
 import { periodOf, statsFor, fmtMetric, accountsFor, ACCOUNTS } from '../inspections/statsData.js';
-import { markItem, markOf, addItemPhoto, removeItemPhoto, extrasOf, addExtra } from '../../kernel/inventories.js';
+import { markItem, markOf, addItemPhoto, removeItemPhoto, extrasOf, addExtra, itemPriorities } from '../../kernel/inventories.js';
 import { getValue, setValue, isFilled } from '../../kernel/fieldSchema.js';
 import { addScan, removeScan, replaceScan } from '../inspection/tasks.js';
 import { isDocHolderOi } from '../../kernel/scanQueue.js';
@@ -1135,6 +1135,11 @@ function viewInv(o, q, sel, filtersOpen, ui = {}) {
   // из нее все кроме "Вне ТЗ"»). Места (кабинета) в описях нет — не показывается («Не выдумывай»).
   const rows = inv.items.filter((it) => !OUT_OF_SCOPE.test(it.list || '')).map((it) => ({ it, s: statusOf(o, inv, it) }));
   const own = rows.filter((x) => x.it.own !== false);
+  // Приоритет — расчётом поверх приоритета описи (kernel/inventories.js itemPriorities, решения 14.12.2026): падает,
+  // когда такие же позиции этой описи уже сфотографированы; оранжевая строка — такие же уже снимали.
+  const shotOf = new Map(rows.map((x) => [x.it.id, x.s.shot]));
+  const pri = itemPriorities(rows.map((x) => x.it), (it) => shotOf.get(it.id));
+  const pr = (it) => pri.get(it.id) || { p: 0, exact: 9, orange: false };
   const lists = [...new Set(rows.map((x) => x.it.list).filter(Boolean))];
   const cnt = { '': rows.length, none: own.filter((x) => !x.s.inspected).length, done: own.filter((x) => x.s.inspected).length, broken: own.filter((x) => x.s.broken).length, off: own.filter((x) => x.s.off).length };
   const needle = foldSearch(q.q || '');
@@ -1150,16 +1155,18 @@ function viewInv(o, q, sel, filtersOpen, ui = {}) {
   const mols = distinct('mol');
   const accs = distinct('acc');
   const list = rows.filter((x) => (!q.f || (q.f === 'none' ? x.it.own !== false && !x.s.inspected : q.f === 'done' ? x.s.inspected : q.f === 'off' ? x.s.off : x.s.broken))
-    && (!q.p || String(x.it.priority) === q.p) && (!q.l || x.it.list === q.l)
+    && (!q.p || String(pr(x.it).p) === q.p) && (!q.l || x.it.list === q.l)
     && (!q.mol || x.it.mol === q.mol) && (!q.acc || x.it.acc === q.acc)
     && (!min || cost(x.it) >= min) && (!max || cost(x.it) <= max)
-    && (!needle || foldSearch([x.it.inv, x.it.name, x.it.model, x.it.mol, x.it.acc, x.it.no].join(' ')).includes(needle)));
+    && (!needle || foldSearch([x.it.inv, x.it.name, x.it.mol, x.it.acc, x.it.no].join(' ')).includes(needle)));
   // Порядок по умолчанию — по приоритету (пользователь 19.11.2026: «этот список изначально должен фильтроваться по
-  // приоритету»); позиции без приоритета — в конце, внутри приоритета — по №.
+  // приоритету»): по расчётному приоритету, при равном — по непрерывному (кто ближе к исходному — выше), затем по №;
+  // позиции без приоритета — в конце.
+  const rank = (it) => pr(it).p || 9;
   if (q.sort === 'cost') list.sort((a, b) => cost(b.it) - cost(a.it));
-  else if (q.sort !== 'no') list.sort((a, b) => (Number(a.it.priority) || 9) - (Number(b.it.priority) || 9) || a.it.no - b.it.no);
-  const prios = [...new Set(rows.map((x) => String(x.it.priority || '')).filter(Boolean))].sort();
-  const pOf = (p) => own.filter((x) => String(x.it.priority) === p);
+  else if (q.sort !== 'no') list.sort((a, b) => rank(a.it) - rank(b.it) || pr(a.it).exact - pr(b.it).exact || a.it.no - b.it.no);
+  const prios = [...new Set(rows.map((x) => String(pr(x.it).p || '')).filter(Boolean))].sort();
+  const pOf = (p) => own.filter((x) => String(pr(x.it).p) === p);
   // Включённые фильтры — строкой под поиском; панель фильтров свёрнута (пользователь 16.11.2026 о шапке
   // описи: «надо причесать по-нормальному. занимает кучу места»).
   const fmtSom = (n) => Number(n).toLocaleString('ru-RU');
@@ -1177,12 +1184,12 @@ function viewInv(o, q, sel, filtersOpen, ui = {}) {
     <p class="om-kicker">Опись${inv.part ? ' · ' + esc(inv.part) : ''} · <span class="${cnt.none ? '' : 'om-ok'}">осмотрено ${cnt.done} из ${own.length}</span>${ro ? ' · только просмотр' : ''}</p>
     <h1 class="om-title om-title-inv">${esc(inv.title)}</h1>
     <div class="om-invtools">
-      <label class="om-search">${ico('search', 18)}<input id="om-inv-q" data-invq type="search" value="${esc(q.q || '')}" placeholder="Инв. номер или модель" aria-label="Поиск по описи: инв. номер, наименование, модель, МОЛ"></label>
+      <label class="om-search">${ico('search', 18)}<input id="om-inv-q" data-invq type="search" value="${esc(q.q || '')}" placeholder="Инв. номер, наименование, МОЛ" aria-label="Поиск по описи: инв. номер, наименование, МОЛ"></label>
       <button type="button" class="om-icon om-filter-btn${filtersOpen ? ' on' : ''}" data-filters aria-expanded="${filtersOpen}" aria-controls="om-inv-filters" aria-label="Фильтры${nOn ? ': включено ' + nOn : ''}" title="Фильтры">${ico('filter', 20)}${nOn ? `<b class="om-badge">${nOn}</b>` : ''}</button>
     </div>
     <div class="om-segs om-segs-line" role="group" aria-label="Осмотр позиций">${INV_FILTERS.map(([k, label]) => `<a class="om-seg${(q.f || '') === k ? ' on' : ''}" href="${href({ ...q, f: k })}" aria-current="${(q.f || '') === k}">${label}<b>${cnt[k]}</b></a>`).join('')}</div>
     ${filtersOpen ? `<div class="om-card om-filters" id="om-inv-filters">
-      ${lists.length > 1 ? `<div class="om-fgroup"><span class="om-flabel">Список</span><div class="om-segs om-segs-line" role="group" aria-label="Список">${lists.map((l) => `<a class="om-seg${q.l === l ? ' on' : ''}" href="${href({ ...q, l: q.l === l ? '' : l })}" aria-current="${q.l === l}">${esc(l)}<b>${own.filter((x) => x.it.list === l).length}</b></a>`).join('')}</div></div>` : ''}
+      ${lists.length > 1 ? `<div class="om-fgroup"><span class="om-flabel">Статус в описи</span><div class="om-segs om-segs-line" role="group" aria-label="Статус в описи">${lists.map((l) => `<a class="om-seg${q.l === l ? ' on' : ''}" href="${href({ ...q, l: q.l === l ? '' : l })}" aria-current="${q.l === l}">${esc(l)}<b>${own.filter((x) => x.it.list === l).length}</b></a>`).join('')}</div></div>` : ''}
       ${prios.length ? `<div class="om-fgroup"><span class="om-flabel">Приоритет · осмотрено/всего</span><div class="om-segs om-segs-line" role="group" aria-label="Приоритет">${prios.map((p) => `<a class="om-seg${q.p === p ? ' on' : ''}" href="${href({ ...q, p: q.p === p ? '' : p })}" aria-current="${q.p === p}">П${p}<b>${pOf(p).filter((x) => x.s.inspected).length}/${pOf(p).length}</b></a>`).join('')}</div></div>` : ''}
       ${invSelect('mol', 'МОЛ', mols, q, own)}
       ${invSelect('acc', 'Код учёта', accs, q, own)}
@@ -1196,11 +1203,14 @@ function viewInv(o, q, sel, filtersOpen, ui = {}) {
     ${list.length ? `<div class="om-group">${list.slice(0, INV_LIMIT).map(({ it, s }) => {
     const can = !ro && it.own !== false && !(target && cardOf(o, inv, target).some((x) => x.id === it.id));
     // В строке — приоритет («П1»), а не список «Основной / Резерв» (пользователь 19.11.2026: «нужно убрать основной
-    // резерв и так далее, заменить его на цифру приоритета»).
-    return `<div class="om-row om-invrow${it.own === false ? ' om-off' : ''}${sel.has(it.id) ? ' om-picked' : ''}">
+    // резерв и так далее, заменить его на цифру приоритета»); МОЛ — в строке (14.12.2026: «МОЛ-а отображаем в списках»).
+    // Модели нет: в описях её не будет (14.12.2026). Оранжевая строка — такие же уже сфотографированы.
+    const P = pr(it);
+    const dup = P.orange && !s.inspected;
+    return `<div class="om-row om-invrow${it.own === false ? ' om-off' : ''}${sel.has(it.id) ? ' om-picked' : ''}${dup ? ' om-dup om-t-amber' : ''}">
       ${can ? `<button type="button" class="om-check" data-sel="${esc(it.id)}" aria-pressed="${sel.has(it.id)}" aria-label="Отметить: ${esc(it.name)}"></button>` : `<span class="om-invno">${esc(String(it.no))}</span>`}
       <a class="om-row-tx" href="${picking ? '#' : href({ v: 'item', id: o.id, inv: inv.id, it: it.id })}"${picking ? ` data-sel="${esc(it.id)}"` : ''}><b>${esc(it.name)}</b>
-        <small>${esc([it.inv, it.model, it.priority ? 'П' + it.priority : ''].filter(Boolean).join(' · ') || 'без инв. номера')}${s.size > 1 ? ` · в карточке ${s.size} шт` : ''}${it.own === false ? ' · осматривает ' + esc(it.who) : ''}</small></a>
+        <small>${esc([it.inv || 'без инв. номера', it.mol, P.p ? 'П' + P.p : ''].filter(Boolean).join(' · '))}${dup ? ` · <span class="om-dup-n">снято таких же ${P.n} из ${P.m}</span>` : ''}${s.size > 1 ? ` · в карточке ${s.size} шт` : ''}${it.own === false ? ' · осматривает ' + esc(it.who) : ''}</small></a>
       ${statusChip(s)}</div>`;
   }).join('')}</div>${list.length > INV_LIMIT ? `<p class="om-muted om-more">Показаны первые ${INV_LIMIT} из ${list.length} — уточните поиск</p>` : ''}`
     : '<div class="om-card om-empty">Позиций не найдено</div>'}
@@ -1241,8 +1251,12 @@ function viewItem(o, q) {
   const comment = rawMark(o, inv, lead).comment;
   const similar = ro ? [] : similarOf(o, inv, members);
   const allOff = members.every((x) => rawMark(o, inv, x).off);
-  const facts = (x) => [['Инв. номер', x.inv], ['Модель', x.model], ['Тип имущества', x.kind], ['МОЛ', x.mol], ['Подразделение', x.dept], ['Список', x.list], ['Кол-во', x.qty > 1 ? x.qty : ''],
-    ['Балансовая стоимость, сом', Number(x.balance) ? Number(x.balance).toLocaleString('ru-RU') : '']].filter(([, v]) => v);
+  // Поля — те, что есть в обработанных описях (14.12.2026: «правим данные. Ибо в описях ты сам видел что лежит»):
+  // модели у позиций описи нет (у единиц механизмов — из карточки механизма); «Статус в описи» — На оценку / На рассмотрении.
+  const som = (v) => (Number(v) ? Number(v).toLocaleString('ru-RU') : '');
+  const facts = (x) => [['Инв. номер', x.inv], ['Модель', x.model], ['Тип имущества', x.kind], ['МОЛ', x.mol], ['Подразделение', x.dept], ['Статус в описи', x.list],
+    ['Код учёта', x.acc], ['Кол-во', x.qty > 1 ? x.qty : ''], ['Первоначальная стоимость, сом', inv.kind === 'mech' ? '' : som(x.cost)],
+    ['Балансовая стоимость, сом', som(x.balance)]].filter(([, v]) => v);
   const memberHTML = (x) => {
     const s = statusOf(o, inv, x);
     const m = rawMark(o, inv, x);

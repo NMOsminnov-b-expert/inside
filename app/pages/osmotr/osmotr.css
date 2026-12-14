@@ -299,6 +299,9 @@ textarea.om-input{resize:vertical;line-height:1.4}
 .om-invrow{gap:10px}
 .om-invrow>a.om-row-tx{color:var(--om-ink);min-width:0}
 .om-invrow small{white-space:normal}
+/* Такие же позиции описи уже сфотографированы (приоритет описи, 14.12.2026): строка оранжевая — на неё можно не тратить время */
+.om-invrow.om-dup{background:var(--t50);box-shadow:inset 3px 0 0 var(--t)}
+.om-dup-n{color:var(--t);font-weight:600}
 .om-check{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid #9aa8b8;background:#fff;cursor:pointer;display:grid;place-items:center}
 .om-check[aria-pressed="true"]{background:var(--om-blue);border-color:var(--om-blue)}
 .om-check[aria-pressed="true"]::after{content:"";width:10px;height:6px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
