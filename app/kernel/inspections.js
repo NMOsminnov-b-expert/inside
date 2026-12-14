@@ -202,12 +202,14 @@ function recordsOf(typeId) {
 // обновления записи, и пустой пересчёт не должен её трогать.
 // Статус ОЦ по шкале — от осмотра (решение пользователя 06.11.2026 «Шаг — по приёмке ЦОД»,
 // «Сам список не меняем»): первое назначение — «Направлен на осмотр»; сняты все назначения —
-// снова «Удостоверен по документам»; приёмка ЦОД — «Осмотрен» (results.js); возврат ОИ на
+// снова «Удостоверен по документам»; все сдали осмотр — «Осмотрен»; приёмка ЦОД — «Удостоверен после осмотра»
+// (AFTER_STATUS, 14.12.2026); возврат ОИ на
 // доосмотр — назад к «Направлен на осмотр». Статус двигается только с этих шагов: объект,
 // который уже дальше по шкале или ещё не удостоверен, не трогается.
 export const READY_STATUS = 'Удостоверен по документам';
 export const SENT_STATUS = 'Направлен на осмотр';
 export const DONE_STATUS = 'Осмотрен';
+export const AFTER_STATUS = 'Удостоверен после осмотра';
 // Досрочно направленный объект (kernel/earlyInspection.js): статус не двигается ни назначением, ни снятием —
 // пользователь 23.11.2026: «Статус при этом не переводится… Ставится флаг».
 const earlySent = (rec) => { const e = earlyOf(rec); return !!e && e.state === 'sent'; };
@@ -229,6 +231,15 @@ function syncResp(typeId, ocId) {
   const live = assignmentsOf(typeId, ocId, { live: false }).filter((a) => !a.demo && a.state !== 'removed').sort((x, y) => String(x.at).localeCompare(String(y.at)));
   if (live.length) moveStatus(recs, rec, ocId, [READY_STATUS], SENT_STATUS);
   else moveStatus(recs, rec, ocId, [SENT_STATUS], READY_STATUS);
+  // «Осмотрен» — все осмотрщики сдали осмотр (ответ пользователя 14.12.2026 «Осмотрщик сдал осмотр»; приёмка ЦОД —
+  // «Удостоверен после осмотра»); снова в работе (вернул себе, возврат на доосмотр) — «Направлен на осмотр».
+  // Выезд за документами — не осмотр (isDocsTrip).
+  const insp = live.filter((a) => !isDocsTrip(a));
+  if (insp.length) {
+    const cur = recs.loadRecord(ocId) || rec;
+    if (insp.every((a) => a.state === 'done')) moveStatus(recs, cur, ocId, [SENT_STATUS], DONE_STATUS);
+    else moveStatus(recs, cur, ocId, [DONE_STATUS], SENT_STATUS);
+  }
   const person = live.length ? live[live.length - 1].person : '';
   if (((rec.resp || {}).insp || '') === person) return;
   recs.assignResponsible(ocId, 'insp', person);

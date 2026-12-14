@@ -17,13 +17,13 @@
 // «Поле | В карточке | На осмотре | Сверка | Действие» с «В карточку»; таблицы —
 // в рамке, как в карточке, столбцы тянутся перегородками; внизу закреплён
 // подвал решений: «Принять ОИ», «Вернуть на доосмотр» с причиной на месте (без
-// окна), «Принять осмотр» — статус «Осмотрен». Кнопки нажимаются всегда и
+// окна), «Принять осмотр» — статус «Удостоверен после осмотра». Кнопки нажимаются всегда и
 // говорят, чего не хватает (практика panel-podval-deystviy-vybor-strokoy-dannye-chestno).
 //
 // Просмотр ничего не создаёт (peekResults, reviewOf); пишут только решения.
 import { esc } from '../../kernel/dom.js';
 import { ensureStyle } from '../../kernel/css.js';
-import { allAssignments, isDocsTrip, ASSIGN_STATES, coversOi, logEvent, changed, returnOis, DONE_STATUS, SENT_STATUS } from '../../kernel/inspections.js';
+import { allAssignments, isDocsTrip, ASSIGN_STATES, coversOi, logEvent, changed, returnOis, DONE_STATUS, AFTER_STATUS, SENT_STATUS } from '../../kernel/inspections.js';
 import { peekResults, reviewOf, setReview, setPersonReview, mergeOf, peekPersonValues, layerPeople, setPick, syncSummary } from '../../kernel/inspectionResults.js';
 import { getValue } from '../../kernel/fieldSchema.js';
 import { setInspectionTab, focusInspectionOi, takeInspectionFocus } from '../../kernel/inspectionTab.js';
@@ -47,7 +47,7 @@ import { EARLY_STATES, EARLY_FROM, earlyOf, markEarlyDone } from '../../kernel/e
 ensureStyle('./app/pages/inspection/results.css');
 
 const OBJ = '__obj';
-// «Осмотрен» — шаг шкалы ОЦ после приёмки всех ОИ (kernel/inspections.js).
+// «Осмотрен» — все сдали осмотр; «Удостоверен после осмотра» — приёмка ЦОД (kernel/inspections.js, 14.12.2026).
 const ddmm = (iso) => (iso ? new Date(iso).toLocaleDateString('ru-RU') : '');
 const dt = (iso) => (iso ? new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 // Выезд за документами — не осмотр: в приёмку не идёт (kernel/inspections.js isDocsTrip).
@@ -664,14 +664,16 @@ function acceptAll(c) {
     return say(c.v, `Осмотр уже принят: «${EARLY_STATES.done.label}». Статус «${DONE_STATUS}» — после направления на осмотр.`, 'ok');
   }
   const at = STATUS_MAIN.indexOf(c.rec.status);
-  const to = STATUS_MAIN.indexOf(DONE_STATUS);
+  // Приёмка ЦОД — «Удостоверен после осмотра» (14.12.2026: «У нас перевод идет в осмотрен. Хотя есть статус удостоверен
+  // после осмотра»); «Осмотрен» ставится раньше — когда осмотрщики сдали осмотр (kernel/inspections.js syncResp).
+  const to = STATUS_MAIN.indexOf(AFTER_STATUS);
   if (at >= to) return say(c.v, `Все ОИ приняты. Статус уже «${c.rec.status}» — дальше по шкале, менять не нужно.`, 'ok');
-  setRecStatus(c.rec, DONE_STATUS);
+  setRecStatus(c.rec, AFTER_STATUS);
   c.rec.updatedAt = localIso();
   scheduleSave();
   logEvent('inspection-accepted', null, { typeId: c.typeId, ocId: c.rec.id });
   changed();
-  say(c.v, `Осмотр принят. Статус объекта: «${DONE_STATUS}».`, 'ok');
+  say(c.v, `Осмотр принят. Статус объекта: «${AFTER_STATUS}».`, 'ok');
   // Шапка карточки со шкалой статусов — перерисовка всей страницы.
   window.dispatchEvent(new CustomEvent('inside:redraw'));
   return null;
@@ -866,6 +868,7 @@ document.addEventListener('pointerdown', (e) => {
 
 // Подпись под шагом «Направлен на осмотр»: назначен → в работе → ждёт приёмки (осмотр закончен); возвращённое — на доосмотре.
 function stepNote(typeId, rec) {
+  if (rec && rec.status === DONE_STATUS) return 'ждёт приёмки';
   if (!rec || rec.status !== SENT_STATUS) return '';
   const list = assignsOf(typeId, rec.id);
   if (!list.length) return '';
