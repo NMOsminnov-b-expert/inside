@@ -9,7 +9,8 @@
            steps=[('click', 'css:.ip-x'), ('wait', 500)],
            clip='css:.main',                       # часть экрана; без него — весь экран
            marks=[('css:.ip-sections', 'Режимы экрана: …'), ('text:Мои', 'Срез …')])
-Цель метки: 'css:<селектор>' (можно с ' >> nth=1'), 'text:<надпись целиком>', 'has:<css>|<текст внутри>' или рамка
+Цель метки: 'css:<селектор>' (можно с ' >> nth=1'), 'all:<селектор>' (рамка вокруг всех совпадений; 'all:a || b' — вокруг первых совпадений a и b),
+'text:<надпись целиком>', 'has:<css>|<текст внутри>' или рамка
 [x, y, w, h] в пикселях страницы.
 
 Снимки берутся с макета на демо-данных (сервер поднимается сам). Дата в макете — сегодняшняя.
@@ -33,6 +34,16 @@ def _locate(pg, target):
     if isinstance(target, (list, tuple)):
         return {'x': target[0], 'y': target[1], 'width': target[2], 'height': target[3]}
     kind, _, val = target.partition(':')
+    if kind == 'all':  # общая рамка вокруг всех видимых совпадений
+        if '||' in val:  # несколько селекторов — рамка вокруг первых совпадений каждого
+            bs = [b for b in (pg.locator(v.strip()).first.bounding_box() for v in val.split('||')) if b]
+        else:
+            bs = [b for b in (x.bounding_box() for x in pg.locator(val + ' >> visible=true').all()) if b]
+        if not bs:
+            raise RuntimeError('не нашлось на экране: ' + target)
+        x0, y0 = min(b['x'] for b in bs), min(b['y'] for b in bs)
+        x1, y1 = max(b['x'] + b['width'] for b in bs), max(b['y'] + b['height'] for b in bs)
+        return {'x': x0, 'y': y0, 'width': x1 - x0, 'height': y1 - y0}
     if kind == 'css':
         # видимый: в разметке бывают скрытые двойники (узкая и широкая раскладка)
         loc = pg.locator(val + ('' if 'nth=' in val else ' >> visible=true')).first
@@ -40,7 +51,11 @@ def _locate(pg, target):
         loc = pg.get_by_text(val, exact=True).first
     elif kind == 'has':
         css, _, txt = val.partition('|')
+        txt, *rest = txt.split(' >> ')  # продолжение цепочки: 'has:tr|Текст >> td >> nth=2'
         loc = pg.locator(css, has_text=txt).filter(visible=True).first
+        for r in rest:
+            loc = loc.nth(int(r[4:])) if r.startswith('nth=') else loc.locator(r)
+        loc = loc.first
     else:
         raise ValueError('цель метки: ' + target)
     box = loc.bounding_box()
