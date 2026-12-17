@@ -36,7 +36,8 @@ def p(t): B.append(('p', t))
 def ul(*items): B.append(('ul', list(items)))
 def ol(*items): B.append(('ol', list(items)))
 def t(head, *rows): B.append(('t', head, list(rows)))
-def img(key, caption): B.append(('img', key, caption))  # схема — только в docx с диаграммами
+def img(key, caption): B.append(('img', key, caption))  # схема процесса (build_processy_osmotrov)
+def snimok(key, caption, **o): B.append(('snimok', key, caption, o))  # размеченный снимок экрана (osmotr_snimki)
 
 
 # Текст — по файлу на подстраницу в tools/docs/osmotr_tekst/ (развёрнуто, правило 14.12.2026
@@ -53,7 +54,7 @@ PAGE_FILES = [
     ('Осмотр: уведомления', 'p7_uvedomleniya.py'),
 ]
 PAGE_BLOCKS = []
-_ns = {'h1': h1, 'h2': h2, 'p': p, 'ul': ul, 'ol': ol, 't': t, 'img': img}
+_ns = {'h1': h1, 'h2': h2, 'p': p, 'ul': ul, 'ol': ol, 't': t, 'img': img, 'snimok': snimok}
 for _title, _fn in PAGE_FILES:
     _start = len(B)
     with open(os.path.join(TEXT_DIR, _fn), encoding='utf-8') as _f:
@@ -95,12 +96,12 @@ def to_docx(path, images=None):
     fig = 0
     for b in B:
         k = b[0]
-        if k == 'img':
-            if images:
+        if k in ('img', 'snimok'):
+            if images and b[1] in images:
                 from PIL import Image
                 from docx.enum.text import WD_ALIGN_PARAGRAPH
                 w, h = Image.open(images[b[1]]).size
-                doc.add_picture(images[b[1]], width=Cm(min(16.5, 23.5 * w / h)))
+                doc.add_picture(images[b[1]], width=Cm(min(16.5, 23.5 * w / h, b[3].get('width', 900) / 900 * 16.5 if k == 'snimok' else 16.5)))
                 doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
                 doc.paragraphs[-1].paragraph_format.keep_with_next = True
                 fig += 1
@@ -108,6 +109,13 @@ def to_docx(path, images=None):
                 cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 cap.runs[0].italic = True
                 cap.runs[0].font.size = Pt(10)
+                if k == 'snimok':
+                    for i, (_, txt) in enumerate(b[3].get('marks', []), 1):
+                        par = doc.add_paragraph()
+                        par.paragraph_format.left_indent = Cm(0.6)
+                        par.paragraph_format.space_after = Pt(2)
+                        par.add_run('%d — ' % i).bold = True
+                        par.add_run(txt)
             continue
         if k == 'h1':
             doc.add_heading(b[1], 1)
@@ -151,10 +159,25 @@ def e(s):
     return html.escape(s, quote=False)
 
 
+FIG = [0]
+
+
+def att_name(b):
+    return ('osm-snimok-%s.png' if b[0] == 'snimok' else 'osm-shema-%s.png') % b[1]
+
+
 def to_xhtml(path):
     out = []
     for b in B:
         k = b[0]
+        if k in ('img', 'snimok'):
+            FIG[0] += 1
+            out.append('<p style="text-align: center;"><ac:image ac:align="center" ac:width="%d"><ri:attachment ri:filename="%s" />'
+                       '</ac:image></p>' % (b[3].get('width', 900) if k == 'snimok' else 1000, e(att_name(b))))
+            out.append('<p style="text-align: center;"><em>Рисунок %d. %s</em></p>' % (FIG[0], e(b[2])))
+            if k == 'snimok' and b[3].get('marks'):
+                out.append('<ol>%s</ol>' % ''.join('<li>%s</li>' % e(txt) for _, txt in b[3]['marks']))
+            continue
         if k == 'h1':
             out.append('<h3>%s</h3>' % e(b[1]))
         elif k == 'h2':
@@ -196,10 +219,24 @@ def head_xhtml():
     return '<ac:structured-macro ac:name="details" ac:schema-version="1"><ac:rich-text-body><table><tbody>%s</tbody></table></ac:rich-text-body></ac:structured-macro>' % tb
 
 
-def to_pages(folder):
+def to_pages(folder, images=None):
+    import json
+    import shutil
+    manifest = []
     for i, (title, blocks) in enumerate(PAGE_BLOCKS, 1):
+        FIG[0] = 0
         with open(os.path.join(folder, 'podstr-%d.xhtml' % i), 'w', encoding='utf-8') as f:
             f.write(head_xhtml() + '<p><strong>%s</strong></p>' % e(title) + body_levels(blocks))
+        files = []
+        for b in blocks:
+            if b[0] in ('img', 'snimok') and images and b[1] in images:
+                dst = os.path.join(folder, 'img', att_name(b))
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(images[b[1]], dst)
+                files.append(dst)
+        manifest.append({'title': title, 'xhtml': os.path.join(folder, 'podstr-%d.xhtml' % i), 'images': files})
+    with open(os.path.join(folder, 'podstr.json'), 'w', encoding='utf-8') as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=1)
 
 
 def body_levels(blocks):
@@ -220,20 +257,29 @@ def words():
             n += sum(len(x.split()) for x in b[1])
         elif b[0] == 't':
             n += sum(len(v.split()) for r in [b[1]] + b[2] for v in r)
+        elif b[0] == 'snimok':
+            n += sum(len(x.split()) for _, x in b[3].get('marks', []))
     return n
 
 
 if __name__ == '__main__':
     to_docx(OUT_DOCX)
-    if '--diagrams' in sys.argv:
+    images = None
+    if '--diagrams' in sys.argv or '--images' in sys.argv:
         import tempfile
         sys.path.insert(0, os.path.dirname(__file__))
         from build_processy_osmotrov import render, SPECS
         folder = tempfile.mkdtemp(prefix='osm_diag_')
-        to_docx(OUT_DIAG, render(SPECS, folder))
+        images = render(SPECS, folder)
+        if '--images' in sys.argv:
+            from osmotr_snimki import capture
+            only = [a.split('=', 1)[1] for a in sys.argv if a.startswith('--only=')]
+            shots = [(b[1], b[3]) for b in B if b[0] == 'snimok' and (not only or b[1] in only[0].split(','))]
+            images.update(capture(shots, os.path.join(ROOT, 'docs', 'осмотры', 'snimki')))
+        to_docx(OUT_DIAG, images)
         print(OUT_DIAG)
     to_xhtml(OUT_XHTML)
-    to_pages(os.path.dirname(OUT_XHTML))
+    to_pages(os.path.dirname(OUT_XHTML), images)
     print(OUT_DOCX)
     print(OUT_XHTML)
     print('слов:', words())
