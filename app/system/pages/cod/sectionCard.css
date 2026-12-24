@@ -1,0 +1,24 @@
+
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-card{position:relative;margin-bottom:12px;min-width:0}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-card.collapsed > .card-head{border-bottom:0;border-radius:calc(var(--r-panel) - 2px)}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-card > .card-head:focus-visible{outline:var(--focus-ring);outline-offset:-2px}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-card > .card-head .hint{flex:1 1 auto;min-width:0;font-size:var(--t-caption);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-card > .card-head .sec-tools{display:flex;align-items:center;gap:6px;margin-left:auto;justify-content:flex-end;flex-wrap:nowrap;cursor:default;min-width:0}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-card > .card-head:has(.sec-tools) .hint{flex:0 1 auto}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-card > .card-head .sec-note-tools + .sec-tools{margin-left:0}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-tools .tabs{padding:2px;gap:2px;min-height:0;margin:0}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-tools .tab{padding:3px 10px;min-height:0;font-size:var(--t-label);line-height:1.4}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-tools .select{width:auto;min-height:0;padding-block:3px;font-size:var(--t-label)}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-tools .btn{min-height:0;padding-block:3px;font-size:var(--t-label)}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-body > .sec-note{margin:0 0 10px;font-size:var(--t-caption);color:var(--muted)}
+@media (max-width: 760px){
+  :is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-card > .card-head .hint{display:none}
+}
+:is(body[data-page="institutions"],body[data-page="users"],body[data-page="inspections"]) .sec-card{margin-top:0;margin-bottom:12px}
+body[data-page="institutions"] .cod-rep-grid{margin-bottom:0}
+body[data-page="institutions"] .cod-col-single > .sec-card + .sec-card{margin-top:0}
+body[data-page="institutions"] .cod-col-single > .sec-card:last-child{margin-bottom:0}
+body[data-page="institutions"] .imain > section.card.sec-card{margin-top:0}
+body[data-page="institutions"] .ipane:has(> .cod-cols .sec-card){border:0;background:none;box-shadow:none;padding:0}
+body[data-page="institutions"] .cod-cols > .sec-card,body[data-page="institutions"] .cod-cols > * > .sec-card{margin-top:0}
+body[data-page="institutions"] .ipane .cod-cols section.card.sec-card.sec-card{margin-top:0}

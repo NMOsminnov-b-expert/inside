@@ -1,0 +1,30 @@
+/* Телефонный каркас вместо бокового меню и шапки макета. Прокручивается страница, как в E-state. */
+html.ns-phone :is(.sidebar,.topbar,.notes-drawer){display:none!important}
+html.ns-phone :is(body,.app,.main,.main-row){display:block;height:auto;min-height:0;padding:0;overflow:visible}
+html.ns-phone .app{min-height:100dvh}
+html.ns-phone body{overflow-x:clip}
+html.ns-phone #content{height:auto;overflow:visible}
+html.ns-phone .sys-page{min-width:0}
+/* Полоса «смотрите как» — под рукой всегда: шапка прилипает под ней */
+html.ns-phone{--ns-role-h:36px}
+html.ns-phone .main{padding-top:var(--ns-role-h)}
+html.ns-phone .mshell:not(.mshell-card) .mtop{top:var(--ns-role-h)}
+html.ns-phone .mtabbar .mtab{text-decoration:none;color:inherit}
+html.ns-phone .mtabbar[data-none] .mtab-drop{display:none}
+html.ns-phone #content{overflow-x:clip}
+html.ns-phone #content :has(>.cod-br-tbl){overflow-x:auto}
+/* Реестр: строка таблицы — карточкой */
+html.ns-phone .reg-tr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr 1fr;align-items:center;gap:0 10px;height:74px;min-width:0;padding:8px 14px}
+html.ns-phone .reg-tr .reg-td{display:none}
+html.ns-phone .reg-tr :is(.reg-td[style*="--cw-title"],.reg-td[style*="--cw-eni"],.reg-td[style*="--cw-status"],.reg-td[style*="--cw-regNo"],.reg-td[style*="--cw-plate"]){display:flex;align-items:center;width:auto!important;min-width:0;padding:0;border:0}
+html.ns-phone .reg-tr .reg-td[style*="--cw-title"]{grid-area:1/1/2/3;font-weight:600;font-size:15px}
+html.ns-phone .reg-tr :is(.reg-td[style*="--cw-eni"],.reg-td[style*="--cw-regNo"],.reg-td[style*="--cw-plate"]){grid-area:2/1;color:var(--ink-dim);font-size:13px}
+html.ns-phone .reg-tr .reg-td[style*="--cw-status"]{grid-area:2/2}
+html.ns-phone .reg-rows{min-width:0;width:100%}
+/* Вкладки карточки — лентой, а не внахлёст */
+html.ns-phone .card-nav>.tabs{overflow-x:auto;scrollbar-width:none}
+html.ns-phone .card-nav>.tabs>.tab{flex:none;width:auto;padding-inline:14px;white-space:nowrap}
+/* «Осмотры»: карта под экраном только там, где её открыли */
+html.ns-phone body:not(:has(.ip-page.on-scene)) .ip-scene{display:none}
+html.ns-phone .mlx-body{padding-top:calc(var(--ns-role-h) + 14px)}
+html.ns-phone.m-under .mshell:not(.mshell-card) .mtop{background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}

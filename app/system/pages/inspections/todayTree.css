@@ -1,0 +1,71 @@
+
+.ins-today{min-width:0;min-height:0}
+.ins-today-tree.tpane{--bm-indent:32px;--bm-trunk:13px;--bm-radius:8px;--ins-tone:var(--blue-700)}
+.ins-today-tree .tpane-head{font-size:var(--t-label);letter-spacing:normal;text-transform:none;padding-left:14px}
+.ins-today-tree .tpane-body{padding:6px 8px 12px;container-type:inline-size}
+.ins-today-tree .tp-label{white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+.ins-today-tree .tp-count{font-size:var(--t-caption);font-weight:650;min-width:25px;padding:2px 7px}
+.ins-today-tree .tp-branch{margin-top:6px}
+.ins-today-tree .tone-decide{--ins-tone:var(--violet-700)}
+.ins-today-tree .tone-terms{--ins-tone:var(--amber-700)}
+.ins-today-tree .tone-decided{--ins-tone:var(--teal-700)}
+.ins-today-tree .ins-tree-icon{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:7px;color:var(--ins-tone);background:color-mix(in srgb,var(--ins-tone) 12%,var(--panel))}
+.ins-today-tree .ins-tree-group,.ins-today-tree .ins-tree-overview{padding:8px 7px;gap:7px;color:var(--ink);font-weight:650}
+.ins-today-tree .ins-tree-group{background:color-mix(in srgb,var(--ins-tone) 6%,var(--panel))}
+.ins-today-tree .ins-tree-group:hover,.ins-today-tree .ins-tree-group.has-selection{background:color-mix(in srgb,var(--ins-tone) 11%,var(--panel))}
+.ins-today-tree .ins-tree-group :is(.tp-chev,.tp-count){color:var(--ins-tone)}
+.ins-today-tree .ins-tree-group .tp-count{background:var(--panel)}
+.ins-today-tree .tp-kids .tp-row{color:var(--ink-body);font-size:var(--t-label);padding:7px 6px;gap:6px}
+.ins-today-tree .tp-kids .ins-tree-zero{color:var(--muted)}
+.ins-today-tree .ins-tree-zero .tp-count{color:var(--muted);background:var(--surface-5)}
+.ins-today-tree .ins-tree-hot .tp-count{color:var(--danger);background:var(--surface-danger)}
+.ins-today-tree .tp-kids .tp-row:hover,.ins-today-tree .ins-tree-overview:hover{background:var(--blue-50)}
+.ins-today-tree .tp-kids .tp-row.on,.ins-today-tree.tpane .ins-tree-overview.on{
+  background:var(--blue-100);color:var(--blue-700);box-shadow:inset 3px 0 var(--blue-500);font-weight:650
+}
+.ins-today-tree .tp-row.on .tp-count{color:var(--blue-700);background:var(--panel)}
+.ins-today-tree .tp-row.on.ins-tree-hot .tp-count{color:var(--danger)}
+@container(max-width:220px){
+  .ins-today-tree .ins-tree-group{gap:4px;padding-inline:4px}
+  .ins-today-tree .ins-tree-icon{width:20px;height:20px}
+}
+@media(max-width:767px){
+  .ins-today.reg-main{display:flex;flex-direction:column;gap:8px}
+  .ins-today-tree.tpane{width:100%;max-height:min(39dvh,315px);--bm-indent:28px;--bm-trunk:11px}
+  .ins-today-tree .tpane-head{padding:0 2px 0 14px;min-height:44px}
+  .ins-today-tree .tpane-fold{display:grid;width:44px;height:44px;transform:rotate(90deg)}
+  .ins-today-tree.collapsed .tpane-main{display:none}
+  .ins-today-tree.collapsed .tpane-strip{display:flex;align-items:center;min-height:44px;justify-content:space-between;padding:0 14px;color:var(--ink-accent)}
+  .ins-today-tree.collapsed .tpane-vertical{writing-mode:horizontal-tb;transform:none;color:inherit}
+  .ins-today-tree.collapsed .tpane-strip::after{content:'';width:11px;height:11px;mask:var(--chev-left) center/contain no-repeat;background:currentColor;transform:rotate(-90deg)}
+  .ins-today .ins-feed{min-height:0}
+}
+.ins-today [data-today-sort]{display:flex;flex-wrap:wrap;gap:6px;scroll-margin-top:68px}
+.ins-today [data-today-sort] .btn{border-radius:999px;min-height:44px}
+.ins-day-item{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:14px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--panel);overflow-wrap:anywhere}
+.ins-day-field{display:grid;grid-template-columns:minmax(0,30%) minmax(0,1fr);align-items:baseline;gap:8px}
+.ins-day-field:first-child{display:block;font-size:var(--t-strong);font-weight:700}
+.ins-day-field:first-child small{display:none}
+.ins-day-field small{color:var(--muted);font-size:var(--t-caption)}
+.ins-today .ins-day-field :is(.ell,.num,.chip-txt){white-space:normal;overflow:visible}
+.ins-day-item .a,.ins-day-item .ins-why{display:flex;flex-wrap:wrap;gap:6px}
+.ins-day-item .ins-why{width:100%}
+.ins-day-item .ins-why .input{flex-basis:100%;min-width:0;min-height:44px}
+.ins-day-item .btn{flex:1 1 auto;min-height:44px;border-radius:999px}
+@media(max-width:767px){
+  .ins-today .ins-it{flex-wrap:wrap;overflow-wrap:anywhere}
+  .ins-today .ins-it .a:not(.ins-who){width:100%;flex-wrap:wrap}
+  .ins-today .ins-it .btn{flex:1 1 auto;min-height:44px}
+  .ins-today .ins-why{flex-wrap:wrap;scroll-margin-block:72px calc(90px + env(safe-area-inset-bottom))}
+  .ins-today .ins-why .input{flex-basis:100%;min-width:0;min-height:44px}
+}
+.ins-today-scope .select,.ins-today-scope .psel{width:auto;max-width:min(310px,100%);min-width:0}
+.mshell .ins-screen .ins-bar .ins-today-scope{display:grid;grid-template-columns:1fr auto;gap:8px}
+.mshell .ins-today-scope .seg-btn{flex:1;min-height:44px}
+.mshell .ins-today-scope :is(.select,.psel){grid-column:1/-1;max-width:100%;width:100%}
+.mshell [data-today-panel] .ins-today-tree{flex:none;width:100%;margin-top:8px}
+.mshell [data-today-panel] .ins-today-tree.collapsed{display:block;max-width:none}
+.mshell .ins-screen:has([data-today-fields][aria-expanded="false"]) .ins-today-tree{display:none}
+body[data-page="inspections"] .ins-cols .card.sec-card:has(> .card-head):not(.mshell *) > .card-head{flex-wrap:nowrap}
+body[data-page="inspections"] .ins-cols .card.sec-card:not(.mshell *) > .card-head > h3{flex:1 1 0}
+body[data-page="inspections"] .ins-cols .card.sec-card:not(.mshell *) > .card-head > .sec-tools{flex:none}

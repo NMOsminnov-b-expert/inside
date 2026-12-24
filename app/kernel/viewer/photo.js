@@ -66,7 +66,7 @@ export function renderPhotoMode(ctx, vctx) {
   }).join('')).join('');
 
   const railOff = ctx.ui.railCollapsed === true;
-  const body = `<div class="vbody">${railOff ? '' : `<div class="vrail"><div class="vrail-list">${rail}</div></div>`}
+  const body = `<div class="vbody"><div class="vrail ${railOff ? 'collapsed' : ''}"><div class="vrail-toggle" data-vrail-toggle></div><div class="vrail-list">${rail}</div></div>
   <div class="vstage" data-vstage><div class="vribbon" data-vribbon>${ribbon}</div></div></div>`;
 
   return { tools, right, body, rail: true };

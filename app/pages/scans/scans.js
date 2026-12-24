@@ -30,13 +30,17 @@ import { pageViewerHTML, bindPageViewer, bindPageViewerKeys } from '../../kernel
 import { persistSizes } from '../../kernel/viewState.js';
 import { scheduleSave } from '../../kernel/persist.js';
 import { openDocNext } from '../../kernel/inspectionTab.js';
+import { chipHTML } from '../../kit/kernel/chip.js';
+import { docSection, toggleDocSection } from '../../kit/kernel/docSection.js';
+import { icon, docIcon } from '../../kit/kernel/docIcons.js';
+import { createTable } from '../../kit/table.js';
 
 // Площади страницы (указание пользователя 06.11.2026: «главное — сам документ… выделив большую часть
 // площади под него» и «регулирование размеров площадей тоже добавляем»): ширина перечня в % и ширина
 // колонки полей разбора в px — перетаскиванием разделителей, стрелками, двойной щелчок — по умолчанию.
 // Запоминаются, как ширины на других страницах (kernel/viewState.js).
-const SIZE0 = { list: 30, side: 340 };
-const LIST_MIN = 18;
+const SIZE0 = { list: 21, side: 380 };
+const LIST_MIN = 14;
 const LIST_MAX = 60;
 const SIDE_MIN = 260;
 const SIDE_MAX = 560;
@@ -45,19 +49,16 @@ persistSizes('scans-sizes', () => ({ ...sizes }), (s) => {
   if (Number.isFinite(s.list)) sizes.list = Math.min(LIST_MAX, Math.max(LIST_MIN, s.list));
   if (Number.isFinite(s.side)) sizes.side = Math.min(SIDE_MAX, Math.max(SIDE_MIN, s.side));
 });
-const splitHTML = (kind) => (kind === 'list'
-  ? `<div class="sc-split" role="separator" aria-orientation="vertical" tabindex="0" data-sc-split="list" aria-label="Ширина перечня"
-      aria-valuemin="${LIST_MIN}" aria-valuemax="${LIST_MAX}" aria-valuenow="${Math.round(sizes.list)}" title="Перетащите, чтобы изменить ширину; двойной щелчок — как было"></div>`
-  : `<div class="sc-split sc-split-side" role="separator" aria-orientation="vertical" tabindex="0" data-sc-split="side" aria-label="Ширина полей разбора"
-      aria-valuemin="${SIDE_MIN}" aria-valuemax="${SIDE_MAX}" aria-valuenow="${Math.round(sizes.side)}" title="Перетащите, чтобы изменить ширину; двойной щелчок — как было"></div>`);
+const splitHTML = (kind) => `<div class="dd-vsplit icq-split" role="separator" aria-orientation="vertical" tabindex="0"
+  data-sc-split="${kind}" data-icq-split="${kind === 'list' ? 'left' : 'right'}" aria-label="${kind === 'list' ? 'Ширина очереди' : 'Ширина решения'}"
+  aria-valuenow="${Math.round(sizes[kind])}" title="Перетащите, чтобы изменить ширину; двойной щелчок — как было"></div>`;
 
 const SRC_LABEL = { 'осмотр': 'Осмотр', 'опись': 'Опись', 'кадастр': 'Кадастр' };
 // Перечень видов документов, если справочник типа ОЦ ещё не заведён.
 const DOC_TYPES_FALLBACK = ['Техпаспорт', 'ПУД', 'Гос. акт на землю', 'Акт осмотра', 'Фото', 'Прочее'];
 const WHO = [['me', 'Мне'], ['all', 'Все']];
-// Класс метки источника: у каждого свой цвет (осмотр, опись, кадастр).
-const SRC_CLS = { 'осмотр': 'insp', 'опись': 'inv', 'кадастр': 'cad' };
-const srcTag = (it, extra = '') => `<span class="sc-src sc-src-${SRC_CLS[it.source] || 'insp'} ${extra}">${esc(SRC_LABEL[it.source])}</span>`;
+const TONE = { wait: 'amber', returned: 'rose', accepted: 'green', rejected: 'slate' };
+const narrow = () => window.matchMedia('(max-width:767px)').matches;
 const eniOf = (it) => (it.eni ? fmtEni(it.eni) || it.eni : '');
 const SRC = [['', 'Все'], ...SCAN_SOURCES.map((s) => [s.key, s.label])];
 
@@ -85,6 +86,8 @@ export function mountScans(host) {
   // Открытая страница скана в просмотрщике — по ключу скана.
   const viewFile = new Map();
   let err = '';
+  let table = false;
+  const folds = new Map();
 
   // --- состояние из адреса ---------------------------------------------------
   const q = () => (route && route.query) || {};
@@ -145,34 +148,33 @@ export function mountScans(host) {
   }
 
   // --- разметка --------------------------------------------------------------
-  const seg = (label, attr, items, cur) => `<div class="sc-segw"><span class="sc-seglab">${label}</span>
-    <div class="sc-seg" role="group" aria-label="${esc(label)}">${items.map(([k, t]) =>
-    `<button type="button" ${attr}="${esc(k)}" aria-pressed="${cur === k}">${esc(t)}</button>`).join('')}</div></div>`;
+  const section = (key, label, glyph, content, closed = false, summary = '') =>
+    docSection(folds, key, label, summary, content, { closedByDefault: closed, glyph });
 
-  function tabsHTML() {
+  function toolsHTML() {
     const c = scanCounts({ role: filter().role, person: filter().person, source: srcKey() });
-    return `<div class="itabs sc-tabs" role="tablist" aria-label="Состояние">${SCAN_STATES.map((s) =>
-      `<button class="itab ${stateKey() === s.key ? 'on' : ''}" role="tab" data-sc-state="${s.key}" aria-selected="${stateKey() === s.key}">${esc(s.label)} <b>${c[s.key]}</b></button>`).join('')}</div>`;
+    return `<div class="icq-tools"><div class="tabs" role="tablist">${SCAN_STATES.map((s) =>
+      `<button type="button" class="tab ${stateKey() === s.key ? 'active' : ''}" role="tab" data-sc-state="${s.key}" aria-selected="${stateKey() === s.key}">${esc(s.label)}${c[s.key] ? ` <span class="tab-n">${c[s.key]}</span>` : ''}</button>`).join('')}</div>
+      <div class="icq-filters"><div class="icq-scope" role="group" aria-label="Чьи">${WHO.map(([k, t]) =>
+      `<button type="button" class="btn btn-sm" data-sc-who="${k}" aria-pressed="${whoKey() === k}">${t}</button>`).join('')}</div>
+        <select class="select icq-filter" data-sc-src aria-label="Источник">${SRC.map(([k, t]) =>
+      `<option value="${esc(k)}" ${srcKey() === k ? 'selected' : ''}>Источник: ${esc(k ? t : 'все')}</option>`).join('')}</select>
+        <button type="button" class="btn btn-ghost icq-mode" data-sc-mode>${icon(table ? 'files' : 'meta', 16)}${table ? 'Разбор' : 'Таблица'}</button></div></div>`;
   }
 
-  function rowHTML(it, cur) {
-    const reason = it.state === 'returned' || it.state === 'rejected'
-      ? `<span class="sc-why">${esc(scanStateLabel(it.state))}: ${esc(it.reason || '—')}</span>` : '';
-    return `<tr data-sc-row="${esc(it.key)}" class="${cur ? 'cur' : ''}" aria-selected="${cur}" tabindex="-1">
-      <td class="sc-date">${esc(fmtFull(it.at).slice(0, 10))}<span class="sc-s">${esc(fmtFull(it.at).slice(11))}</span></td>
-      <td>${srcTag(it)}</td>
-      <td>${srcTag(it, 'sc-src-narrow')}<span class="sc-t">${esc(it.title)}</span><span class="sc-s">${esc(it.by || '—')}</span>${reason}
-        <span class="sc-s sc-narrow-obj">${esc(it.inv ? it.inv.invTitle : it.place || '—')}${!it.inv && eniOf(it) ? ` · <span class="mono">${esc(eniOf(it))}</span>` : ''} · ${esc(fmtFull(it.at))}</span></td>
-      <td title="${esc(it.inv ? it.inv.invTitle : it.place || '')}">${it.inv ? `<span class="sc-t">${esc(it.inv.invTitle)}</span><span class="sc-s">${esc(it.inv.item)}</span>`
-    : `<span class="sc-t">${esc(it.place || '—')}</span><span class="sc-s mono">${esc(eniOf(it))}</span>`}</td>
-      <td class="num">${it.pages.length}</td></tr>`;
+  const placeOf = (it) => (it.inv ? [it.inv.invTitle, it.inv.item].filter(Boolean).join(' · ') : it.place || '');
+  function stepsHTML(items, it) {
+    const at = items.indexOf(it);
+    return `<div class="icq-steps">${[[-1, 'Предыдущий скан', at <= 0, 'left'], [1, 'Следующий скан', at >= items.length - 1, 'right']].map(([d, title, off, i]) =>
+      `<button type="button" class="icq-step" data-sc-step="${d}" aria-label="${title}" title="${title}" ${off ? 'disabled' : ''}>${icon(i, 16)}</button>`).join('')}</div>`;
   }
-
-  function listHTML(items, curKey) {
-    return `<div class="sc-list"><div class="icols"><div class="sc-scroll"><table class="itbl sc-tbl">
-      <colgroup><col class="c-d"><col class="c-s"><col class="c-t"><col class="c-o"><col class="c-p"></colgroup>
-      <thead><tr><th>Дата</th><th>Источник</th><th>Документ</th><th>Объект</th><th class="num" title="Страниц в скане">Стр.</th></tr></thead>
-      <tbody>${items.map((it) => rowHTML(it, it.key === curKey)).join('')}</tbody></table></div></div></div>`;
+  function queueHTML(items, it) {
+    return `<section class="icq-list"><div class="icq-queue-h">${icon('files', 18)}<b>Очередь</b><span class="icq-count">${items.length}</span>${stepsHTML(items, it)}</div>
+      <div class="icq-tickets">${items.map((x) => `<button type="button" class="icq-ticket" data-sc-row="${esc(x.key)}" aria-pressed="${x === it}">
+        <span class="icq-meta"><span class="icq-origin ${x.source === 'кадастр' ? '' : 'site'}">${esc(SRC_LABEL[x.source])}</span><small>${esc(fmtFull(x.at))}</small></span>
+        <span class="icq-ticket-name"><span class="icq-file-icon">${icon(docIcon(x.title), 18)}</span><b title="${esc(x.title)}">${esc(x.title)}</b></span>
+        ${placeOf(x) ? `<span class="icq-address" title="${esc(placeOf(x))}">${esc(placeOf(x))}</span>` : ''}
+        <span class="icq-by">${icon('user', 14)}<span class="icq-ell">${esc(x.by || '—')}</span></span></button>`).join('')}</div></section>`;
   }
 
   // Страницы скана — просмотрщиком ядра (масштаб, поворот, во весь экран, листание): решать «смазано,
@@ -188,81 +190,63 @@ export function mountScans(host) {
     return { id: 'scan:' + it.key, type: it.title, files: [file] };
   };
   function viewerHTML(it) {
-    if (!it.pages.length) return '<p class="sc-hint">В скане нет страниц.</p>';
+    if (!it.pages.length) return '<div class="icq-pick muted">В скане нет страниц.</div>';
     const doc = viewDoc(it);
-    if (!doc.files.length) return '<p class="sc-hint">Файлы страниц недоступны — они не сохранились после перезагрузки.</p>';
+    if (!doc.files.length) return '<div class="icq-pick muted">Файлы страниц недоступны — они не сохранились после перезагрузки.</div>';
     // Миниатюры — если страниц больше одной (пользователь 06.11.2026).
-    return `<section class="sc-view" aria-label="Страницы скана">${pageViewerHTML(doc, { activeFileId: viewFile.get(it.key), rail: it.pages.length > 1 })}</section>`;
+    return pageViewerHTML(doc, { activeFileId: viewFile.get(it.key), rail: true });
   }
 
   function infoHTML(it, rec) {
     const oi = it.oiId && rec ? (rec.oi || []).find((o) => o.id === it.oiId) : null;
-    const row = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
-    const card = `<a href="${esc(build({ typeId: it.typeId, ocId: it.ocId }))}">${esc(it.place || 'Карточка объекта')}</a>`;
-    const decided = it.state !== 'wait'
-      ? row(scanStateLabel(it.state), `${esc(it.decidedBy || '—')}, ${esc(fmtFull(it.decidedAt))}`) + row('Причина', esc(it.reason)) : '';
-    return `<section class="sc-sec" aria-label="Сведения"><dl class="sc-dl">
-      ${it.inv ? '' : row('Объект', card) + row('ЕНИ', it.eni ? `<span class="mono">${esc(eniOf(it))}</span>` : '')}
-      ${row('Объект имущества', oi ? esc(oiLabel(oi)) : '')}
-      ${it.inv ? row('Опись', esc(it.inv.invTitle)) + row((it.inv.itemIds || []).length > 1 ? 'Позиции описи' : 'Позиция описи', esc(it.inv.item)) : ''}
-      ${row('Источник', esc(SRC_LABEL[it.source]))}${row('Запрос', esc(it.request || ''))}
-      ${row('Прислал', esc(it.by || '—'))}${row('Получено', esc(fmtFull(it.at)))}
-      ${row('Дата сканирования', it.scanDate ? esc(it.scanDate.split('-').reverse().join('.')) : '')}${row('Ответ', esc(it.answer || ''))}
-      ${decided}</dl></section>${historyHTML(it)}`;
+    const rows = [
+      ...(it.inv ? [['Опись', esc(it.inv.invTitle)], [(it.inv.itemIds || []).length > 1 ? 'Позиции описи' : 'Позиция описи', esc(it.inv.item)]]
+        : [['Объект оценки', `<a href="${esc(build({ typeId: it.typeId, ocId: it.ocId }))}">${esc(it.place || 'Карточка объекта')}</a>`],
+          ['ЕНИ', `<span class="mono">${esc(eniOf(it) || '—')}</span>`]]),
+      ['Объект имущества', oi ? esc(oiLabel(oi)) : ''], ['Источник', esc(SRC_LABEL[it.source])], ['Запрос', esc(it.request || '')],
+      ['Прислал', esc([it.by, fmtFull(it.at)].filter(Boolean).join(' · '))],
+      ['Дата сканирования', it.scanDate ? esc(it.scanDate.split('-').reverse().join('.')) : ''], ['Ответ', esc(it.answer || '')],
+      ...(it.state === 'wait' ? [] : [[scanStateLabel(it.state), esc([it.decidedBy, fmtFull(it.decidedAt)].filter(Boolean).join(' · '))], ['Причина', it.reason ? `«${esc(it.reason)}»` : '']]),
+    ];
+    return section('scan', 'Документ', 'file', `<h3>${esc(it.title)}</h3><dl class="icq-kv">${rows.filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`, false, it.title);
   }
 
   // История разбора: возвраты (с названными страницами), отклонения, правки, переносы.
   const HIST_KIND = { returned: 'Возвращено', rejected: 'Отклонено', edited: 'Исправлено', moved: 'Перенесено' };
   function historyHTML(it) {
-    if (!(it.returns || []).length) return '';
-    return `<section class="sc-sec" aria-label="История разбора"><h3>История разбора</h3><ol class="sc-hist">
-      ${it.returns.slice().reverse().map((h) => `<li><span class="sc-hist-k">${esc(HIST_KIND[h.kind] || h.kind)}</span>
-        <span class="sc-hist-t">${esc(h.reason || '')}${(h.pages || []).length ? ` · стр. ${esc(h.pages.join(', '))}` : ''}</span>
-        <span class="sc-s">${esc(h.by || '—')}, ${esc(fmtFull(h.at))}</span></li>`).join('')}</ol></section>`;
+    const list = it.returns || [];
+    if (!list.length) return '';
+    return section('history', 'История разбора', 'meta', `<ol class="icq-events">${list.slice().reverse().map((h) => `<li><b>${esc(HIST_KIND[h.kind] || h.kind)}</b>${h.reason ? ` · «${esc(h.reason)}»` : ''}${(h.pages || []).length ? ` · стр. ${esc(h.pages.join(', '))}` : ''}
+      <small>${esc([h.by, fmtFull(h.at)].filter(Boolean).join(' · '))}</small></li>`).join('')}</ol>`, it.state === 'wait', list.length);
   }
 
-  function formHTML(it, rec, head = 'Принять как') {
+  function formHTML(it, rec, fix = false) {
     ensureDraft(it);
     const types = docTypesFor(it);
     if (draft.docType && !types.includes(draft.docType)) types.unshift(draft.docType);
     // Из ОИ — только ТС и механизмы: документ недвижимости — у ОЦ (kernel/scanQueue.js, docHolderOis).
     const ois = docHolderOis(rec);
-    return `<section class="sc-sec" aria-label="${esc(head)}"><h3>${esc(head)}</h3><div class="sc-form">
-      <div class="field"><label for="sc-f-type">Вид документа</label>
-        <select class="select" id="sc-f-type" data-sc-f-type ${draft.docType ? '' : 'aria-invalid="false"'}>${draft.docType ? '' : '<option value="" selected>— выберите вид —</option>'}${types.map((t) => `<option ${draft.docType === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
-      ${it.inv ? `<div class="field"><label>К чему относится</label><p class="sc-hint">Позиция описи: ${esc(it.inv.item)}</p></div>` : `<div class="field"><label for="sc-f-oi">К чему относится</label>
-        <select class="select" id="sc-f-oi" data-sc-f-oi><option value="" ${draft.oiId ? '' : 'selected'}>Объект оценки в целом</option>
-          ${ois.map((o) => `<option value="${esc(o.id)}" ${draft.oiId === o.id ? 'selected' : ''}>${esc(oiLabel(o))}</option>`).join('')}</select></div>`}
-      <div class="field sc-f-wide"><label for="sc-f-title">Название документа</label>
-        <input class="input" id="sc-f-title" data-sc-f-title value="${esc(draft.title)}" autocomplete="off"></div>
-    </div></section>`;
+    return `<div class="ict-review"><div class="ict-grid"><b class="full">${fix ? 'Исправить принятое' : 'Принять как'}</b>
+      <label><span>Вид документа</span><select class="select" data-sc-f-type><option value="">— выберите вид —</option>${types.map((t) => `<option ${draft.docType === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <label><span>К чему относится</span>${it.inv ? `<input class="input" value="${esc(it.inv.item)}" readonly>` : `<select class="select" data-sc-f-oi><option value="">Объект оценки в целом</option>
+        ${ois.map((o) => `<option value="${esc(o.id)}" ${draft.oiId === o.id ? 'selected' : ''}>${esc(oiLabel(o))}</option>`).join('')}</select>`}</label>
+      <label class="full"><span>Название</span><textarea class="textarea" rows="2" data-sc-f-title>${esc(draft.title)}</textarea></label>
+      <p class="ict-hint ict-hint-tight full">Название дал осмотрщик — поправьте при приёмке.</p>
+      <p class="ict-hint full sc-err" data-sc-err ${err ? '' : 'hidden'}>${esc(err)}</p>
+      <div class="ict-acts full">${fix ? '<button type="button" class="btn btn-primary btn-sm" data-sc-edit>Сохранить правку</button>' : '<button type="button" class="btn btn-ok btn-sm" data-sc-accept>Принять</button>'}
+        <button type="button" class="btn btn-ghost btn-sm" data-sc-cancel>Отмена</button></div></div></div>`;
   }
 
-  // Итог выбора над «Принять» — видно, как ляжет документ, даже если поля формы под прокруткой.
-  function asText(it) {
-    const rec = recOf(it);
-    const oi = draft.oiId && rec ? (rec.oi || []).find((o) => o.id === draft.oiId) : null;
-    const to = it.inv ? (it.inv.item || 'позиция описи') : oi ? oiLabel(oi) : 'объект оценки в целом';
-    return `Принять как: <b>${esc(draft.docType || 'вид не выбран')}</b> · ${esc(to)}`;
-  }
-
-  function footHTML(it) {
+  function reworkHTML(it) {
     const empty = !draft.reason.trim();
-    return `<footer class="sc-foot">
-      <div class="field"><label for="sc-f-reason">Причина возврата или отклонения</label>
-        <input class="input" id="sc-f-reason" data-sc-f-reason value="${esc(draft.reason)}" autocomplete="off" placeholder="Например: страница смазана, не видна печать"></div>
-      ${it.pages.length > 1 && it.source !== 'кадастр' ? `<div class="sc-repg" role="group" aria-label="Страницы к пересъёмке">
-        <span class="sc-seglab">Переснять страницы</span>
-        ${it.pages.map((p, i) => `<button type="button" class="sc-pgchip" data-sc-retake-page="${i + 1}" aria-pressed="${draft.pages.includes(i + 1)}">${i + 1}</button>`).join('')}
-        <span class="sc-hint">${draft.pages.length ? '' : 'не отмечены — все'}</span></div>` : ''}
-      <p class="sc-hint sc-as" data-sc-as>${asText(it)}</p>
-      <p class="sc-err" data-sc-err ${err ? '' : 'hidden'}>${esc(err)}</p>
-      <p class="sc-hint" id="scNeed" data-sc-need ${empty ? '' : 'hidden'}>Чтобы вернуть или отклонить, укажите причину.</p>
-      <div class="sc-acts">
-        <button class="btn btn-ghost" data-sc-return aria-describedby="scNeed" ${empty ? 'disabled title="Укажите причину возврата"' : ''}>Вернуть на пересъёмку</button>
-        <button class="btn btn-danger" data-sc-reject aria-describedby="scNeed" ${empty ? 'disabled title="Укажите причину отклонения"' : ''}>Отклонить</button>
-        <button class="btn btn-primary sc-ok" data-sc-accept>Принять</button>
-      </div></footer>`;
+    return `<div class="ict-review"><div class="ict-grid ict-rework">
+      ${it.pages.length > 1 && it.source !== 'кадастр' ? `<label class="full"><span>Страницы к пересъёмке</span></label><div class="icq-pages full" role="group" aria-label="Страницы к пересъёмке">
+        ${it.pages.map((p, i) => `<button type="button" class="btn btn-sm" data-sc-retake-page="${i + 1}" aria-pressed="${draft.pages.includes(i + 1)}">${i + 1}</button>`).join('')}</div>
+        <p class="ict-hint ict-hint-tight full">Не отмечены — переснять весь документ.</p>` : ''}
+      <label class="full"><span>Причина</span><textarea class="textarea" rows="2" data-sc-f-reason placeholder="Например: страница смазана, не видна печать">${esc(draft.reason)}</textarea></label>
+      <p class="ict-hint ict-hint-tight full" data-sc-need ${empty ? '' : 'hidden'}>Чтобы вернуть или отклонить, укажите причину.</p>
+      <div class="ict-acts full"><button type="button" class="btn btn-ghost btn-sm" data-ic-rv="return" data-sc-return ${empty ? 'disabled' : ''}>Вернуть на пересъёмку</button>
+        <button type="button" class="btn btn-danger btn-sm" data-ic-rv="reject" data-sc-reject ${empty ? 'disabled' : ''}>Отклонить</button></div></div></div>`;
   }
 
   // Перенос к другому объекту: поиск по ЕНИ или адресу, выбор записи и ОИ.
@@ -278,90 +262,85 @@ export function mountScans(host) {
     return out.slice(0, 6);
   }
   function moveHitsHTML(it) {
-    if (move.q.trim().length < 2) return '<p class="sc-hint">Наберите ЕНИ или часть адреса — от двух знаков.</p>';
+    if (move.q.trim().length < 2) return '<p class="ict-hint ict-hint-tight">Наберите ЕНИ или часть адреса — от двух знаков.</p>';
     const hits = findRecs(move.q).filter((r) => !(r.typeId === it.typeId && r.id === it.ocId));
-    if (!hits.length) return '<p class="sc-hint">Не найдено. Проверьте ЕНИ или наберите улицу без номера дома.</p>';
-    return `<ul class="sc-hits" role="listbox" aria-label="Найденные объекты">${hits.map((r) => {
+    if (!hits.length) return '<p class="ict-hint ict-hint-tight">Не найдено. Проверьте ЕНИ или наберите улицу без номера дома.</p>';
+    return `<div class="ict-pick icq-mv-list">${hits.map((r) => {
       const k = r.typeId + '|' + r.id;
-      return `<li><button type="button" role="option" aria-selected="${!!move.pick && move.pick === k}" data-sc-move-pick="${esc(k)}">
-        <span class="sc-t" title="${esc(r.title || r.address || r.id)}">${esc(r.title || r.address || r.id)}</span><span class="sc-s mono">${esc(r.eni || '')}</span></button></li>`;
-    }).join('')}</ul>`;
+      return `<label class="${move.pick === k ? 'on' : ''}"><input type="radio" name="sc-mv" data-sc-move-pick="${esc(k)}" ${move.pick === k ? 'checked' : ''}>
+        <span class="icq-mv-hit">${esc(r.title || r.address || r.id)} <small class="mono">${esc(r.eni || '')}</small></span></label>`;
+    }).join('')}</div>`;
   }
   function moveHTML(it) {
     const [ty, oc] = move.pick ? move.pick.split('|') : ['', ''];
     const prec = move.pick ? (getType(ty) || { records: { loadRecord: () => null } }).records.loadRecord(oc) : null;
-    return `<section class="sc-sec" aria-label="Перенести к другому объекту"><h3>Перенести к другому объекту</h3>
-      <div class="field"><label for="sc-move-q">ЕНИ или адрес</label>
-        <input class="input" id="sc-move-q" data-sc-move-q value="${esc(move.q)}" autocomplete="off" placeholder="Например: 1-01-01 или Чуй"></div>
-      <div data-sc-move-hits>${moveHitsHTML(it)}</div>
-      ${prec ? `<div class="sc-form"><div class="field"><label for="sc-move-oi">К чему относится</label>
-        <select class="select" id="sc-move-oi" data-sc-move-oi><option value="">Объект оценки в целом</option>
-          ${docHolderOis(prec).map((o) => `<option value="${esc(o.id)}" ${move.oiId === o.id ? 'selected' : ''}>${esc(oiLabel(o))}</option>`).join('')}</select></div>
-        <div class="field sc-move-go"><button type="button" class="btn btn-ghost" data-sc-move-go>Перенести</button></div></div>` : ''}
-    </section>`;
+    return `<div class="ict-compose icq-mv"><p class="ict-hint ict-hint-tight">Скан снят не у того объекта — найдите нужный.</p>
+      <label class="full"><span>ЕНИ или адрес</span><input class="input" data-sc-move-q value="${esc(move.q)}" autocomplete="off" placeholder="Например: 1-01-01 или Чуй"></label>
+      <div class="icq-mv-body"><div data-sc-move-hits>${moveHitsHTML(it)}</div>
+      ${prec ? `<label><span>К чему относится</span><select class="select" data-sc-move-oi><option value="">Объект оценки в целом</option>
+        ${docHolderOis(prec).map((o) => `<option value="${esc(o.id)}" ${move.oiId === o.id ? 'selected' : ''}>${esc(oiLabel(o))}</option>`).join('')}</select></label>` : ''}
+      <div class="ict-acts"><span class="ict-grow"></span><button type="button" class="btn btn-ghost btn-sm" data-sc-move-go ${prec ? '' : 'disabled'}>Перенести</button></div></div></div>`;
   }
 
-  function paneHTML(it) {
+  function sideHTML(it, items) {
     const rec = recOf(it);
     const wait = it.state === 'wait';
-    const canEdit = it.state === 'accepted' && it.docId && !it.inv;
-    // Документ принят к ОИ — ссылка на ОИ, к объекту в целом — на карточку ОЦ.
     const docOi = it.doc && it.doc.oiId;
-    const docOiRec = docOi && rec ? (rec.oi || []).find((o) => o.id === docOi) : null;
-    const docLink = it.state === 'accepted' && it.docId
-      ? `<footer class="sc-foot sc-foot-link"><p class="sc-err" data-sc-err ${err ? '' : 'hidden'}>${esc(err)}</p><div class="sc-acts">
-        ${it.inv ? '' : `<a class="btn btn-ghost" data-sc-open-doc href="${esc(build({ typeId: it.typeId, ocId: it.ocId, rest: docOi ? ['oi', docOi] : [] }))}"
-          title="${esc(`«${it.doc ? it.doc.name : it.title}» — во вкладке документов`)}">Открыть ${docOiRec ? `«${esc(oiLabel(docOiRec))}»` : 'карточку объекта'}</a>`}
-        ${canEdit ? '<button class="btn btn-primary" data-sc-edit>Сохранить правку</button>' : ''}</div></footer>` : '';
-    // Над документом ничего нет (указание пользователя 06.11.2026: «Оптимизируем по высоте зону для
-    // просмотрщика… Шапка сверху, шапка снизу. Переделываем страницу»): название, метки и «‹ ›» — верхом
-    // колонки полей разбора; на узкой панели — короткой строкой над документом.
-    return `<aside class="sc-pane" aria-label="Выбранный скан" data-sc-key="${esc(it.key)}">
-      <div class="sc-body" style="--sc-side:${sizes.side}px"><div class="sc-docarea">${viewerHTML(it)}</div>${splitHTML('side')}
-        <div class="sc-sidecol"><header class="sc-head">
-          <button class="btn btn-ghost btn-sm sc-back" data-sc-back>‹ К перечню</button>
-          <h2 title="${esc(it.title)}">${esc(it.title)}</h2>
-          <span class="sc-steps"><button type="button" class="btn btn-ghost btn-sm" data-sc-step="-1" aria-label="Предыдущий скан" title="Предыдущий (↑)">‹</button><button type="button" class="btn btn-ghost btn-sm" data-sc-step="1" aria-label="Следующий скан" title="Следующий (↓)">›</button></span>
-          <p class="sc-meta">${srcTag(it)}<span class="sc-st sc-st-${it.state}">${esc(scanStateLabel(it.state))}</span></p>
-        </header><div class="sc-side">${wait ? formHTML(it, rec) : canEdit ? formHTML(it, rec, 'Исправить принятое') : ''}${wait && it.source === 'осмотр' ? moveHTML(it) : ''}${infoHTML(it, rec)}</div>
-        ${wait ? footHTML(it) : docLink}</div></div>
-    </aside>`;
+    const open = it.state === 'accepted' && it.docId && !it.inv
+      ? `<div class="ict-acts"><a class="btn btn-ghost btn-sm" data-sc-open-doc href="${esc(build({ typeId: it.typeId, ocId: it.ocId, rest: docOi ? ['oi', docOi] : [] }))}">Открыть карточку</a></div>` : '';
+    return `<div class="icq-side-h">${chipHTML(scanStateLabel(it.state), { tone: TONE[it.state], dot: true })}<span class="muted">${items.indexOf(it) + 1} из ${items.length}</span></div>
+      ${infoHTML(it, rec)}${wait ? section('decision', 'Решение ЦОД', 'act', formHTML(it, rec)) + section('return', 'Возврат и отклонение', 'back', reworkHTML(it), !draft.reason) : ''}
+      ${open ? section('decision', 'Решение ЦОД', 'act', formHTML(it, rec, true) + open) : ''}
+      ${wait && it.source === 'осмотр' ? section('move', 'Перенести к другому объекту', 'link', moveHTML(it), !move.q) : ''}${historyHTML(it)}`;
   }
 
   // Пустое «Мне» — сколько их у всех и переход на «Все».
   function emptyMine() {
     if (whoKey() !== 'me') return '';
     const n = scanQueue({ ...filter(), role: 'all' }).length;
-    return n ? `<br><span class="sc-hint">${whoDefault() === 'me' ? 'Среди ваших' : 'У вас'} их нет; у всех — ${n}. <button type="button" class="btn btn-ghost btn-sm" data-sc-who="all">Показать все</button></span>` : '';
+    return n ? `<span class="muted">${whoDefault() === 'me' ? 'Среди ваших' : 'У вас'} их нет; у всех — ${n}. <button type="button" class="btn btn-ghost btn-sm" data-sc-who="all">Показать все</button></span>` : '';
   }
 
   // --- отрисовка -------------------------------------------------------------
+  const TABLE = [
+    { key: 'title', label: 'Документ', width: 260, filter: 'text' }, { key: 'object', label: 'Объект', width: 280, filter: 'text' },
+    { key: 'source', label: 'Источник', width: 130, filter: 'list', html: (r) => chipHTML(r.source, { tone: { Осмотр: 'slate', Опись: 'teal' }[r.source] || 'blue' }) },
+    { key: 'by', label: 'Прислал', width: 180, filter: 'list' }, { key: 'at', label: 'Получено', width: 150 },
+    { key: 'pages', label: 'Страниц', width: 100, num: true, filter: 'number' },
+    { key: 'state', label: 'Состояние', width: 150, html: (r) => chipHTML(r.state, { tone: TONE[r.it.state], dot: true }) },
+  ];
+
   function render() {
     const items = itemsNow();
     const urlKey = q().key || '';
     const hasUrl = items.some((x) => x.key === urlKey);
-    const curKey = hasUrl ? urlKey : (items[0] ? items[0].key : '');
-    const it = items.find((x) => x.key === curKey) || null;
-    host.setCrumbs([{ label: 'Сканы с осмотров' }]);
-    const keep = ['.sc-scroll', '.sc-body', '.sc-side'].map((s) => [s, scope.$(s) ? scope.$(s).scrollTop : 0]);
-    const keepKey = scope.$('.sc-pane') ? (scope.$('.sc-pane').dataset.scKey || '') : '';
-    const empty = !items.length;
-    // Состояния и отборы — верхом колонки перечня, а не полосой во всю ширину над документом.
-    const top = `<div class="sc-top">${tabsHTML()}
-        <div class="sc-tools">${seg('Источник', 'data-sc-src', SRC, srcKey())}${seg('Чьи', 'data-sc-who', WHO, whoKey())}</div></div>`;
-    const emptyText = `<p class="sc-empty">${stateKey() === 'wait' ? 'Сканов, ждущих разбора, нет' : `Сканов в состоянии «${esc(scanStateLabel(stateKey()))}» нет`}${emptyMine()}</p>`;
-    scope.setHTML(`<div class="sc ${hasUrl ? 'sc-detail' : ''} ${empty ? 'sc-bare' : ''}" style="--sc-list:${sizes.list}%">
-      <div class="sc-main"><div class="sc-left">${top}${empty ? emptyText : listHTML(items, curKey)}</div>${it ? splitHTML('list') + paneHTML(it) : ''}</div></div>`);
-    keep.forEach(([s, y]) => { const el = scope.$(s); if (el && (keepKey === curKey || s === '.sc-scroll')) el.scrollTop = y; });
-    const cur = scope.$('tr.cur');
-    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
-    if (it && scope.$('.sc-view .viewer, .sc-view [data-vmode], .sc-view')) {
+    const it = items.find((x) => x.key === urlKey) || items[0] || null;
+    host.setCrumbs([{ label: 'Главная', to: '#/' }, { label: 'Сканы с осмотров', current: true }]);
+    const keep = ['.icq-tickets', '.icq-side'].map((s) => [s, scope.$(s) ? scope.$(s).scrollTop : 0]);
+    const keepKey = scope.$('.icq-view') ? scope.$('.icq-view').dataset.scKey : '';
+    const phone = narrow();
+    const detail = phone && hasUrl;
+    const view = it && !table && (!phone || detail);
+    const none = `<section class="icq-list"><div class="icq-empty"><b>${stateKey() === 'wait' ? 'Сканов, ждущих разбора, нет' : `Сканов в состоянии «${esc(scanStateLabel(stateKey()))}» нет`}</b>${emptyMine()}</div></section>`;
+    scope.setHTML(`<div class="reg icq-screen" style="--icq-left:${sizes.list}%;--icq-right:${sizes.side}px"><h2 class="sr-only">Сканы с осмотров</h2>
+      ${detail ? `<div class="icq-navigation"><button type="button" class="btn btn-ghost" data-sc-back>${icon('left', 16)}Очередь</button>${stepsHTML(items, it)}</div>` : toolsHTML()}
+      <div class="icq-main ${!view || phone ? 'wide' : ''}">${!items.length ? none : table ? '<div data-sc-table></div>' : detail ? '' : queueHTML(items, it)}
+        ${view ? `${phone ? '' : splitHTML('list')}<section class="icq-view dd-main sc-view" data-sc-key="${esc(it.key)}">${viewerHTML(it)}</section>${phone ? '' : splitHTML('side')}
+        <aside class="icq-side dd-side">${sideHTML(it, items)}</aside>` : ''}</div></div>`);
+    if (table && items.length) {
+      createTable(scope.$('[data-sc-table]'), {
+        id: 'scans', page: true, title: 'Сканы', cols: TABLE, word: ['скан', 'скана', 'сканов'],
+        rows: items.map((x) => ({ it: x, title: x.title, object: [placeOf(x), eniOf(x)].filter(Boolean).join(' · '), source: SRC_LABEL[x.source], by: x.by || '—', at: fmtFull(x.at), pages: x.pages.length, state: scanStateLabel(x.state) })),
+        onRow: (r) => { table = false; nav({ key: r.it.key }); render(); },
+      });
+    }
+    keep.forEach(([s, y]) => { const el = scope.$(s); if (el && ((it && keepKey === it.key) || s === '.icq-tickets')) el.scrollTop = y; });
+    scope.$('[data-sc-row][aria-pressed=true]')?.scrollIntoView?.({ block: 'nearest' });
+    if (view) {
       const doc = viewDoc(it);
-      if (doc.files.length) bindPageViewer(scope, doc, { within: '.sc-view', rail: it.pages.length > 1, onChange: (id) => { if (id) viewFile.set(it.key, id); render(); } });
+      if (doc.files.length) bindPageViewer(scope, doc, { within: '.sc-view', rail: true, onChange: (id) => { if (id) viewFile.set(it.key, id); render(); } });
     }
   }
-
-
 
   // Следующий по списку после разобранного: на то же место, а если разобранный
   // был последним — на предыдущий (практика очередей проверки, auto-advance).
@@ -416,7 +395,10 @@ export function mountScans(host) {
 
   // --- события ---------------------------------------------------------------
   scope.on('click', '[data-sc-state]', (e, b) => nav({ state: b.dataset.scState, key: '' }));
-  scope.on('click', '[data-sc-src]', (e, b) => nav({ src: b.dataset.scSrc, key: '' }));
+  scope.on('change', '[data-sc-src]', (e, el) => nav({ src: el.value, key: '' }));
+  scope.on('click', '[data-sc-mode]', () => { table = !table; render(); });
+  scope.on('click', '[data-dd-toggle]', (e, b) => toggleDocSection(b, folds));
+  scope.on('click', '[data-sc-cancel]', () => { drafts.delete(draft.key); draft = { key: '', docType: '', oiId: '', title: '', reason: '', pages: [] }; err = ''; render(); });
   scope.on('click', '[data-sc-who]', (e, b) => nav({ who: b.dataset.scWho, key: '' }));
   scope.on('click', '[data-sc-row]', (e, tr) => { if (!e.target.closest('a')) nav({ key: tr.dataset.scRow }); });
   scope.on('click', '[data-sc-back]', () => nav({ key: '' }));
@@ -446,13 +428,12 @@ export function mountScans(host) {
     const box = scope.$('[data-sc-move-hits]');
     if (box && it) box.innerHTML = moveHitsHTML(it);
   });
-  scope.on('click', '[data-sc-move-pick]', (e, b) => { move.pick = b.dataset.scMovePick; move.oiId = ''; render(); });
+  scope.on('change', '[data-sc-move-pick]', (e, b) => { move.pick = b.dataset.scMovePick; move.oiId = ''; render(); });
   scope.on('change', '[data-sc-move-oi]', (e, el) => { move.oiId = el.value; });
   scope.on('click', '[data-sc-return]', (e, b) => { if (!b.disabled) act('return'); });
   scope.on('click', '[data-sc-reject]', (e, b) => { if (!b.disabled) act('reject'); });
-  const syncAs = () => { const it = itemsNow().find((x) => x.key === (q().key || '')) || itemsNow()[0]; const p = scope.$('[data-sc-as]'); if (p && it) p.innerHTML = asText(it); };
-  scope.on('change', '[data-sc-f-type]', (e, el) => { draft.docType = el.value; syncAs(); });
-  scope.on('change', '[data-sc-f-oi]', (e, el) => { draft.oiId = el.value; syncAs(); });
+  scope.on('change', '[data-sc-f-type]', (e, el) => { draft.docType = el.value; });
+  scope.on('change', '[data-sc-f-oi]', (e, el) => { draft.oiId = el.value; });
   scope.on('input', '[data-sc-f-title]', (e, el) => { draft.title = el.value; });
   // Причина: кнопки включаются на лету, без перерисовки — иначе поле теряет фокус.
   scope.on('input', '[data-sc-f-reason]', (e, el) => {
@@ -460,8 +441,6 @@ export function mountScans(host) {
     const empty = !draft.reason.trim();
     scope.$('[data-sc-return]').disabled = empty;
     scope.$('[data-sc-reject]').disabled = empty;
-    scope.$('[data-sc-return]').title = empty ? 'Укажите причину возврата' : '';
-    scope.$('[data-sc-reject]').title = empty ? 'Укажите причину отклонения' : '';
     scope.$('[data-sc-need]').hidden = !empty;
   });
   // ↑↓ — соседняя строка перечня, если фокус не в поле ввода.
@@ -478,11 +457,9 @@ export function mountScans(host) {
   bindPageViewerKeys(scope);
   // Разделители площадей: перетаскивание (pointer), стрелки — шаг, Home — как было, двойной щелчок — как было.
   const applySizes = () => {
-    const sc = scope.$('.sc');
-    if (sc) sc.style.setProperty('--sc-list', sizes.list + '%');
-    const body = scope.$('.sc-body');
-    if (body) body.style.setProperty('--sc-side', sizes.side + 'px');
-    scope.$$('[data-sc-split]').forEach((el) => el.setAttribute('aria-valuenow', String(Math.round(el.dataset.scSplit === 'list' ? sizes.list : sizes.side))));
+    const el = scope.$('.icq-screen');
+    if (el) { el.style.setProperty('--icq-left', sizes.list + '%'); el.style.setProperty('--icq-right', sizes.side + 'px'); }
+    scope.$$('[data-sc-split]').forEach((x) => x.setAttribute('aria-valuenow', String(Math.round(sizes[x.dataset.scSplit]))));
   };
   const setSize = (kind, v) => {
     if (kind === 'list') sizes.list = Math.min(LIST_MAX, Math.max(LIST_MIN, v));
@@ -493,8 +470,7 @@ export function mountScans(host) {
     if (e.button !== 0) return;
     e.preventDefault();
     const kind = el.dataset.scSplit;
-    const box = (kind === 'list' ? scope.$('.sc-main') : scope.$('.sc-body')).getBoundingClientRect();
-    // Перечень — доля ширины .sc-main.
+    const box = scope.$('.icq-main').getBoundingClientRect();
     el.classList.add('on');
     el.setPointerCapture(e.pointerId);
     const move = (ev) => setSize(kind, kind === 'list' ? ((ev.clientX - box.left) / box.width) * 100 : box.right - ev.clientX);

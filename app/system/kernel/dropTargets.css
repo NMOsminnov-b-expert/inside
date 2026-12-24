@@ -1,0 +1,75 @@
+
+.dt-back{position:fixed;inset:0;z-index:var(--z-drop);display:grid;place-items:center;padding:24px 16px;
+  background:var(--scrim);-webkit-backdrop-filter:var(--scrim-blur);backdrop-filter:var(--scrim-blur);
+  animation:scrimIn var(--dur-base) var(--ease-out)}
+.dt-panel{width:min(960px, 100%);max-height:calc(100dvh - 48px);overflow:auto;overscroll-behavior:contain;
+  display:flex;flex-direction:column;gap:16px;padding:20px 22px;
+  background:var(--panel);border:1.5px solid var(--glass-border);border-radius:var(--r-panel);
+  box-shadow:0 18px 48px var(--sh-drop-lg);animation:cardIn var(--dur-base) var(--ease-out)}
+.dt-title{margin:0;font-size:var(--t-title);font-weight:700;letter-spacing:var(--tr-title);color:var(--ink)}
+.dt-groups{display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr));gap:16px;align-items:start}
+.dt-group{display:flex;flex-direction:column;gap:8px;min-width:0}
+.dt-group-title{margin:0;font-size:var(--t-label);font-weight:700;text-transform:uppercase;letter-spacing:var(--tr-caps);color:var(--ink-label)}
+.dt-note{font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
+.dt-tiles{display:flex;flex-direction:column;gap:8px}
+.dt-tiles-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(min(100%, 260px), 1fr))}
+.dt-tile{display:flex;align-items:center;gap:12px;min-height:56px;min-width:0;padding:10px 14px;
+  border:1.5px dashed var(--line-input);border-radius:var(--r-control);background:var(--surface-3);color:var(--ink-body);
+  cursor:copy;outline:none;
+  transition:background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out)}
+.dt-tile:focus-visible{border-color:var(--blue-600);box-shadow:0 0 0 3px var(--sh-ring)}
+.dt-tile.is-over{border-style:solid;border-color:var(--blue-600);background:var(--blue-50);color:var(--ink);box-shadow:0 0 0 3px var(--sh-ring)}
+.dt-tile.is-off{opacity:.45;cursor:not-allowed;border-style:dashed;background:transparent;box-shadow:none}
+.dt-ic{flex:none;width:22px;height:22px;color:var(--blue-600)}
+.dt-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dt-label{font-size:var(--t-strong);font-weight:600;line-height:1.3;overflow-wrap:break-word}
+.dt-sub{font-size:var(--t-caption);color:var(--muted);overflow-wrap:break-word}
+.dt-hint{margin:0;text-align:center;font-size:var(--t-body);color:var(--muted)}
+@media (max-width:560px){
+  .dt-panel{padding:16px}
+  .dt-tile{min-height:56px}
+}
+@media (prefers-reduced-motion: reduce){
+  .dt-back,.dt-panel{animation:none}
+  .dt-tile{transition:none}
+}
+.dt-move .dt-groups{grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr));gap:12px}
+.dt-move .dt-tiles-grid{grid-template-columns:repeat(auto-fill, minmax(min(100%, 240px), 1fr))}
+.dt-move .dt-tiles{gap:4px}
+.dt-move .dt-tile{min-height:36px;padding:5px 10px;gap:8px}
+.dt-move .dt-sub{font-size:var(--t-caption)}
+.dt-head{display:flex;align-items:center;gap:12px}
+.dt-head .dt-title{flex:1;min-width:0}
+.dt-close{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:var(--r-control);background:transparent;color:var(--muted);cursor:pointer}
+.dt-close:hover{background:var(--surface-4);color:var(--ink)}
+.dt-close:focus-visible{outline:none;box-shadow:0 0 0 3px var(--sh-ring)}
+.dt-body{display:grid;grid-template-columns:minmax(0, 1fr);gap:16px;align-items:stretch;min-height:0;overflow:hidden}
+.dt-body.has-side{grid-template-columns:minmax(0, 1fr) minmax(180px, 220px)}
+.dt-stage{display:flex;flex-direction:column;gap:10px;min-width:0;align-self:start}
+.dt-in-fwd{animation:dtInFwd var(--dur-spring-sheet) var(--spring-sheet) both}
+.dt-in-back{animation:dtInBack var(--dur-spring-sheet) var(--spring-sheet) both}
+@keyframes dtInFwd{from{opacity:0;transform:translateX(56px)}}
+@keyframes dtInBack{from{opacity:0;transform:translateX(-56px)}}
+.dt-side{display:flex;flex-direction:column;padding-left:16px;border-left:1px solid var(--line-soft)}
+.dt-side .dt-group, .dt-side .dt-tiles{flex:1}
+.dt-side .dt-tile{position:relative;flex:1;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;
+  min-height:120px;padding:14px 16px;border-style:solid;border-color:var(--blue-200);background:var(--blue-50);overflow:hidden}
+.dt-side .dt-tile .dt-ic{width:26px;height:26px}
+.dt-side .dt-label{color:var(--blue-700)}
+.dt-back-tile{align-self:flex-start;min-height:36px;padding:5px 12px;border-style:solid;cursor:pointer}
+.dt-tile.is-dwell::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--blue-600);
+  transform-origin:left;animation:dtDwell var(--dwell, 350ms) linear both}
+.dt-tile{position:relative}
+@keyframes dtDwell{from{transform:scaleX(0)}}
+.dt-back.is-picking .dt-tile{cursor:pointer}
+.dt-back.is-picking .dt-tile:hover{border-style:solid;border-color:var(--blue-600);background:var(--blue-50)}
+@media (max-width:640px){
+  .dt-body.has-side{grid-template-columns:minmax(0, 1fr)}
+  .dt-side{padding-left:0;padding-top:12px;border-left:0;border-top:1px solid var(--line-soft)}
+  .dt-side .dt-tile{min-height:56px}
+}
+@media (prefers-reduced-motion: reduce){
+  .dt-in-fwd,.dt-in-back{animation:dtFade var(--dur-fast) ease-out both}
+  .dt-tile.is-dwell::after{animation:none}
+}
+@keyframes dtFade{from{opacity:0}}

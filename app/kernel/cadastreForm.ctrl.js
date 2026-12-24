@@ -8,6 +8,7 @@
 // уже расходились, и правка доходила только до одной из них.
 //
 // Сам запрос — kernel/cadastre.js, там же обходы CORS и тексты ошибок.
+import { ensureStyle } from './css.js';
 import { addressByEni } from './cadastre.js';
 import { syncOcAddress, parseAddress } from './address.js';
 import { eniCodesOf, formatEniText } from './eniField.js';
@@ -57,13 +58,6 @@ export const ADDR_PARTS = {
 // заполняется кнопкой по ЕНИ, по адресу, если ЕНИ нет, и массово из реестра.
 // Рамка — целиком («забираем всю рамку»), контур — тем же запросом; поле GPS
 // получает центр рамки и остаётся правимым.
-function ensureCss(href) {
-  if (document.querySelector(`link[href="${href}"]`)) return;
-  const l = document.createElement('link');
-  l.rel = 'stylesheet';
-  l.href = href;
-  document.head.appendChild(l);
-}
 
 // Карта участка — MapLibre GL (видеокарта; переход с Leaflet по указанию
 // пользователя 13.10.2026 «Переходи на maplibre»): подложка OSM, сам участок
@@ -72,7 +66,7 @@ function ensureCss(href) {
 async function drawGeoMap(box, geo) {
   if (!box || !geo || !geo.extent) return;
   box.hidden = false;
-  ensureCss('./app/vendor/maplibre/maplibre-gl.css');
+  ensureStyle('./app/vendor/maplibre/maplibre-gl.css');
   const gl = await loadMapLibre();
   if (box._map) { box._map.remove(); box._map = null; }
   const map = await createMap(gl, box);

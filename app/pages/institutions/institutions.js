@@ -7,15 +7,15 @@
 //
 // Раскладка повторяет карточку ОЦ: панель слева, содержимое справа, вкладки над
 // таблицей, ширины столбцов тянутся перегородками (kernel/columns.js).
+import { createTreePane } from '../../kit/kernel/treePane.js';
+import { createTable } from '../../kit/table.js';
+import { chipHTML, toneOf } from '../../kit/kernel/chip.js';
+import { dateFieldHTML } from '../../kit/kernel/dateField.js';
 import { esc } from '../../kernel/dom.js';
 import { nodeContacts, parentChain, ownHTML, chainHTML, bindContacts, isEmptyContact } from '../../kernel/contacts.js';
 import { fmtEni, eniRegion } from '../../kernel/fmt.js';
 import { setCrumbs, setActiveNav } from '../../shell/shell.js';
 import { MENU_HREF, DOCS_HREF, build } from '../../kernel/router.js';
-import {
-  colGroupHTML, headAttrs, colLabelHTML, resizeGripHTML, columnVarsStyle, bindColumnResize,
-  applyFit,
-} from '../../kernel/columns.js';
 import { session, myInstitutions } from '../../kernel/session.js';
 import {
   allNodes, getNode, childrenOf, pathOf, subtreeOf, ocCount, docCount, totalCount,
@@ -24,7 +24,7 @@ import {
   canAssignStaff, staffList, staffOf, staffFilled, STAFF_ROLES,
 } from '../../kernel/institutions.js';
 import {
-  ALL_COLUMNS, emptyAllFilter, allPaneHTML, bindAllPane,
+  emptyAllFilter,
 } from './allObjects.js';
 import { searchRegions, splitRegion, areaFromEniRegion, SEP,
 } from '../../kernel/regions.js';
@@ -72,17 +72,6 @@ const state = {
 // документа и выбор в окнах — сиюминутные, не сохраняются.
 persistView('institutions', state, ['mode', 'q', 'open', 'selected', 'tab', 'rowQ', 'onlyMine', 'panel', 'openRegion', 'docOpen', 'docList', 'all']);
 
-// Ширина панели дерева. Тянется перегородкой — как столбцы справочников и
-// таблиц (kernel/columns.js): человеку нужно то шире дерево, то шире карточка.
-//
-// ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: это личная настройка показа, здесь живёт в памяти
-// вкладки.
-// Те же соображения, что и у перегородки документов: пределы не должны
-// упираться раньше, чем этого захочет человек.
-const PANEL_MIN = 180;
-const PANEL_MAX_SHARE = 0.55;   // не больше половины с небольшим от ширины окна
-let panelWidth = 320;
-
 // Ширина списка документов рядом с просмотрщиком. Тянется перегородкой — тот
 // же приём, что у просмотрщика в карточках ОЦ (modules/*/parts/viewer/shell.js).
 // Пределы намеренно широкие (пользователь 03.09.2026: «не даёт радикально
@@ -100,40 +89,9 @@ function docListMax(box) {
   return Math.max(DOC_LIST_MIN, total - DOC_VIEW_MIN);
 }
 
-const allWidths = {};
-
-const OC_COLUMNS = [
-  { key: 'eni', label: 'ЕНИ', width: 170, minWidth: 120 },
-  { key: 'address', label: 'Адрес', width: 0, minWidth: 160 },
-  { key: 'region', label: 'Регион', width: 120, minWidth: 90 },
-  { key: 'status', label: 'Статус', width: 130, minWidth: 100 },
-  { key: 'type', label: 'Тип ОЦ', width: 190, minWidth: 120 },
-  { key: 'oi', label: 'ОИ', width: 74, minWidth: 60 },
-  { key: 'act', label: '', width: 46, fixed: true },
-];
-
-const DOC_COLUMNS = [
-  { key: 'type', label: 'Тип', width: 190, minWidth: 120 },
-  { key: 'name', label: 'Наименование', width: 0, minWidth: 160 },
-  { key: 'date', label: 'Дата документа', width: 150, minWidth: 110 },
-  { key: 'status', label: 'Статус', width: 140, minWidth: 100 },
-];
-
-const ocWidths = {};
-const docWidths = {};
-
 // Растянутые человеком ширины — панели дерева, списка документов и столбцов
 // таблиц — переживают перезагрузку (решение пользователя 09.10.2026).
-persistSizes('institutions-sizes',
-  () => ({ panelWidth, docListWidth, allWidths, ocWidths, docWidths }),
-  (s) => {
-    if (typeof s.panelWidth === 'number') panelWidth = s.panelWidth;
-    if (typeof s.docListWidth === 'number') docListWidth = s.docListWidth;
-    Object.assign(allWidths, s.allWidths || {});
-    Object.assign(ocWidths, s.ocWidths || {});
-    Object.assign(docWidths, s.docWidths || {});
-  });
-
+persistSizes('institutions-sizes', () => ({ docListWidth }), (s) => { if (typeof s.docListWidth === 'number') docListWidth = s.docListWidth; });
 
 // Свои учреждения — те, за которыми закреплён сотрудник (kernel/session.js).
 // Ветка считается своей, если своё само учреждение или что-то под ним: иначе
@@ -155,71 +113,23 @@ function toggleMine(node) {
   return i < 0;
 }
 
-// Значки узлов: папка у учреждения с подведомственными (раскрытая — когда узел
-// развёрнут) и лист у конечного. Заливка, а не контур: контурные значки
-// сливались с текстом (пользователь 03.09.2026).
-const ICON_FOLDER = `<svg class="itree-svg folder" viewBox="0 0 16 14" width="15" height="13" aria-hidden="true">
-  <path d="M1.2 3.2A1.2 1.2 0 0 1 2.4 2h3.3l1.4 1.6h5.5a1.2 1.2 0 0 1 1.2 1.2v6A1.2 1.2 0 0 1 12.6 12H2.4a1.2 1.2 0 0 1-1.2-1.2z"/>
-</svg>`;
+// Дерево — общая панель E-state: клавиатура, ширина, свёрнутость внутри неё
+const pane = createTreePane({ key: 'mockup.inst', title: 'Учреждения', search: 'Поиск учреждения', width: 340, min: 240, max: 560 });
+const HOUSE = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 6.2 8 2.5l6 3.7zM3.5 6.5V12M6.5 6.5V12M9.5 6.5V12M12.5 6.5V12M2 13.5h12"/></svg>';
+const instIcon = (head) => `<span class="inst-ico${head ? ' head' : ''}">${HOUSE}</span>`;
 
-const ICON_FOLDER_OPEN = `<svg class="itree-svg folder open" viewBox="0 0 16 14" width="15" height="13" aria-hidden="true">
-  <path d="M1.2 3.2A1.2 1.2 0 0 1 2.4 2h3.3l1.4 1.6h5.5a1.2 1.2 0 0 1 1.2 1.2v1H1.2z"/>
-  <path d="M1.2 6.2h13.3l-1.6 5a1.2 1.2 0 0 1-1.14.8H2.4a1.2 1.2 0 0 1-1.2-1.2z" opacity=".72"/>
-</svg>`;
-
-const ICON_LEAF = `<svg class="itree-svg leaf" viewBox="0 0 12 14" width="12" height="13" aria-hidden="true">
-  <path d="M2 1.6h4.6L10 5v7.4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2.6a1 1 0 0 1 1-1z" opacity=".2"/>
-  <path d="M2.6 1.4h4.2l3.2 3.2v7.6a1.2 1.2 0 0 1-1.2 1.2H2.6a1.2 1.2 0 0 1-1.2-1.2V2.6a1.2 1.2 0 0 1 1.2-1.2z"
-    fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
-  <path d="M6.8 1.4v3.4h3.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
-</svg>`;
-
-// --- дерево ----------------------------------------------------------------
-
-function nodeRowHTML(node, depth) {
-  if (state.onlyMine && !hasMineInside(node)) return '';
-
+function treeNode(node) {
+  if (state.onlyMine && !hasMineInside(node)) return null;
   const kids = childrenOf(node.id);
-  const open = !!state.open[node.id];
-  const on = state.selected === node.id;
-  const total = totalCount(node);
-
-  return `<div class="itree-node">
-    <div class="itree-row ${on ? 'on' : ''} ${isMine(node) ? 'mine' : ''}"
-      data-inode="${esc(node.id)}" style="--depth:${depth}">
-      ${kids.length
-        ? `<button class="itree-chev ${open ? 'open' : ''}" data-inode-toggle="${esc(node.id)}"
-             title="${open ? 'Свернуть' : 'Развернуть'}">›</button>`
-        : '<span class="itree-dot">•</span>'}
-      <span class="itree-ico">${kids.length ? (open ? ICON_FOLDER_OPEN : ICON_FOLDER) : ICON_LEAF}</span>
-      <span class="itree-name">${esc(node.name)}</span>
-      ${isMine(node) ? '<i class="itree-mine" title="Ваше учреждение">●</i>' : ''}
-      ${total ? `<span class="itree-count">${total}</span>` : ''}
-      <button class="itree-fav ${isFavorite(node.id) ? 'on' : ''}" data-inode-fav="${esc(node.id)}"
-        title="${isFavorite(node.id) ? 'Убрать из избранного' : 'Закрепить в избранном'}">★</button>
-    </div>
-    ${open && kids.length ? `<div class="itree-kids">
-      ${kids.map((k) => nodeRowHTML(k, depth + 1)).join('')}
-    </div>` : ''}
-  </div>`;
+  return { id: node.id, label: node.name, count: totalCount(node) || null, pick: true, open: !!state.open[node.id],
+    icon: instIcon(kids.length || !node.parentId || !getNode(node.parentId).parentId), mark: isMine(node) ? '<i class="cod-dot chip-blue" title="Ваше учреждение"></i>' : '',
+    ...(kids.length ? { children: kids.map(treeNode).filter(Boolean) } : {}) };
 }
 
-function treeHTML() {
-  if (state.q) {
-    const found = searchNodes(state.q);
-    return `<div class="itree">
-      ${found.length ? found.map((n) => `<div class="itree-row search ${state.selected === n.id ? 'on' : ''}"
-          data-inode="${esc(n.id)}">
-          <span class="itree-ico">${childrenOf(n.id).length ? ICON_FOLDER : ICON_LEAF}</span>
-          <span class="itree-name">${esc(n.name)}</span>
-          <span class="itree-path">${esc(pathOf(n.id).slice(0, -1).map((p) => p.name).join(' / '))}</span>
-        </div>`).join('')
-        : '<div class="itree-empty">Ничего не найдено</div>'}
-    </div>`;
-  }
-
-  const roots = allNodes().filter((n) => !n.parentId);
-  return `<div class="itree">${roots.map((r) => nodeRowHTML(r, 0)).join('')}</div>`;
+function treeNodes() {
+  if (state.mode === 'region') return regionNodes();
+  if (state.q) return searchNodes(state.q).map((n) => ({ id: n.id, label: n.name, count: totalCount(n) || null, icon: instIcon(childrenOf(n.id).length), pick: true }));
+  return allNodes().filter((n) => !n.parentId).map(treeNode).filter(Boolean);
 }
 
 // «По регионам»: то же деление, что в справочнике регионов — область → район →
@@ -267,147 +177,48 @@ function regionCount(box) {
   return n;
 }
 
-function regionNodeHTML(box, key, depth) {
-  const open = state.openRegion[key] !== false;
-  const kids = [...box.kids.values()].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-
-  return `<div class="itree-node">
-    <div class="itree-row region" data-iregion="${esc(key)}" style="--depth:${depth}">
-      <button class="itree-chev ${open ? 'open' : ''}" data-iregion-toggle="${esc(key)}"
-        title="${open ? 'Свернуть' : 'Развернуть'}">›</button>
-      <span class="itree-ico">${open ? ICON_FOLDER_OPEN : ICON_FOLDER}</span>
-      <span class="itree-name">${esc(box.name)}</span>
-      <span class="itree-count">${regionCount(box)}</span>
-    </div>
-
-    ${open ? `<div class="itree-kids">
-      ${kids.map((kid) => regionNodeHTML(kid, key + SEP + kid.name, depth + 1)).join('')}
-      ${box.nodes.sort((a, b) => a.name.localeCompare(b.name, 'ru')).map((n) => `
-        <div class="itree-row ${state.selected === n.id ? 'on' : ''} ${isMine(n) ? 'mine' : ''}"
-          data-inode="${esc(n.id)}" style="--depth:${depth + 1}">
-          <span class="itree-dot">•</span>
-          <span class="itree-ico">${childrenOf(n.id).length ? ICON_FOLDER : ICON_LEAF}</span>
-          <span class="itree-name">${esc(n.name)}</span>
-          ${isMine(n) ? '<i class="itree-mine" title="Ваше учреждение">●</i>' : ''}
-          ${totalCount(n) ? `<span class="itree-count">${totalCount(n)}</span>` : ''}
-        </div>`).join('')}
-    </div>` : ''}
-  </div>`;
+function regionNode(box, key) {
+  const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'ru');
+  return { id: `region:${key}`, label: box.name, count: regionCount(box), open: state.openRegion[key] !== false, children: [
+    ...[...box.kids.values()].sort(byName).map((kid) => regionNode(kid, key + SEP + kid.name)),
+    ...box.nodes.sort(byName).map((n) => ({ id: n.id, label: n.name, count: totalCount(n) || null, icon: instIcon(childrenOf(n.id).length), pick: true })),
+  ] };
 }
 
-function regionTreeHTML() {
-  const groups = regionGroups();
-
-  const list = [...groups.values()].sort((a, b) => {
-    if (a.name === 'Регион не указан') return 1;
-    if (b.name === 'Регион не указан') return -1;
-    return a.name.localeCompare(b.name, 'ru');
-  });
-
-  return `<div class="itree">
-    ${list.length ? list.map((box) => regionNodeHTML(box, box.name, 0)).join('')
-      : '<div class="itree-empty">Ничего не найдено</div>'}
-  </div>`;
+function regionNodes() {
+  const none = 'Регион не указан';
+  return [...regionGroups().values()].sort((a, b) => (a.name === none) - (b.name === none) || a.name.localeCompare(b.name, 'ru')).map((box) => regionNode(box, box.name));
 }
+
+const VIEW_ICONS = { tree: 'M6 2h4v3H6zM2 11h4v3H2zM10 11h4v3h-4zM8 5v3M4 11V8h8v3', region: 'M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14zM8 8a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 0 0 8 8z' };
 
 function panelHTML() {
   const favs = favoriteNodes();
-
-  // Свёрнутая панель — не обрубок с кнопкой, а узкая полоса с вертикальной
-  // подписью и счётчиком: видно, что это дерево учреждений и сколько их.
-  if (!state.panel) {
-    const total = allNodes().filter((n) => n.parentId).length;
-    return `<aside class="ipanel collapsed" data-ipanel-open title="Развернуть дерево учреждений">
-      <button class="ipanel-open" data-ipanel>›</button>
-      <div class="ipanel-vertical">Учреждения<b>${total}</b></div>
-    </aside>`;
-  }
-
-  return `<aside class="ipanel" style="--panel-w:${panelWidth}px">
-    <div class="ipanel-head">
-      <b>Учреждения</b>
-      <button class="ipanel-toggle" data-ipanel title="Свернуть панель">‹</button>
-    </div>
-
-    <div class="ipanel-tabs">
-      <button class="ipanel-tab ${state.mode === 'tree' ? 'on' : ''}" data-imode="tree">По иерархии</button>
-      <button class="ipanel-tab ${state.mode === 'region' ? 'on' : ''}" data-imode="region">По регионам</button>
-    </div>
-
-    <div class="ipanel-search">
-      <svg viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
-        <circle cx="6" cy="6" r="4.1" fill="none" stroke="currentColor" stroke-width="1.4"/>
-        <path d="M9.2 9.2 12.4 12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-      </svg>
-      <input data-iq value="${esc(state.q)}" autocomplete="off" placeholder="Поиск учреждения">
-      ${state.q ? '<button class="ipanel-clear" data-iq-clear title="Очистить">×</button>' : ''}
-    </div>
-
-    <label class="ipanel-mine ${state.onlyMine ? 'on' : ''}" title="Учреждения, закреплённые за вами">
-      <input type="checkbox" data-ionly ${state.onlyMine ? 'checked' : ''}>
-      <span>Только мои</span>
-      <b>${myInstitutions().length}</b>
-    </label>
-
-    <div class="ipanel-body">${state.mode === 'tree' ? treeHTML() : regionTreeHTML()}</div>
-
-    <div class="ipanel-foot">
-      <div class="ipanel-foot-head">★ Избранное</div>
-      ${favs.length
-        ? `<div class="ipanel-favs">${favs.map((n) => `<button class="ipanel-fav"
-            data-inode="${esc(n.id)}" title="${esc(pathOf(n.id).map((x) => x.name).join(' / '))}">
-            ${esc(n.name)}</button>`).join('')}</div>`
-        : '<div class="ipanel-foot-hint">Закрепите часто открываемые узлы значком ★</div>'}
-    </div>
-
-    <div class="ipanel-grip" data-ipanel-grip title="Потянуть — изменить ширину"></div>
-  </aside>`;
+  const view = (k, title) => `<button type="button" class="vsw-btn ${state.mode === k ? 'on' : ''}" data-imode="${k}" aria-pressed="${state.mode === k}" title="${title}" aria-label="${title}"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="${VIEW_ICONS[k]}"/></svg></button>`;
+  return pane.html({ nodes: treeNodes(), selected: state.selected, q: state.q, empty: 'Ничего не найдено',
+    count: allNodes().filter((n) => n.parentId).length,
+    top: `<div class="cod-pane-top"><button type="button" class="btn btn-primary btn-sm" data-inew>+ Учреждение</button><span class="vsw cod-tree-view" role="group" aria-label="Вид дерева">${view('tree', 'По иерархии')}${view('region', 'По регионам')}</span></div>`,
+    filters: `<details class="cod-filt" open><summary>Срезы</summary><div class="cod-pills"><button type="button" class="cod-pill ${state.onlyMine ? 'on' : ''}" data-ionly aria-pressed="${state.onlyMine}">Мои<b>${myInstitutions().length}</b></button></div></details>
+      ${favs.length ? `<details class="cod-filt" open><summary>Избранное<b>${favs.length}</b></summary><div class="cod-pills">${favs.map((n) => `<button type="button" class="cod-pill" data-inode="${esc(n.id)}" title="${esc(n.name)}">${esc(n.name)}</button>`).join('')}</div></details>` : ''}` });
 }
 
 // --- карточка учреждения ---------------------------------------------------
 
-function ocCellHTML(col, row) {
-  if (col.key === 'eni') return `<td class="mono">${esc(fmtEni(row.eni))}</td>`;
-  // Адрес лежит в title сводки, область считается по первой цифре ЕНИ
-  // (kernel/fmt.js) — отдельного поля в записи нет.
-  if (col.key === 'address') return `<td class="ell" title="${esc(row.title)}">${esc(row.title || '—')}</td>`;
-  if (col.key === 'region') return `<td>${esc(eniRegion(row.eni) || '—')}</td>`;
-  if (col.key === 'status') return `<td><span class="itag">${esc(row.status || '—')}</span></td>`;
-  if (col.key === 'type') return `<td class="ell" title="${esc(row.typeLabel)}">${esc(row.typeLabel)}</td>`;
-  if (col.key === 'oi') return `<td class="num">${row.metrics ? row.metrics.oiCount : '—'}</td>`;
-  if (col.key === 'act') {
-    return `<td><button class="idetach" data-detach="${esc(row.typeId)}|${esc(row.id)}"
-      title="Открепить от учреждения">×</button></td>`;
-  }
-  return '<td></td>';
-}
-
-function ocTableHTML(node) {
-  const rows = ocRowsOf(node, { q: state.rowQ });
-
-  if (!rows.length) {
-    return `<div class="iempty">
-      <b>${state.rowQ ? 'Ничего не найдено' : 'Объектов оценки нет'}</b>
-      <span>${state.rowQ ? 'Измените запрос или очистите поиск.'
-        : 'Прикрепите существующий объект кнопкой «Прикрепить ОЦ».'}</span>
-    </div>`;
-  }
-
-  // Список ограничен (kernel/institutions.js ocRowsOf) — говорим, сколько всего.
-  const more = rows.total > rows.length
-    ? `<div class="iempty-note">Показаны первые ${rows.length} из ${rows.total} — уточните поиск.</div>` : '';
-  return `${more}<div class="icols" data-oc-cols-box style="${columnVarsStyle(OC_COLUMNS, ocWidths)}">
-    <table class="itbl">
-      ${colGroupHTML(OC_COLUMNS, ocWidths)}
-      <thead><tr>${OC_COLUMNS.map((c, i) => `<th ${headAttrs(c)}>
-        ${colLabelHTML(c)}${resizeGripHTML(c, i === OC_COLUMNS.length - 1)}
-      </th>`).join('')}</tr></thead>
-      <tbody>${rows.map((r) => `<tr data-oc-row="${esc(r.typeId)}|${esc(r.id)}">
-        ${OC_COLUMNS.map((c) => ocCellHTML(c, r)).join('')}
-      </tr>`).join('')}</tbody>
-    </table>
-  </div>`;
-}
+const ell = (v) => `<span class="ell" title="${esc(v || '')}">${esc(v || '—')}</span>`;
+const ocRow = (r) => ({ ref: r, key: `${r.typeId}|${r.id}`, eni: fmtEni(r.eni) || '', address: r.title || '', unit: r.podved || r.institution || '', region: eniRegion(r.eni) || '', city: r.city || '',
+  status: r.status || '', type: r.typeLabel || '', oi: r.metrics ? r.metrics.oiCount : null, updated: r.updatedAt || '' });
+const COLS = {
+  eni: { key: 'eni', label: 'ЕНИ', width: 190, filter: 'text', html: (r) => `<span class="mono">${esc(r.eni || '—')}</span>` },
+  address: { key: 'address', label: 'Адрес', minWidth: 220, filter: 'text', html: (r) => ell(r.address) },
+  unit: { key: 'unit', label: 'Учреждение / подвед', width: 200, filter: 'list', html: (r) => ell(r.unit) },
+  region: { key: 'region', label: 'Область', width: 130, filter: 'list' },
+  status: { key: 'status', label: 'Статус', width: 200, filter: 'list', html: (r) => (r.status ? chipHTML(r.status, { tone: toneOf(r.status), dot: true }) : '—') },
+  type: { key: 'type', label: 'Тип ОЦ', width: 180, filter: 'list', html: (r) => ell(r.type) },
+  oi: { key: 'oi', label: 'ОИ', width: 80, num: true, filter: 'number' },
+  updated: { key: 'updated', label: 'Обновлён', width: 120 },
+};
+const OWN_COLS = ['eni', 'address', 'region', 'status', 'type', 'oi'].map((k) => COLS[k]);
+const ALL_COLS = ['eni', 'address', 'unit', 'region', 'status', 'type', 'oi', 'updated'].map((k) => COLS[k]);
 
 // Область просмотра документа. Просмотрщик рисуется только когда есть файлы —
 // у документа их может не быть вовсе (в реестре есть записи без вложений).
@@ -486,7 +297,7 @@ function docTableHTML(node) {
 
   // Действия вкладки — в полосе вкладок (tabActionsHTML), поэтому здесь
   // остаётся сам инструмент: список, перегородка, просмотрщик.
-  return `<div class="idocs">
+  return `<div class="idocs"><div class="inst-acts">${tabActionsHTML(node, !node.parentId)}</div>
     ${state.docNew ? docNewHTML(node) : ''}
     ${state.docAttach ? docAttachHTML(node) : ''}
 
@@ -531,7 +342,7 @@ function docNewHTML(node) {
       </label>
       <label class="ifield">
         <span>Дата документа</span>
-        <input type="date" class="input" data-idoc-date value="${esc(d.date)}">
+        ${dateFieldHTML({ value: d.date, attrs: 'data-idoc-date', label: 'Дата документа' })}
       </label>
       <div class="ifield">
         <span>Файл</span>
@@ -837,43 +648,30 @@ function contentHTML() {
   const docs = docCount(node);
   const isRoot = !node.parentId;
 
-  return `<div class="imain">
-    <div class="ihead">
+  const tab = (k, label, n, title = '') => `<button type="button" class="tab ${state.tab === k ? 'active' : ''}" data-itab="${k}" ${title ? `title="${title}"` : ''}>${label}<span class="tab-n">${n}</span></button>`;
+  return `<div class="imain cod-main">
+    <div class="ihead plate cod-head" data-edge="blue">
       <div class="ihead-main">
-        <div class="ititle">
-          <h2>${esc(node.name)}</h2>
-          <span class="ipath">${path.slice(0, -1).map((p) => `<button data-inode="${esc(p.id)}">${esc(p.name)}</button>`).join('<span>/</span>')}</span>
-          ${regionOf(node) ? `<span class="iregion">${esc(regionOf(node))}</span>` : ''}
-        </div>
-        <div class="imeta">
-          ${staffHTML(node)}
-          ${node.note ? `<span class="inote">${esc(node.note)}</span>` : ''}
-        </div>
+        ${path.length > 1 ? `<nav class="cod-path" aria-label="Путь"><ol>${path.slice(0, -1).map((p, i) => `<li>${i ? '<svg class="cod-path-sep" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>' : ''}<button type="button" class="cod-path-link" data-inode="${esc(p.id)}">${instIcon(true)}<span class="ell">${esc(p.name)}</span></button></li>`).join('')}</ol></nav>` : ''}
+        <div class="ititle"><h2>${esc(node.name)}</h2><span class="cod-head-chips">${isMine(node) ? chipHTML('Моё', { tone: 'blue' }) : ''}</span></div>
+        <div class="imeta cod-where">${[regionOf(node), childrenOf(node.id).length ? `подведомственных ${childrenOf(node.id).length}` : '', node.note].filter(Boolean).map(esc).join(' · ')}</div>
+        ${staffHTML(node) ? `<dl class="cod-facts"><dt>Сотрудники</dt><dd>${staffHTML(node)}</dd></dl>` : ''}
       </div>
-
       <div class="ihead-actions">
-        ${isRoot ? '' : `<button class="btn btn-ghost btn-sm ${isMine(node) ? 'on' : ''}" data-imine>
-          ${isMine(node) ? '★ Моё учреждение' : '☆ Сделать моим'}</button>`}
-        ${isRoot ? '' : '<button class="btn btn-ghost btn-sm" data-iedit>Редактировать</button>'}
-        <button class="btn btn-ghost btn-sm" data-inew>+ Подведомственное</button>
-        ${isRoot ? '' : '<button class="btn btn-danger btn-sm" data-idel>Удалить</button>'}
+        ${isRoot ? '' : '<button type="button" class="btn btn-primary btn-sm" data-iedit>Редактировать</button>'}
+        <button type="button" class="btn btn-ghost btn-sm" data-inew>+ Подведомственное</button>
+        ${isRoot ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-imine>${isMine(node) ? 'Убрать из моих' : 'Сделать моим'}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-inode-fav="${esc(node.id)}">${isFavorite(node.id) ? 'Убрать из избранного' : 'В избранное'}</button>
+        <button type="button" class="btn btn-danger btn-sm" data-idel>Удалить</button>`}
       </div>
     </div>
+    <div class="card-nav plate-row plate-row-end"><div class="tabs plate-hang">${tab('oc', 'Объекты оценки', own)}${tab('all', 'С подведомственными', totalCount(node), 'Объекты этого учреждения и всех подведомственных')}${tab('docs', 'Документы', docs)}${tab('contacts', 'Контакты', contactCount(node), 'Контакты узла и подтянутые от вышестоящих — их видно в карточках ОЦ')}</div>
+</div>
 
     ${state.edit ? editHTML() : ''}
 
-    <div class="itabs">
-      <button class="itab ${state.tab === 'oc' ? 'on' : ''}" data-itab="oc">Объекты оценки<b>${own}</b></button>
-      <button class="itab ${state.tab === 'all' ? 'on' : ''}" data-itab="all"
-        title="Объекты этого учреждения и всех подведомственных, с фильтрами">С подведомственными<b>${totalCount(node)}</b></button>
-      <button class="itab ${state.tab === 'docs' ? 'on' : ''}" data-itab="docs">Документы<b>${docs}</b></button>
-      <button class="itab ${state.tab === 'contacts' ? 'on' : ''}" data-itab="contacts"
-        title="Контакты узла и подтянутые от вышестоящих — их видно в карточках ОЦ">Контакты<b>${contactCount(node)}</b></button>
-      <span class="itabs-acts">${tabActionsHTML(node, isRoot)}</span>
-    </div>
-
     ${state.tab === 'oc' ? ocPaneHTML(node, isRoot)
-      : state.tab === 'all' ? allPaneHTML(subtreeRowsOf(node), state.all, allWidths)
+      : state.tab === 'all' ? '<div class="ipane inst-table"><div data-inst-table></div></div>'
       : state.tab === 'contacts' ? contactsPaneHTML(node)
       : docTableHTML(node)}
   </div>`;
@@ -915,28 +713,11 @@ function contactsPaneHTML(node) {
 
 // Вкладка объектов: поиск и таблица.
 function ocPaneHTML(node, isRoot) {
-  return `<div class="ipane">
-    <div class="itoolbar">
-      <span class="isearch">
-        <svg viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
-          <circle cx="6" cy="6" r="4.1" fill="none" stroke="currentColor" stroke-width="1.4"/>
-          <path d="M9.2 9.2 12.4 12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-        </svg>
-        <input data-irowq value="${esc(state.rowQ)}" autocomplete="off"
-          placeholder="Поиск по ЕНИ, адресу и статусу">
-        ${state.rowQ ? '<button class="isearch-clear" data-irowq-clear title="Очистить">×</button>' : ''}
-      </span>
-
-    </div>
-
-    ${state.attach ? attachHTML(node) : ''}
-    <div class="ibody">${ocTableHTML(node)}</div>
-  </div>`;
+  return `<div class="ipane inst-table">${state.attach ? attachHTML(node) : ''}<div data-inst-table></div></div>`;
 }
 
-
 function viewHTML() {
-  return `<div class="inst-page">${panelHTML()}${contentHTML()}</div>`;
+  return `<div class="inst-page cod-page">${panelHTML()}${contentHTML()}</div>`;
 }
 
 export function mountInstitutions(host) {
@@ -980,36 +761,47 @@ export function mountInstitutions(host) {
   // таблицы»). Место здесь меняется не только с окном: тянется панель дерева,
   // сворачивается колонка фильтров, прячется список документов — поэтому
   // подгонка идёт после каждой отрисовки и по ResizeObserver.
-  const FIT_TABLES = [
-    ['[data-oc-cols-box]', OC_COLUMNS, ocWidths],
-    ['[data-doc-cols-box]', DOC_COLUMNS, docWidths],
-    ['[data-all-cols-box]', ALL_COLUMNS, allWidths],
-  ];
-
-  function fitTables() {
-    FIT_TABLES.forEach(([sel, cols, widths]) => {
-      const box = scope.$(sel);
-      if (box && box.clientWidth) applyFit(box, cols, widths);
-    });
+  const tables = {};
+  function mountTable() {
+    const box = scope.$('[data-inst-table]');
+    if (!box) return;
+    const node = getNode(state.selected);
+    const all = state.tab === 'all';
+    const rows = (all ? subtreeRowsOf(node) : ocRowsOf(node, { limit: Infinity })).map(ocRow);
+    const open = (r) => { location.hash = build({ typeId: r.ref.typeId, ocId: r.ref.id, query: { from: 'inst', node: node.id, name: node.name } }); };
+    const act = { key: 'act', label: '', width: 110, html: (r) => `<button type="button" class="btn btn-ghost btn-sm" data-detach="${esc(r.key)}">Открепить</button>` };
+    const key = `${state.tab}:${node.id}`;
+    tables.t = createTable(box, { id: all ? 'inst-all' : 'inst-oc', page: true, rows, cols: all ? ALL_COLS : [...OWN_COLS, act], state: tables.key === key ? tables.t : null,
+      word: ['объект', 'объекта', 'объектов'], placeholder: 'ЕНИ, адрес, статус',
+      actions: all || !node.parentId ? '' : '<button type="button" class="btn btn-primary btn-sm" data-attach-open>+ Прикрепить ОЦ</button>',
+      empty: ['Объектов оценки нет', all ? 'Ни за этим учреждением, ни за подведомственными объекты не закреплены.' : 'Прикрепите существующий объект кнопкой «+ Прикрепить ОЦ».'],
+      onRow: open, onPaint: () => bindDetach(box) });
+    tables.key = key;
   }
-
-  const fitObserver = typeof ResizeObserver === 'function'
-    ? new ResizeObserver(() => fitTables())
-    : null;
 
   function render() {
     crumbs();
     scope.setHTML(viewHTML());
+    mountTable();
     bind();
-    fitTables();
+  }
 
-    if (fitObserver) {
-      fitObserver.disconnect();
-      FIT_TABLES.forEach(([sel]) => {
-        const box = scope.$(sel);
-        if (box) fitObserver.observe(box);
+  function bindDetach(box) {
+    [...box.querySelectorAll('[data-detach]')].forEach((b) => b.onclick = async (e) => {
+      e.stopPropagation();
+      const [typeId, id] = b.dataset.detach.split('|');
+      const ok = await host.confirm({
+        title: 'Открепить объект',
+        okLabel: 'Открепить',
+        text: 'У объекта оценки очистятся учреждение и подведомственная организация. '
+          + 'Сам объект и его данные останутся на месте.',
       });
-    }
+      if (!ok) return;
+
+      detachRecords([{ typeId, id }]);
+      render();
+      host.toast('Объект откреплён', 'ok');
+    });
   }
 
   function selectNode(id) {
@@ -1035,50 +827,10 @@ export function mountInstitutions(host) {
   }
 
   function bind() {
-    const panelBtn = scope.$('[data-ipanel]');
-    if (panelBtn) panelBtn.onclick = () => { state.panel = !state.panel; render(); };
-
-    // Ширина панели тянется перегородкой у её правого края: меняется только
-    // CSS-переменная, перерисовки на каждый пиксель нет — как в таблицах
-    // (kernel/columns.js).
-    const grip = scope.$('[data-ipanel-grip]');
-    if (grip) grip.onpointerdown = (e) => {
-      e.preventDefault();
-      const panel = scope.$('.ipanel');
-      if (!panel) return;
-
-      const x0 = e.clientX;
-      const w0 = panelWidth;
-
-      grip.setPointerCapture(e.pointerId);
-      grip.classList.add('active');
-      document.body.classList.add('col-resizing');
-
-      const move = (ev) => {
-        const max = Math.max(PANEL_MIN, Math.round(window.innerWidth * PANEL_MAX_SHARE));
-        panelWidth = Math.max(PANEL_MIN, Math.min(max, w0 + Math.round(ev.clientX - x0)));
-        panel.style.setProperty('--panel-w', panelWidth + 'px');
-      };
-      const up = () => {
-        grip.releasePointerCapture(e.pointerId);
-        grip.removeEventListener('pointermove', move);
-        grip.removeEventListener('pointerup', up);
-        grip.classList.remove('active');
-        document.body.classList.remove('col-resizing');
-      };
-      grip.addEventListener('pointermove', move);
-      grip.addEventListener('pointerup', up);
-    };
-
-    // Двойной щелчок по перегородке — ширина по умолчанию: удобно вернуть,
-    // если растянул слишком сильно.
-    if (grip) grip.ondblclick = () => { panelWidth = 320; render(); };
-
-    scope.$$('[data-iregion-toggle]').forEach((b) => b.onclick = (e) => {
-      e.stopPropagation();
-      const key = b.dataset.iregionToggle;
-      state.openRegion[key] = state.openRegion[key] === false;
-      render();
+    pane.bind(scope.root, {
+      onSelect: selectNode,
+      onToggle: (id, open) => { if (id.startsWith('region:')) state.openRegion[id.slice(7)] = open; else state.open[id] = open; },
+      onSearch: (v) => { state.q = v; render(); },
     });
 
     scope.$$('[data-imode]').forEach((b) => b.onclick = () => {
@@ -1086,26 +838,10 @@ export function mountInstitutions(host) {
       render();
     });
 
-    const q = scope.$('[data-iq]');
-    if (q) q.oninput = () => {
-      const pos = q.selectionStart;
-      state.q = q.value;
-      render();
-      const again = scope.$('[data-iq]');
-      if (again) { again.focus(); again.setSelectionRange(pos, pos); }
-    };
-
-    const qClear = scope.$('[data-iq-clear]');
-    if (qClear) qClear.onclick = () => { state.q = ''; render(); };
-
     const only = scope.$('[data-ionly]');
-    if (only) only.onchange = () => {
-      state.onlyMine = only.checked;
-      // Свои учреждения бывают глубоко: раскрываем ветки, иначе включённый
-      // фильтр показывал бы одни корни.
-      if (state.onlyMine) {
-        allNodes().filter((n) => hasMineInside(n)).forEach((n) => { state.open[n.id] = true; });
-      }
+    if (only) only.onclick = () => {
+      state.onlyMine = !state.onlyMine;
+      if (state.onlyMine) allNodes().filter((n) => hasMineInside(n)).forEach((n) => { state.open[n.id] = true; });
       render();
     };
 
@@ -1117,13 +853,6 @@ export function mountInstitutions(host) {
       host.toast(on ? `«${node.name}» закреплено за вами` : `«${node.name}» откреплено`, 'ok');
     };
 
-    scope.$$('[data-inode-toggle]').forEach((b) => b.onclick = (e) => {
-      e.stopPropagation();
-      const id = b.dataset.inodeToggle;
-      state.open[id] = !state.open[id];
-      render();
-    });
-
     scope.$$('[data-inode-fav]').forEach((b) => b.onclick = (e) => {
       e.stopPropagation();
       const on = toggleFavorite(b.dataset.inodeFav);
@@ -1132,7 +861,6 @@ export function mountInstitutions(host) {
     });
 
     scope.$$('[data-inode]').forEach((el) => el.onclick = (e) => {
-      if (e.target.closest('[data-inode-toggle], [data-inode-fav]')) return;
       selectNode(el.dataset.inode);
     });
 
@@ -1163,17 +891,6 @@ export function mountInstitutions(host) {
     // --- переходы ---
     // Открывая объект отсюда, помечаем происхождение: карточка покажет путь
     // «Главная / Учреждения / <учреждение>», а возврат приведёт обратно сюда.
-    scope.$$('[data-oc-row]').forEach((tr) => tr.onclick = (e) => {
-      if (e.target.closest('[data-detach]')) return;
-      const [typeId, id] = tr.dataset.ocRow.split('|');
-      const node = getNode(state.selected);
-      location.hash = build({
-        typeId,
-        ocId: id,
-        query: { from: 'inst', node: node.id, name: node.name },
-      });
-    });
-
     // Как и с объектами оценки: помечаем, откуда открыли — путь и возврат
     // приведут обратно в это учреждение, а не в общий реестр документов.
     scope.$$('[data-doc-row]').forEach((tr) => tr.onclick = () => {
@@ -1202,8 +919,7 @@ export function mountInstitutions(host) {
       render();
     };
 
-    const newBtn = scope.$('[data-inew]');
-    if (newBtn) newBtn.onclick = () => {
+    scope.$$('[data-inew]').forEach((newBtn) => newBtn.onclick = () => {
       // Новому подведомственному сразу предлагаем сотрудника родителя: чаще
       // всего его ведёт тот же человек.
       // Новому подведомственному регион родителя подставляем сразу, а
@@ -1212,14 +928,14 @@ export function mountInstitutions(host) {
       const parent = state.selected ? getNode(state.selected) : null;
       state.edit = {
         id: 'new',
-        parentId: state.selected,
+        parentId: state.selected || allNodes().find((n) => !n.parentId).id,
         name: '',
         note: '',
         region: parent ? (parent.region || '') : '',
         staff: {},
       };
       render();
-    };
+    });
 
     const cancel = scope.$('[data-iform-cancel]');
     if (cancel) cancel.onclick = () => { state.edit = null; render(); };
@@ -1405,22 +1121,6 @@ export function mountInstitutions(host) {
       render();
       host.toast(`Прикреплено ${n} ${plural(n, 'объект', 'объекта', 'объектов')}`, 'ok');
     };
-
-    scope.$$('[data-detach]').forEach((b) => b.onclick = async (e) => {
-      e.stopPropagation();
-      const [typeId, id] = b.dataset.detach.split('|');
-      const ok = await host.confirm({
-        title: 'Открепить объект',
-        okLabel: 'Открепить',
-        text: 'У объекта оценки очистятся учреждение и подведомственная организация. '
-          + 'Сам объект и его данные останутся на месте.',
-      });
-      if (!ok) return;
-
-      detachRecords([{ typeId, id }]);
-      render();
-      host.toast('Объект откреплён', 'ok');
-    });
 
     // --- документы учреждения ---
     //
@@ -1680,45 +1380,6 @@ export function mountInstitutions(host) {
       docSplit.addEventListener('pointerup', up);
     };
 
-    // --- ширины столбцов ---
-    bindColumnResize(scope, {
-      rootSel: '[data-oc-cols-box]',
-      cols: OC_COLUMNS,
-      widths: ocWidths,
-      onCommit(patch) { Object.assign(ocWidths, patch); },
-    });
-
-    bindColumnResize(scope, {
-      rootSel: '[data-doc-cols-box]',
-      cols: DOC_COLUMNS,
-      widths: docWidths,
-      onCommit(patch) { Object.assign(docWidths, patch); },
-    });
-
-    bindColumnResize(scope, {
-      rootSel: '[data-all-cols-box]',
-      cols: ALL_COLUMNS,
-      widths: allWidths,
-      onCommit(patch) { Object.assign(allWidths, patch); },
-    });
-
-    // Сводная вкладка: фильтры и переход в карточку. Объект открывается с той
-    // же меткой происхождения, что и со «своей» вкладки, но возврат ведёт в
-    // тот узел, откуда смотрели, а не в тот, за которым объект числится.
-    if (state.tab === 'all') {
-      const here = getNode(state.selected);
-      bindAllPane(scope, {
-        filter: state.all,
-        render,
-        openRow(typeId, id) {
-          location.hash = build({
-            typeId,
-            ocId: id,
-            query: { from: 'inst', node: here.id, name: here.name },
-          });
-        },
-      });
-    }
   }
 
   // Первый заход: раскрываем корни, чтобы дерево не выглядело пустым.

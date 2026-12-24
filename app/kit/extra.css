@@ -1,0 +1,48 @@
+/* Обвязка createTable и мелких контролов набора */
+.kit-table{display:flex;flex-direction:column;gap:10px;min-width:0}
+.kit-table-top{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.kit-table-top>b{font-size:var(--t-title,16px)}
+.kit-table-top .input{width:min(300px,100%)}
+.kit-gap{flex:1}
+.kit-table-top .dd{position:relative}
+.kit-table-top .dd-menu{left:auto;right:0;width:290px;max-height:min(460px,70vh)}
+.kit-table-row{display:flex;gap:10px;min-width:0;align-items:stretch}
+.kit-table-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.kit-table .dtbl-plate{overflow:auto}
+.kit-click{cursor:pointer}
+.kit-sw{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-size:var(--t-body)}
+[data-kit] .dd{position:relative;display:inline-block}
+[data-kit] .field{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0}
+[data-kit] .field>label{font-size:var(--t-label);color:var(--muted)}
+[data-kit] .field .req{color:var(--danger)}
+[data-kit] .field>.kit-sw{color:var(--ink);min-height:34px}
+[data-kit] .field .seg{align-self:flex-start}
+[data-kit] .seg-btn{min-height:30px}
+[data-kit] .ms{position:relative}
+[data-kit] .ms-control{display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer}
+[data-kit] .ms-summary{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-kit] .ms-count:not(:empty){flex:none;min-width:18px;padding:1px 6px;border-radius:999px;background:var(--blue-100);color:var(--blue-700);font-size:11px;font-weight:600;text-align:center}
+[data-kit] textarea{font:inherit}
+@media(max-width:767px){
+  .kit-table-row{flex-direction:column}
+  .kit-table-row>:not(.kit-table-main){width:100%}
+  [data-kit] :is(.seg-btn,.kit-sw){min-height:44px}
+}
+
+/* Таблица на весь раздел */
+.content:has(>.kit-page,>div>.kit-page){display:flex;flex-direction:column;overflow:hidden}
+.content>div:has(>.kit-page){flex:1;min-height:0;display:flex;flex-direction:column}
+.kit-page{flex:1;min-height:0;display:flex;flex-direction:column}
+.kit-table-top{position:relative;z-index:5}
+.kit-table-top .kit-search{flex:1 1 300px;max-width:520px;min-width:200px;height:38px;border-width:1.5px;box-shadow:var(--shadow)}
+.kit-table-top :is(.btn,.cols-btn){height:30px;min-height:30px;padding-block:0}
+.kit-count{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.kit-count b{font-size:var(--t-display);color:var(--blue-700);font-variant-numeric:tabular-nums}
+.kit-count span{font-size:var(--t-label);color:var(--muted)}
+.kit-page .kit-table-row{flex:1;min-height:0}
+.kit-page .kit-table-main{display:flex;flex-direction:column;min-height:0}
+.kit-page .dtbl-plate{flex:1;min-height:0;overflow:auto}
+.kit-page .dtbl-grid thead th{position:sticky;top:0;z-index:2}
+.kit-table-top[hidden]{display:none}
+.kit-group>td{background:var(--surface-2);color:var(--muted);font-weight:600;height:32px}
+.kit-table tr.on>td{background:var(--blue-50)}

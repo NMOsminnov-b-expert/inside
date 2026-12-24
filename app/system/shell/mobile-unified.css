@@ -1,0 +1,119 @@
+
+.mshell .ps-strip{
+  display:grid;grid-template-columns:1.2fr 1.15fr 1fr;align-items:stretch;
+  gap:3px;padding:3px;margin:2px 16px 12px;background:var(--panel);border:1px solid var(--line);border-radius:999px
+}
+.mshell .ps-strip button{
+  display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:var(--m-hit,44px);
+  padding:4px 6px;border:0;border-radius:999px;background:transparent;color:var(--ink-soft);font:inherit;
+  font-size:clamp(.8125rem,3.9vw,1rem);font-weight:600;line-height:1.2;overflow-wrap:anywhere
+}
+.mshell .ps-strip button[aria-pressed="true"]{background:var(--surface-accent);color:var(--ink-accent)}
+.mshell .ps-strip button:active{background:var(--surface-2)}
+.mshell .ps-strip svg{flex:none}
+.mshell .ps-strip button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+body:has(.mshell) :is(.msheet .msheet-heading, .modal .modal-head:is(.pfl-head,.pp-where-head), .modal.bug-sheet > .modal-head, .reg-mobile-filter-head, .modal.pel .pel-head, .psel-settings .psel-sheet header){
+  display:grid !important; flex-shrink:0; grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr); align-items:center; column-gap:8px; min-height:44px; text-align:center}
+body:has(.mshell) :is(.msheet .msheet-heading, .modal .modal-head:is(.pfl-head,.pp-where-head), .modal.bug-sheet > .modal-head, .reg-mobile-filter-head, .modal.pel .pel-head, .psel-settings .psel-sheet header) > *{grid-row:1; order:0}
+body:has(.mshell) :is(.msheet .msheet-heading, .modal .modal-head:is(.pfl-head,.pp-where-head), .modal.bug-sheet > .modal-head, .reg-mobile-filter-head, .modal.pel .pel-head, .psel-settings .psel-sheet header) > :is(h2,b,.bug-head-title){
+  grid-column:2; justify-self:center; flex:none; min-width:0; margin:0; text-align:center; font-size:1.0625rem !important; font-weight:600 !important; line-height:1.25; letter-spacing:-.01em; overflow-wrap:anywhere; color:var(--ink)}
+body:has(.mshell) .modal .modal-head:is(.pfl-head,.pp-where-head) > span:empty{display:none}
+body:has(.mshell) :is(.msheet .msheet-heading, .modal .modal-head:is(.pfl-head,.pp-where-head), .modal.bug-sheet > .modal-head, .reg-mobile-filter-head, .modal.pel .pel-head, .psel-settings .psel-sheet header)::after{content:""; grid-column:3; grid-row:1; width:44px; pointer-events:none}
+body:has(.mshell) :is(.msheet .msheet-heading, .modal .modal-head.pp-where-head, .psel-settings .psel-sheet header){padding-inline:16px}
+body:has(.mshell) :is(.msheet-heading > .msheet-close, .modal-head.pfl-head > button.pfl-x, .modal-head.pp-where-head > :is([data-modal-cancel],[data-pda-cancel]), .reg-mobile-filter-head > :is([data-filter-cancel],[data-facets-close],[data-ds-rail],.btn), .pel-head > [data-pel-cancel], .pel-head:not(:has([data-pel-cancel])) > [data-pel-close], .psel-sheet header > [data-psel-close], .bug-sheet > .modal-head > [data-bug-close], .pc-more-sheet .pms-head > [data-modal-cancel]){
+  grid-column:1; justify-self:start !important; box-sizing:border-box; flex:none; width:44px !important; min-width:44px !important; height:44px !important; min-height:44px !important; margin:0 !important; padding:0 !important;
+  border:0 !important; border-radius:50% !important; background:color-mix(in srgb, var(--ink) 9%, transparent) !important; box-shadow:none !important; -webkit-backdrop-filter:none; backdrop-filter:none;
+  color:var(--ink) !important; display:grid !important; place-items:center; position:relative; font-size:0 !important; line-height:0; overflow:hidden}
+body:has(.mshell) :is(.msheet-heading > .msheet-close, .modal-head.pp-where-head > :is([data-modal-cancel],[data-pda-cancel]), .reg-mobile-filter-head > :is([data-filter-cancel],[data-facets-close],[data-ds-rail],.btn), .pel-head > [data-pel-cancel], .pel-head:not(:has([data-pel-cancel])) > [data-pel-close], .psel-sheet header > [data-psel-close], .bug-sheet > .modal-head > [data-bug-close], .pc-more-sheet .pms-head > [data-modal-cancel]):not(:has(svg))::before{
+  content:""; position:absolute; inset:0; margin:auto; width:18px; height:18px; background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center/contain no-repeat}
+body:has(.mshell) :is(.msheet-heading > .msheet-close, .modal-head.pfl-head > button.pfl-x) svg{width:18px; height:18px}
+body:has(.mshell) :is(.msheet-heading > .msheet-close, .modal-head.pfl-head > button.pfl-x)::after{display:none}
+body:has(.mshell) .modal .modal-head.pfl-head button.pfl-x[hidden]{display:none !important}
+body:has(.mshell) .modal.pc-more-sheet .pms-head{display:grid; grid-template-columns:44px minmax(0,1fr) 44px; column-gap:8px; row-gap:2px; align-items:center; padding:0 16px 10px; text-align:center}
+body:has(.mshell) .modal.pc-more-sheet .pms-head > [data-modal-cancel]{grid-row:1 / span 2}
+body:has(.mshell) .modal.pc-more-sheet .pms-head > b{grid-column:2; grid-row:1; align-self:end; font-weight:600; letter-spacing:-.01em; line-height:1.25; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2}
+body:has(.mshell) .modal.pc-more-sheet .pms-head > small{grid-column:2; grid-row:2; align-self:start; white-space:normal; overflow:visible}
+body:has(.mshell) .modal.pc-more-sheet .pms-head .pms-id{white-space:nowrap}
+body:has(.mshell) .modal .modal-head.pfl-head:has(> [data-pfl-back]:not([hidden])) > [data-modal-cancel]{grid-column:3; justify-self:end !important}
+body:has(.mshell) :is(.modal-head.pp-where-head > :is([data-v-reset],[data-pda-done]), .reg-mobile-filter-head > [data-reset-filters], .pel-head:has([data-pel-cancel]) > [data-pel-close]){
+  grid-column:3; justify-self:end; box-sizing:border-box; flex:none; width:auto; min-width:0; height:44px; min-height:44px; margin:0 !important; padding:0 16px !important;
+  border:0 !important; border-radius:999px !important; background:color-mix(in srgb, var(--ink) 9%, transparent) !important; box-shadow:none !important;
+  color:var(--ink) !important; font:inherit; font-size:.9375rem !important; font-weight:600 !important; line-height:1; white-space:nowrap}
+body:has(.mshell) :is(.modal-head.pp-where-head > [data-pda-done], .pel-head:has([data-pel-cancel]) > [data-pel-close]){background:color-mix(in srgb, var(--ink-accent) 18%, transparent) !important; color:var(--ink-accent) !important}
+body:has(.mshell) :is(.modal-head.pp-where-head > :is([data-v-reset],[data-pda-done]), .reg-mobile-filter-head > [data-reset-filters]):disabled{opacity:.45}
+body:has(.mshell) .modal .pc-mrow > b{text-align:left}
+body:has(.mshell) .modal.modal-sheet > .modal-head:not(:has(*)){text-align:center; font-size:1.0625rem; font-weight:600; letter-spacing:-.01em}
+body:has(.mshell) .modal .modal-head.pfl-head{position:relative; padding-top:15px}
+body:has(.mshell) .modal .modal-head.pfl-head::before{content:""; position:absolute; top:5px; left:calc(50% - 18px); width:36px; height:5px; border-radius:999px; background:color-mix(in srgb, var(--ink) 26%, transparent)}
+.mshell :is(.ps-trip,.pc-task,.iv-oi,.iv-page) :is(.ps-tx > small,.ps-tx > small > :is(i,span),.iv-dates > span),.mshell :is(.mk-hero-id,.mk-hero-sub,.iv-area > small,.iv-volume-head > span),.mshell .pc-hero .pc-ref > span{font-size:.8125rem !important}
+.mshell .insp-segs button.insp-seg,.mshell .iv-open-calendar,.mshell .pc-hero .pc-eni-line{font-size:.9375rem !important}
+.mshell .phc-grid > small,.mshell .iv-plate > small,.mshell .ins-screen .dtbl-count > span{font-size:.6875rem !important}
+.mshell :is(.phc-grid > button > b,.iv-daynav > b,.phc-day-head strong,.pc-task .ps-lb,.iv-plate > b,.icq-filter-label){font-size:1.0625rem !important}
+.mshell .pc-hero .pc-title,.mshell .mk-hero-open > b{font-size:1.375rem !important}
+.mshell .iv-rare{margin:8px 0 0}
+.mshell .iv-rare > summary{display:flex; align-items:center; min-height:var(--m-hit, 44px); padding:0 6px; font-size:.9375rem; font-weight:600; color:var(--ink-accent); list-style:none; cursor:pointer}
+.mshell .iv-rare > summary::-webkit-details-marker{display:none}
+.mshell .iv-rare > summary::after{content:"›"; margin-left:6px; transition:rotate .18s var(--ease-out, ease-out)}
+.mshell .iv-rare[open] > summary::after{rotate:90deg}
+@media (prefers-reduced-motion: reduce){.mshell .iv-rare > summary::after{transition:none}}
+.mshell :is(.reg-row-key,.ibx-eni,.ins-link,.ict-more){position:relative}
+.mshell :is(.reg-row-key,.ibx-eni,.ins-link,.ict-more)::after{content:""; position:absolute; inset:-12px 0}
+.mshell .mtop .mback-cap{flex:none; width:var(--m-hit, 44px); max-width:none; padding:0; justify-content:center}
+.mshell .ps-top .ps-back{flex:none; width:44px; max-width:none; padding:0; justify-content:center}
+.mshell .ps-top .ps-back span{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+.mshell:not(.mshell-card) .mtop{position:sticky; top:0; z-index:130}
+.mshell .mtop-mini{z-index:129; height:var(--mtop-h, calc(env(safe-area-inset-top, 0px) + 58px)); padding:0; border-bottom:0; transform:none; opacity:0;
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 10px), transparent); mask-image:linear-gradient(#000 calc(100% - 10px), transparent);
+  pointer-events:none; transition:opacity 200ms ease-out}
+html.m-under .mshell .mtop-mini{opacity:1}
+.mshell .mtop .mtop-titles:has(> .mtop-stuck){display:block; text-align:center}
+.mshell .mtop .mtop-stuck{display:block; font-size:1.0625rem; font-weight:600; letter-spacing:-.01em; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  opacity:0; transform:translateY(4px); transition:opacity 180ms ease-out, transform 220ms var(--ease-out, ease-out)}
+html.m-scrolled .mshell .mtop .mtop-stuck{opacity:1; transform:none}
+@media(max-width:449px){
+  html.m-scrolled .mshell .mtop:has(.mback-cap) .mtop-acts:has(.micon:nth-child(5)) #talkBtn{display:none}
+}
+.mshell .mtop .mtop-titles:has(> .mtop-stuck){container-type:inline-size}
+@container (max-width:47px){.mshell .mtop .mtop-stuck{display:none}}
+.mshell:has(#content .pc-oi-edit) .mtop .mtop-stuck{display:none}
+.mshell.mshell-card:not(:has(#content :is(.ps-top, .pc-oi-edit))) .mtop-mini{display:block !important}
+html.m-under .mshell.mshell-card .mtop{background:none !important}
+.mshell .ps-top::before{content:""; position:absolute; inset:0; z-index:-1; opacity:0; pointer-events:none;
+  background:color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 10px), transparent); mask-image:linear-gradient(#000 calc(100% - 10px), transparent); transition:opacity 200ms ease-out}
+html.m-under .mshell .ps-top{background:none}
+html.m-under .mshell .ps-top::before{opacity:1}
+.mshell .ps-top .ps-mini{flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; gap:1px; pointer-events:none;
+  opacity:0; transform:translateY(4px); transition:opacity 180ms ease-out, transform 220ms var(--ease-out, ease-out)}
+html.m-scrolled .mshell .ps-top .ps-mini{opacity:1; transform:none}
+.mshell .ps-top .ps-mini b{max-width:100%; font-size:.9375rem; font-weight:600; line-height:1.2; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .ps-top .ps-mini small{max-width:100%; font-family:var(--font-mono, ui-monospace, monospace); font-size:.6875rem; line-height:1.2; font-variant-numeric:tabular-nums; color:var(--ink-soft); white-space:nowrap}
+.mshell .ps-top .ps-mini:is(.no-id) small, .mshell .ps-top .ps-mini small:empty{display:none}
+.mshell .ps-top:has(> .ps-mini) .ps-mid{flex:0 1 auto}
+.mshell .ps-top:has(> .ps-mid:not(:empty)) .ps-mini{display:none}
+.mshell .ps-top:has(> .ps-mid:not(:empty)) .ps-mid{flex:1 1 0}
+.mshell :is(.stack-cap, .pho-crumb, .pho-object) .eni, .cmdk-phone .cmdk-mono{
+  font-family:var(--font-mono, ui-monospace, monospace) !important; font-variant-numeric:tabular-nums; letter-spacing:0}
+.mshell .bnav.mtabbar.ios.compact .mtab .mtab-badge{top:-2px; left:auto; right:-10px; width:9px; min-width:0; height:9px; padding:0; font-size:0; line-height:0; color:transparent}
+@media (prefers-reduced-motion: reduce){
+  .mshell .mtop-mini, .mshell .ps-top::before, .mshell .mtop .mtop-stuck, .mshell .ps-top .ps-mini{transition:none; transform:none}
+}
+@media (prefers-reduced-transparency: reduce){
+  .mshell .mtop-mini, .mshell .ps-top::before{background:var(--bg); -webkit-backdrop-filter:none; backdrop-filter:none}
+}
+body:has(.mshell) .modal.iv-sheet .modal-head.pfl-head{
+  grid-template-columns:44px minmax(0,1fr) 44px; padding-inline:14px; padding-bottom:10px
+}
+body:has(.mshell) .modal.iv-sheet .modal-head.pfl-head b{text-wrap:balance}
+.mshell:has(:is(.ps-strip,.iv-overview,.ins-screen,.iv-page,.iv-trips)):has(>.bnav)::after{
+  content:"";position:fixed;inset:auto 0 0;z-index:119;pointer-events:none;
+  height:calc(88px + env(safe-area-inset-bottom));
+  background:linear-gradient(to bottom,transparent,var(--bg) 15px)
+}
+.mshell:has(>.bnav.compact)::after{height:calc(76px + env(safe-area-inset-bottom))}
+.mshell:has(.ins-plan.with-pane .ins-assign)::after,.mshell.sheet-open::after{content:none}
+.mshell :is(.ins-screen,.iv-overview,.iv-trips,.iv-page) :is(input,select,textarea,button,a):not(.ig-bulk *){
+  scroll-margin-block:calc(var(--mtop-h,58px) + 8px) calc(86px + env(safe-area-inset-bottom))
+}

@@ -14,9 +14,8 @@
 //   * системные перечни отделены разделом, а не подписью;
 //   * правят администратор и роль «любая».
 import { esc } from '../../kernel/dom.js';
-import {
-  headAttrs, colLabelHTML, resizeGripHTML, columnVarsStyle, bindColumnResize,
-} from '../../kernel/columns.js';
+import { createTreePane } from '../../kit/kernel/treePane.js';
+import { createTable } from '../../kit/table.js';
 import { fmtEni, plural, foldSearch } from '../../kernel/fmt.js';
 import { setCrumbs, setActiveNav } from '../../shell/shell.js';
 import { session, roleLabel } from '../../kernel/session.js';
@@ -28,31 +27,16 @@ import {
   bindSlot, unbindSlot, freeSlots, moveToCatalog, setFolder, foldersOf, mainSlot,
   slotsWithOwners, linkedDicts, diffWith, addItemTo, removeItemFrom, renameItemIn,
 } from '../../kernel/dicts.js';
-import { persistView, persistSizes } from '../../kernel/viewState.js';
-import { sideResize } from '../../kernel/sideResize.js';
+import { persistView } from '../../kernel/viewState.js';
 
-// Вид навигации. По умолчанию «столбцы»: они не требуют опыта с деревом —
-// три списка рядом, выбрал слева — справа появилось следующее, и ничего не
-// перестраивается. Плитки, плоская таблица и группировка по полям пробовались
-// и убраны 02.09.2026: три способа делать одно и то же только запутывали.
-//
-// ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: выбранный вид — личная настройка, ей место в профиле
-// пользователя. Здесь он живёт в памяти вкладки.
-const VIEWS = [
-  { key: 'steps', label: 'Столбцы', hint: 'тип ОЦ → справочник → значения, три столбца рядом' },
-  { key: 'tree', label: 'Дерево', hint: 'вложенные списки' },
-];
-
+// Вид — E-state: слева каталог (панель-дерево), справа плашка справочника,
+// таблица значений и панель правки. Значение правят в панели, а не в ячейке.
 const state = {
-  view: 'steps',
-  viewMenuOpen: false, // раскрыто ли меню выбора вида
-  whereMenuOpen: false, // раскрыто ли меню действий над привязкой (блок 03)
+  editing: null,       // id значения в панели справа, 'new' — добавление
+  props: false,        // открыта панель «Привязка и связи»
   picked: {},          // отмеченные значения справочника: { id: true }
-  stepType: null,      // выбранный тип ОЦ (первый столбец)
-  stepCard: null,      // выбранный тип ОИ (второй столбец)
   selected: null,
   q: '',
-  itemQ: '',
   showSystem: true,
   // Раскрытые узлы дерева. По умолчанию свёрнуто всё: 130 справочников разом
   // никому не нужны, а сворачивать их вручную при каждом заходе — работа
@@ -76,60 +60,7 @@ const state = {
 // 09.10.2026: «в каком виде мы страницу закрываем, в таком же она потом
 // должна открываться», kernel/viewState.js). Меню, отмеченные значения,
 // диалоги и перетаскивание — сиюминутные, не сохраняются.
-persistView('dicts', state, ['view', 'stepType', 'stepCard', 'selected', 'q', 'itemQ', 'showSystem', 'open']);
-
-// Ширины столбцов раздела. Тянутся перегородками; резиновым остаётся столбец
-// справочника — он и должен забирать свободное место.
-//
-// ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: это личная настройка показа, как ширины столбцов таблиц
-// (kernel/columns.js). Здесь живёт в памяти вкладки; на сервере — профиль
-// пользователя либо localStorage, выбор за разработчиками серверной части.
-const PANE_MIN = { s1: 150, s2: 150, side: 210 };
-const paneW = { s1: 206, s2: 206, side: 276 };
-
-// Столбцы таблицы значений — тот же механизм, что в карточках ОЦ и ОИ.
-// Первый столбец служебный: номер строки, а по наведению — чекбокс выбора.
-const ITEM_COLUMNS = [
-  // Служебный столбец: ручка перетаскивания слева, номер и флажок справа —
-  // им нужно место, чтобы не мешать друг другу.
-  { key: 'sel', label: '', width: 48, fixed: true },
-  // share — доля остатка после служебных столбцов. Ширины считаются от
-  // фактической ширины таблицы (calc), поэтому сумма всегда ровно 100%:
-  // при пикселях таблица вылезала из блока на узких столбцах.
-  { key: 'value', label: 'Значение', share: 0.7, minWidth: 120 },
-  { key: 'note', label: 'Пояснение', share: 0.3, minWidth: 80 },
-  // Отдельного столбца действий нет: он оставлял справа пустую полосу, которую
-  // видно как лишний отступ (пользователь 03.09.2026). Кнопка удаления живёт
-  // внутри столбца «Объектов» и проявляется по наведению на строку.
-  { key: 'usage', label: 'Объектов', width: 84, minWidth: 66 },
-];
-
-// Сколько занимают столбцы с заданной шириной — остальное делится долями.
-const ITEM_FIXED_W = ITEM_COLUMNS.reduce((n, c) => n + (c.share ? 0 : c.width), 0);
-
-// Своя <colgroup>: ширина по умолчанию — доля остатка, а если человек тянул
-// перегородку, её значение приходит переменной --cw-<ключ> и перекрывает долю.
-function itemColGroup() {
-  return `<colgroup>${ITEM_COLUMNS.map((c) => {
-    const base = c.share
-      ? `calc((100% - ${ITEM_FIXED_W}px) * ${c.share})`
-      : `${c.width}px`;
-    return `<col style="width:var(--cw-${c.key}, ${base})">`;
-  }).join('')}</colgroup>`;
-}
-
-const itemWidths = {};
-
-// Ширины столбцов-шагов, боковой панели и столбцов таблицы значений —
-// сохраняются (решение пользователя 09.10.2026: «в каком виде закрываем…»).
-persistSizes('dicts-sizes', () => ({ paneW, itemWidths }), (s) => {
-  Object.assign(paneW, s.paneW || {});
-  Object.assign(itemWidths, s.itemWidths || {});
-});
-
-const ICON_CHECK = `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
-  <path d="M2.4 6.2 4.7 8.5 9.6 3.6" fill="none" stroke="currentColor" stroke-width="1.9"
-    stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+persistView('dicts', state, ['selected', 'q', 'showSystem', 'open']);
 
 const ICON_LOCK = `<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
   <path d="M3.2 5.4V4a2.8 2.8 0 0 1 5.6 0v1.4M2.6 5.4h6.8v5H2.6z"
@@ -144,34 +75,9 @@ const ICON_FOLDER = `<svg viewBox="0 0 14 12" width="12" height="11" aria-hidden
   <path d="M1.4 3V2.1h4l1 1.3h6.2v7.5H1.4z" fill="none" stroke="currentColor"
     stroke-width="1.1" stroke-linejoin="round"/></svg>`;
 
-const ICON_SEARCH = `<svg class="dc-field-ico" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
-  <circle cx="6" cy="6" r="4.1" fill="none" stroke="currentColor" stroke-width="1.4"/>
-  <path d="M9.2 9.2 12.4 12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
-
-const ICON_GEAR = `<svg viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
-  <path d="M1.6 3.6h10.8M1.6 7h10.8M1.6 10.4h10.8" stroke="currentColor" stroke-width="1.2"
-    stroke-linecap="round"/>
-  <circle cx="4.6" cy="3.6" r="1.5" fill="#fff" stroke="currentColor" stroke-width="1.2"/>
-  <circle cx="9.2" cy="7" r="1.5" fill="#fff" stroke="currentColor" stroke-width="1.2"/>
-  <circle cx="5.4" cy="10.4" r="1.5" fill="#fff" stroke="currentColor" stroke-width="1.2"/></svg>`;
-
 const ICON_CHEV = `<svg class="dc-tree-chev" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
   <path d="M4.4 2.6 7.8 6l-3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.6"
     stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
-// Сколько справочников каталога проходит текущий фильтр. Нужно столбцам: при
-// поиске в них остаются только те типы ОЦ и ОИ, где что-то нашлось, иначе поиск
-// в режиме столбцов выглядел бы сломанным — список пустой, а почему, непонятно.
-function cardMatches(card) {
-  const own = card.dicts.filter(matchesDict).length;
-  const inFolders = (card.folders || [])
-    .reduce((n, f) => n + f.dicts.filter(matchesDict).length, 0);
-  return own + inFolders;
-}
-
-function typeMatches(type) {
-  return type.cards.reduce((n, c) => n + cardMatches(c), 0);
-}
 
 // --- дерево каталогов ------------------------------------------------------
 
@@ -184,421 +90,141 @@ function matchesDict(d) {
   return foldSearch(state.q).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
-function dictRowHTML(d) {
-  return `<button class="dc-row ${state.selected === d.id ? 'on' : ''} ${d.system ? 'sys' : ''}"
-      data-dict="${esc(d.id)}" title="${esc(d.note || d.name)}">
-      <span class="dc-row-name">${d.system ? `<span class="dc-lock">${ICON_LOCK}</span>` : ''}${esc(d.name)}</span>
-      <span class="dc-row-n" title="значений в перечне">${d.items.length}</span>
-    </button>`;
+const ICON_PATH = {
+  'residential-house': '<path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6"/>',
+  civil: '<path d="M4 21h16M6 21V5h8v16M14 9h4v12M9 9h2M9 13h2M9 17h2"/>',
+  apartment: '<path d="M5 21V4h14v17M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-4h4v4"/>',
+  'land-plot': '<path d="M3 18 9 6l4 7 3-4 5 9z"/>',
+  mechanisms: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  vehicle: '<path d="M3 16V8h11v8M14 11h4l3 3v2h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+  '': '<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+};
+const TONE = { 'residential-house': 'blue', civil: 'teal', apartment: 'violet', 'land-plot': 'green', mechanisms: 'amber', vehicle: 'rose' };
+const toneOfType = (id) => TONE[id] || 'slate';
+const icon = (id, s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATH[id] || ICON_PATH['']}</svg>`;
+const ICON_CLOSE = '<svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m3 3 6 6M9 3l-6 6"/></svg>';
+const pane = createTreePane({ key: 'mockup.dicts', title: 'Справочники', search: 'Справочник или значение', width: 340, min: 260, max: 560 });
+
+const leaf = (d) => ({ id: `d|${d.id}`, label: d.name, title: d.note || d.name, count: d.items.length, pick: true, cls: 'dc-leaf',
+  mark: d.system ? `<span class="dc-flags"><i class="dc-flag" title="Системный">${ICON_LOCK}</i></span>` : '' });
+
+// Тип ОЦ → карточка → папка → справочник. При поиске ветки раскрыты: иначе найденное не увидеть.
+function treeNodes() {
+  const find = !!state.q.trim();
+  const open = (id) => find || !!state.open[id];
+  const branch = (id, label, count, children, more = {}) => ({ id, label, count, children, open: open(id), ...more });
+  return catalogTree().map((type) => {
+    let total = 0;
+    const cards = type.cards.map((c) => {
+      const folders = (c.folders || []).map((f) => ({ ...f, dicts: f.dicts.filter(matchesDict) })).filter((f) => f.dicts.length || !find);
+      const own = c.dicts.filter(matchesDict);
+      const n = own.length + folders.reduce((a, f) => a + f.dicts.length, 0);
+      if (!n) return null;
+      total += n;
+      return branch(`c|${c.key}`, c.label, n, [...folders.map((f) => branch(`f|${f.key}`, f.name, f.dicts.length, f.dicts.map(leaf), { cls: 'dc-folder' })), ...own.map(leaf)], { cls: 'dc-folder' });
+    }).filter(Boolean);
+    return total ? branch(`t|${type.typeId}`, type.label, total, cards, { cls: `dc-group dc-tone-${toneOfType(type.typeId)}`, icon: `<span class="dc-gicon">${icon(type.typeId)}</span>` }) : null;
+  }).filter(Boolean);
 }
 
-function treeHTML() {
-  const tree = catalogTree();
-  const searching = !!state.q.trim();
-
-  const nodes = tree.map((type) => {
-    const cards = type.cards
-      .map((c) => ({ ...c, dicts: c.dicts.filter(matchesDict) }))
-      .filter((c) => c.dicts.length || !searching);
-
-    const shown = cards.reduce((n, c) => n + c.dicts.length, 0);
-    if (searching && !shown) return '';
-
-    // При поиске узлы раскрыты: иначе результат не увидеть без щелчков.
-    const openType = searching || state.open['t|' + type.typeId] === true;
-
-    return `<div class="dc-tree-type ${openType ? 'open' : ''} ${type.typeId ? '' : 'unbound'}">
-      <button class="dc-tree-head" data-tree-type="${esc(type.typeId)}">
-        ${ICON_CHEV}<span>${esc(type.label)}</span><b>${shown}</b>
-      </button>
-      <div class="dc-tree-body">
-        ${cards.map((c) => {
-          const openCard = searching || state.open['c|' + c.key] === true;
-          const folders = (c.folders || [])
-            .map((f) => ({ ...f, dicts: f.dicts.filter(matchesDict) }))
-            .filter((f) => f.dicts.length || !searching);
-
-          return `<div class="dc-tree-card ${openCard ? 'open' : ''}">
-            <button class="dc-tree-sub" data-tree-card="${esc(c.key)}">
-              ${ICON_CHEV}<span>${esc(c.label)}</span><b>${c.dicts.length + folders.reduce((n, f) => n + f.dicts.length, 0)}</b>
-            </button>
-            <div class="dc-tree-list">
-              ${folders.map((f) => {
-                const openFolder = searching || state.open['f|' + f.key] === true;
-                return `<div class="dc-tree-folder ${openFolder ? 'open' : ''}">
-                  <button class="dc-tree-fold" data-tree-folder="${esc(f.key)}">
-                    ${ICON_CHEV}${ICON_FOLDER}<span>${esc(f.name)}</span><b>${f.dicts.length}</b>
-                  </button>
-                  <div class="dc-tree-list">${f.dicts.map(dictRowHTML).join('')}</div>
-                </div>`;
-              }).join('')}
-              ${c.dicts.length ? c.dicts.map(dictRowHTML).join('')
-                : (folders.length ? '' : '<div class="dc-tree-empty">Пусто — сюда можно перенести справочник</div>')}
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
-    </div>`;
-  }).join('');
-
-  return `<div class="dc-tree">
-      ${nodes || '<div class="dc-tree-empty">Ничего не найдено</div>'}
-    </div>`;
+function catalogHTML() {
+  const sys = allDicts().filter((d) => d.system).length;
+  return pane.html({ nodes: treeNodes(), q: state.q, selected: state.selected ? `d|${state.selected}` : null, count: allDicts().length, empty: 'Ничего не найдено',
+    filters: `<div class="dc-chips"><button type="button" class="dc-chip" data-dc-sys aria-pressed="${state.showSystem}" title="Системные перечни управляют логикой карточек и правке не подлежат">Системные<span>${sys}</span></button></div>`,
+    foot: canEditDicts() ? (state.creating
+      ? '<div class="dc-new"><input class="input" data-dc-new-name autocomplete="off" placeholder="Название справочника — Enter"><button type="button" class="btn btn-ghost" data-dc-new-cancel>Отмена</button></div>'
+      : '<button type="button" class="btn btn-primary dc-add" data-dc-new>+ Справочник</button>') : '' });
 }
 
-// --- выбор вида: настройка, а не пять вкладок -------------------------------
-//
-// Вид меняют один раз «под себя» и дальше работают — держать пять кнопок в
-// шапке значит отнимать место у поиска и фильтров ради того, чем пользуются
-// изредка. Поэтому это настройка в выпадающем меню (решение пользователя
-// 02.09.2026: «Все 4 формата. Но выбираем между ними через настройки»).
+const editable = (d) => canEditDicts() && !d.system;
 
-function viewSwitchHTML() {
-  const cur = VIEWS.find((v) => v.key === state.view) || VIEWS[0];
-
-  return `<div class="dd dc-views ${state.viewMenuOpen ? 'open' : ''}" data-view-dd>
-    <button class="dc-views-btn" data-view-toggle title="Как показывать справочники">
-      ${ICON_GEAR}
-      <span>Вид: <b>${esc(cur.label)}</b></span>
-      <i class="dc-views-caret">▾</i>
-    </button>
-
-    <div class="dd-menu dc-views-menu">
-      <div class="dd-group">Навигация по справочникам</div>
-      ${VIEWS.map((v) => `<button class="dc-view-opt ${v.key === state.view ? 'on' : ''}"
-        data-view="${v.key}">
-        <b>${esc(v.label)}</b>
-        <span>${esc(v.hint)}</span>
-      </button>`).join('')}
-    </div>
-  </div>`;
-}
-
-// Общая часть всех видов: поиск и тумблер системных.
-function filtersHTML() {
-  return `<div class="dc-field dc-field-search">
-      ${ICON_SEARCH}
-      <input data-dc-q value="${esc(state.q)}" autocomplete="off"
-        placeholder="Поиск по названию и значениям…">
-      ${state.q ? '<button class="dc-field-clear" data-dc-q-clear title="Очистить">×</button>' : ''}
-    </div>
-
-    <label class="dc-switch ${state.showSystem ? 'on' : ''}"
-      title="Системные перечни управляют логикой карточек и правке не подлежат">
-      <input type="checkbox" data-dc-sys ${state.showSystem ? 'checked' : ''}>
-      <span class="dc-switch-track"><i></i></span>
-      <span class="dc-switch-text">${ICON_LOCK} Системные</span>
-      <b>${allDicts().filter((x) => x.system).length}</b>
-    </label>`;
-}
-
-function newDictHTML() {
-  if (!canEditDicts()) return '';
-  return state.creating
-    ? `<div class="dc-field dc-field-new">
-         <input data-dc-new-name autocomplete="off" placeholder="Название справочника — Enter">
-         <button class="dc-field-clear" data-dc-new-cancel title="Отмена">×</button>
-       </div>`
-    : '<button class="btn btn-primary dc-add" data-dc-new>+ Справочник</button>';
-}
-
-// --- вид «шаги»: три списка рядом ------------------------------------------
-//
-// Самый понятный без опыта: выбрал в первом — появилось во втором. Ничего не
-// раскрывается и не сворачивается, путь виден целиком.
-
-function stepsHTML() {
-  const tree = catalogTree().map((t) => ({ ...t, found: typeMatches(t) }))
-    .filter((t) => !state.q || t.found);
-
-  const type = tree.find((t) => t.typeId === state.stepType) || null;
-  const cards = type
-    ? type.cards.map((c) => ({ ...c, found: cardMatches(c) })).filter((c) => !state.q || c.found)
-    : [];
-  const card = cards.find((c) => c.key === state.stepCard) || null;
-  const d = state.selected ? getDict(state.selected) : null;
-
-  return `<div class="dc-steps" style="${paneVarsStyle()}">
-    ${typeColHTML(tree)}
-    ${splitHTML('s1')}
-    ${cardColHTML(type, cards)}
-    ${splitHTML('s2')}
-    ${d ? valueColHTML(d) : dictColHTML(card)}
-  </div>`;
-}
-
-// Перегородка между столбцами раздела: тянется мышью, соседи меняются местами
-// по ширине один к одному — как перегородки в таблицах (kernel/columns.js).
-function splitHTML(key) {
-  return `<div class="dc-split" data-pane-split="${key}" title="Потянуть — изменить ширину"></div>`;
-}
-
-function paneVarsStyle() {
-  return `--pw-s1:${paneW.s1}px;--pw-s2:${paneW.s2}px;--pw-side:${paneW.side}px`;
-}
-
-// Шаг 1 — типы ОЦ. При поиске счётчик показывает найденное, а не всё.
-function typeColHTML(tree) {
-  return `<div class="dc-step pane-s1">
-    <div class="dc-step-head">Шаг 1 · Тип ОЦ${state.q ? '<i>найдено</i>' : ''}</div>
-    <div class="dc-step-body">
-      ${tree.length ? tree.map((t) => `<button class="dc-step-row ${t.typeId === state.stepType ? 'on' : ''}
-        ${t.typeId ? '' : 'unbound'}" data-step-type="${esc(t.typeId)}">
-        <span>${esc(t.label)}</span><b>${state.q ? t.found : t.count}</b>
-      </button>`).join('')
-      : '<div class="dc-step-empty">Ничего не найдено</div>'}
-    </div>
-  </div>`;
-}
-
-// Шаг 2 — типы ОИ выбранного типа ОЦ.
-function cardColHTML(type, cards) {
-  return `<div class="dc-step pane-s2">
-    <div class="dc-step-head">Шаг 2 · Тип ОИ${state.q ? '<i>найдено</i>' : ''}</div>
-    <div class="dc-step-body">
-      ${!type ? '<div class="dc-step-empty">Выберите тип объекта оценки</div>'
-        : cards.length ? cards.map((c) => `<button class="dc-step-row ${c.key === state.stepCard ? 'on' : ''}"
-            data-step-card="${esc(c.key)}">
-            <span>${esc(c.label)}</span><b>${state.q ? c.found : c.total}</b>
-          </button>`).join('')
-        : '<div class="dc-step-empty">Ничего не найдено</div>'}
-    </div>
-  </div>`;
-}
-
-// Шаг 3, первое состояние — перечисления (поля) выбранного типа ОИ списком.
-// Папка остаётся пометкой у поля: отдельным уровнем она превратила бы столбец
-// обратно в дерево. Клик по полю открывает связанный с ним справочник — второе
-// состояние этого же столбца.
-function dictColHTML(card) {
-  const rowOf = (d, folder) => `<button class="dc-step-row dict ${d.system ? 'sys' : ''}"
-    data-dict="${esc(d.id)}">
-    <span>${d.system ? `<i class="dc-lock">${ICON_LOCK}</i>` : ''}${esc(d.name)}
-      ${folder ? `<i class="dc-step-folder">${esc(folder)}</i>` : ''}</span>
-    <b>${d.items.length}</b>
-  </button>`;
-
-  const own = card ? card.dicts.filter(matchesDict) : [];
-  const inFolders = card ? (card.folders || []).map((f) => ({
-    name: f.name, dicts: f.dicts.filter(matchesDict),
-  })).filter((f) => f.dicts.length) : [];
-
-  const n = own.length + inFolders.reduce((k, f) => k + f.dicts.length, 0);
-
-  return `<div class="dc-step wide">
-    <div class="dc-step-head">Шаг 3 · Значения${n ? `<b>${n}</b>` : ''}</div>
-    <div class="dc-step-body">
-      ${!card ? '<div class="dc-step-empty">Выберите тип объекта имущества</div>'
-        : n ? `${card.key === 'unbound' ? `<div class="dc-step-hint">Эти справочники ни к чему
-              не привязаны — карточки их не видят. Откройте любой и нажмите
-              «Привязать к полю».</div>` : ''}
-            ${inFolders.map((f) => f.dicts.map((d) => rowOf(d, f.name)).join('')).join('')}
-            ${own.map((d) => rowOf(d, '')).join('')}`
-          : '<div class="dc-step-empty">Здесь пока нет справочников</div>'}
-    </div>
-  </div>`;
-}
-
-// Шаг 3, второе состояние — открытый справочник. Внутри столбца те же блоки
-// 01–04, что и в дереве: общие сведения, значения, где применяется,
-// использование (требование пользователя 02.09.2026 — «подобное обязано быть в
-// режиме столбцов»). Отличие только в том, что прокручивается сам столбец, а
-// первые два остаются на месте и не меняют ширину.
-function valueColHTML(d) {
-  const main = mainSlot(d);
-
-  return `<div class="dc-step wide">
-    <div class="dc-step-head">
-      <button class="dc-step-back" data-dc-back title="К списку значений">←</button>
-      Справочник<b>${d.items.length}</b>
-      ${d.system ? `<span class="dc-badge sys">${ICON_LOCK} системный</span>` : ''}
-      ${!main ? '<span class="dc-badge warn">не привязан к полю</span>' : ''}
-    </div>
-
-    <div class="dc-step-body cards">
-      ${generalHTML(d)}
-      ${whereHTML(d)}
-      ${itemsHTML(d)}
-    </div>
-  </div>`;
-}
-
-
-
-
-// --- блок 01: общие сведения ----------------------------------------------
-
-function generalHTML(d) {
-  const used = dictUsage(d);
-  const edit = canEditDicts() && !d.system;
-  const main = mainSlot(d);
-
-  return `<section class="card dc-card">
-    <header class="dc-card-head">
-      <span class="card-idx">01</span>
-      <h3>Общие сведения</h3>
-      ${d.system ? `<span class="dc-badge sys">${ICON_LOCK} системный</span>` : ''}
-      ${!main ? '<span class="dc-badge warn">не привязан к полю</span>' : ''}
-      ${canEditDicts() ? `<span class="dc-card-tools">
-        <button class="btn btn-ghost btn-sm" data-dc-copy
-          title="Копия со всеми значениями. Копия не привязана — её отдают другому полю">Копировать</button>
-        ${!d.system && !main ? `<button class="btn btn-danger btn-sm" data-dc-del
-          title="Удалить справочник">Удалить</button>` : ''}
-      </span>` : ''}
-    </header>
-
-    <div class="dc-card-body">
-      <div class="dc-title-row">
-        <div class="dc-title-box">
-          <input class="dc-title ${edit ? '' : 'ro'}" data-dc-name value="${esc(d.name)}"
-            ${edit ? '' : 'readonly'} aria-label="Название справочника">
-          <input class="dc-subtitle ${edit ? '' : 'ro'}" data-dc-note value="${esc(d.note)}"
-            ${edit ? '' : 'readonly'} aria-label="Пояснение"
-            placeholder="${edit ? 'Пояснение — когда применять этот справочник' : 'без пояснения'}">
-        </div>
-
-        <div class="dc-metrics">
-          <div class="dc-metric"><b>${d.items.length}</b><span>значений</span></div>
-          <div class="dc-metric"><b>${used}</b><span>вхождений</span></div>
-        </div>
-      </div>
-
-      <div class="dc-meta-row">
-        ${main ? `<span><i>Папка</i> ${d.folder ? esc(d.folder) : 'без папки'}</span>` : ''}
-        <span><i>Создан</i> ${esc(d.createdBy)}${d.createdAt !== '—' ? ' · ' + esc(d.createdAt) : ''}</span>
-        <span><i>Изменён</i> ${d.updatedAt ? esc(d.updatedBy) + ' · ' + esc(d.updatedAt) : 'не менялся'}</span>
-        <span><i>Вид</i> ${d.kind === 'group' ? 'с разделами' : 'плоский перечень'}</span>
+function headHTML(d) {
+  const slot = mainSlot(d);
+  const used = d.items.filter((it) => usageOf(d, it.value).count).length;
+  return `<header class="dc-head plate">
+    <div class="dc-head-main">
+      <button type="button" class="dc-back" data-dc-back>‹ Справочники</button>
+      <div class="dc-eyebrow dc-tone-${toneOfType(slot && slot.typeId)}"><span>${icon(slot ? slot.typeId : '', 13)}</span>${slot
+    ? `${esc(slot.typeLabel)}<span class="dc-sep">›</span>${esc(CARD_LABEL[slot.card] || slot.card)}${d.folder ? `<span class="dc-sep">›</span>${esc(d.folder)}` : ''}` : 'Не привязан к полю'}</div>
+      <h2 class="dc-title">${esc(d.name)}</h2>
+      <div class="dc-badges">
+        ${slot ? `<span class="dc-badge dc-tone-blue" title="Поле карточки">${esc(slot.label)}</span>` : '<span class="dc-badge dc-tone-amber">Не привязан</span>'}
+        <span class="dc-badge">${d.kind === 'group' ? 'С разделами' : 'Плоский перечень'}</span>
+        ${d.system ? `<span class="dc-badge">${ICON_LOCK}Системный</span>` : ''}
+        <button type="button" class="btn btn-ghost btn-sm" data-dc-props aria-pressed="${state.props}">Привязка и связи</button>
       </div>
     </div>
-  </section>`;
+    <div class="dc-stats">
+      <div class="dc-stat"><b>${d.items.length}</b><span>${plural(d.items.length, 'значение', 'значения', 'значений')}</span></div>
+      <div class="dc-stat dc-stat-used"><b>${used}</b><span>выбрано хоть раз</span></div>
+      <div class="dc-use"><div class="dc-ring" style="--p:${d.items.length ? Math.round((used / d.items.length) * 100) : 0}"></div>
+        <div class="dc-stat"><b>${dictUsage(d)}</b><span>${plural(dictUsage(d), 'вхождение', 'вхождения', 'вхождений')}</span></div></div>
+    </div>
+  </header>`;
 }
 
-// --- блок 02: значения -----------------------------------------------------
+// Строка массовых действий появляется над таблицей, когда значения отмечены
+function pickedHTML(d) {
+  const n = d.items.filter((it) => state.picked[it.id]).length;
+  return n ? `<div class="dc-bar"><b>Выбрано ${n}</b><button type="button" class="btn btn-ghost btn-sm" data-pick-link title="Добавить выбранные значения в отмеченные связанные справочники">Догрузить в связанные</button>
+    <button type="button" class="btn btn-danger btn-sm" data-pick-del>Удалить выбранные</button><span class="dc-sp"></span><button type="button" class="btn btn-ghost btn-sm" data-pick-none>Снять</button></div>` : '';
+}
 
-// Таблица значений — одна на оба вида: в столбце она идёт как есть, в дереве
-// заворачивается в карточку блока 02. Обработчики привязаны к data-атрибутам
-// строк, поэтому оба места работают одинаково.
-function itemsTableHTML(d) {
-  const edit = canEditDicts() && !d.system;
-  const q = foldSearch(state.itemQ.trim());
-  const shown = d.items.filter((it) => !q || foldSearch(it.value).includes(q)
-    || foldSearch(it.note || '').includes(q));
+const zone = (tone, n, title, body) => `<section class="ft-zone ft-zone-${tone}"><div class="ft-zone-head"><span class="ft-zone-index">${n}</span><b>${title}</b></div><div class="ft-zone-body">${body}</div></section>`;
 
-  const allPicked = shown.length && shown.every((it) => state.picked[it.id]);
-
-  // Служебная ячейка: номер строки, а по наведению и при выборе — флажок.
-  // Так множественный выбор всегда под рукой, но не рябит в глазах рядами
-  // пустых квадратов (пользователь 03.09.2026).
-  const selCell = (it, idx) => `<td class="dc-sel-cell">
-    ${edit ? `<label class="dc-check ${state.picked[it.id] ? 'on' : ''}">
-        <input type="checkbox" data-item-pick="${esc(it.id)}" ${state.picked[it.id] ? 'checked' : ''}>
-        <i>${ICON_CHECK}</i>
-      </label>` : ''}
-    <span class="dc-num">${idx + 1}</span>
-    ${edit ? `<span class="dc-grip-h" title="Перетащите, чтобы изменить порядок">${ICON_GRIP}</span>` : ''}
-  </td>`;
-
-  const rowFor = (it, idx) => {
+// Панель справа: значение, новое значение или привязка справочника
+function plateHTML(d) {
+  const edit = editable(d);
+  const shut = `<button type="button" class="dc-x" data-dc-close aria-label="Закрыть" title="Закрыть">${ICON_CLOSE}</button>`;
+  const wrap = (kind, name, body, foot = '') => `<aside class="dc-plate" data-dc-plate role="dialog" aria-label="${esc(kind)}">
+    <div class="dc-plate-h"><span class="dc-plate-ty">${esc(kind)}</span><b>${esc(name)}</b>${shut}</div>
+    <div class="dc-plate-b ft-inner">${body}</div>${foot ? `<div class="dc-plate-f">${foot}</div>` : ''}</aside>`;
+  const field = (label, input) => `<label class="dc-field"><span class="dc-lbl">${label}</span>${input}</label>`;
+  if (state.editing === 'new') {
+    return wrap('Новое', 'Новое значение', zone('blue', 1, 'Название', field('Значение', '<input class="input" data-item-new placeholder="Введите и нажмите Enter" autocomplete="off">')),
+      '<span class="dc-sp"></span><button type="button" class="btn btn-ghost" data-dc-close>Отмена</button><button type="button" class="btn btn-primary" data-item-create>Добавить</button>');
+  }
+  const it = d.items.find((x) => x.id === state.editing);
+  if (it) {
     const { count } = usageOf(d, it.value);
-    return `<tr data-item="${esc(it.id)}" ${edit ? 'draggable="true"' : ''}
-        class="${state.dragItem === it.id ? 'dragging' : ''} ${state.picked[it.id] ? 'picked' : ''}">
-      ${selCell(it, idx)}
-      <td>${edit
-        ? `<input class="dc-cell" data-item-value="${esc(it.id)}" value="${esc(it.value)}">`
-        : `<span class="dc-cell-ro">${esc(it.value)}</span>`}</td>
-      <td>${edit
-        ? `<input class="dc-cell muted" data-item-note="${esc(it.id)}" value="${esc(it.note || '')}"
-             placeholder="пояснение">`
-        : `<span class="dc-cell-ro muted">${esc(it.note || '')}</span>`}</td>
-      <td class="dc-usage">${count
-        ? `<button class="dc-usage-btn" data-item-usage="${esc(it.id)}"
-             title="Показать объекты">${count}</button>`
-        : '<span class="dc-usage-zero" title="Значение ни разу не выбрано">—</span>'}
-        ${edit ? `<button class="dc-x" data-item-del="${esc(it.id)}"
-             title="${count ? 'Значение используется — потребуется замена' : 'Удалить значение'}">×</button>`
-        : ''}</td>
-    </tr>`;
-  };
-
-  const groups = new Map();
-  shown.forEach((it) => {
-    const key = it.group || '';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(it);
-  });
-
-  let n = 0;
-  const body = [...groups.entries()].map(([group, items]) => `
-    ${group ? `<tr class="dc-group-row"><td colspan="4">${esc(group)}</td></tr>` : ''}
-    ${items.map((it) => rowFor(it, n++)).join('')}`).join('');
-
-  const addRow = edit ? `<tr class="dc-add-row">
-      <td class="dc-sel-cell"><span class="dc-plus">+</span></td>
-      <td colspan="2"><input class="dc-cell dc-new" data-item-new
-        placeholder="Новое значение — введите и нажмите Enter"></td>
-      <td></td>
-    </tr>` : '';
-
-  if (!d.items.length && !edit) return '<div class="dc-empty">Ни одного значения.</div>';
-
-  const head = `<thead><tr>
-    <th ${headAttrs(ITEM_COLUMNS[0])}>${edit
-      ? `<label class="dc-check head ${allPicked ? 'on' : ''}"
-           title="${allPicked ? 'Снять выделение' : 'Выбрать все'}">
-          <input type="checkbox" data-item-pick-all ${allPicked ? 'checked' : ''}>
-          <i>${ICON_CHECK}</i>
-        </label>` : ''}</th>
-    ${ITEM_COLUMNS.slice(1).map((c, i) => `<th ${headAttrs(c)}>
-      ${c.label ? colLabelHTML(c) : ''}${resizeGripHTML(c, i === ITEM_COLUMNS.length - 2)}
-    </th>`).join('')}
-  </tr></thead>`;
-
-  return `<div class="dc-tbl-box" data-item-cols-box
-      style="${columnVarsStyle(ITEM_COLUMNS, itemWidths)}">
-    <table class="dc-tbl">
-      ${itemColGroup()}
-      ${head}
-      <tbody>${body}${addRow}</tbody>
-    </table>
-  </div>`;
+    return wrap('Значение', it.value,
+      zone('blue', 1, 'Название', field('Значение', `<input class="input" data-item-value="${esc(it.id)}" value="${esc(it.value)}" ${edit ? '' : 'disabled'}>`)
+        + field('Пояснение', `<textarea class="textarea dc-desc" rows="2" data-item-note="${esc(it.id)}" ${edit ? '' : 'disabled'}>${esc(it.note || '')}</textarea>`))
+      + zone('teal', 2, 'Применение', `<div class="dc-usecard"><b>${count}</b><span>${count ? `${plural(count, 'объект', 'объекта', 'объектов')} с этим значением` : 'Значение ни разу не выбрано'}</span></div>
+        ${count ? `<button type="button" class="btn btn-ghost btn-sm" data-item-usage="${esc(it.id)}">Показать объекты</button>` : ''}`),
+      edit ? `<button type="button" class="btn btn-danger btn-ghost" data-item-del="${esc(it.id)}">Удалить</button><span class="dc-sp"></span><button type="button" class="btn btn-primary" data-dc-close>Готово</button>` : '');
+  }
+  if (!state.props) return '';
+  return wrap('Справочник', d.name,
+    zone('blue', 1, 'Название', field('Название', `<input class="input" data-dc-name value="${esc(d.name)}" ${edit ? '' : 'disabled'}>`)
+      + field('Пояснение', `<input class="input" data-dc-note value="${esc(d.note)}" placeholder="Когда применять" ${edit ? '' : 'disabled'}>`)
+      + `<div class="dc-hint">Создан: ${esc(d.createdBy)}${d.createdAt !== '—' ? ` · ${esc(d.createdAt)}` : ''}<br>Изменён: ${d.updatedAt ? `${esc(d.updatedBy)} · ${esc(d.updatedAt)}` : 'не менялся'}</div>`)
+    + zone('violet', 2, 'Где применяется', whereHTML(d)) + zone('teal', 3, 'Связанные справочники', linkedHTML(d)),
+    canEditDicts() ? `${editable(d) && !mainSlot(d) ? '<button type="button" class="btn btn-danger btn-ghost" data-dc-del>Удалить</button>' : ''}<span class="dc-sp"></span><button type="button" class="btn btn-ghost" data-dc-copy title="Копия со всеми значениями, без привязки к полю">Копировать</button>` : '');
 }
 
-function itemsHTML(d) {
-  const edit = canEditDicts() && !d.system;
-  const q = foldSearch(state.itemQ.trim());
-  const shown = d.items.filter((it) => !q || foldSearch(it.value).includes(q)
-    || foldSearch(it.note || '').includes(q));
-
-  const picked = d.items.filter((it) => state.picked[it.id]);
-
-  return `<section class="card dc-card">
-    <header class="dc-card-head ${picked.length ? 'picking' : ''}">
-      <span class="card-idx">02</span>
-      <h3>Значения</h3>
-      ${picked.length ? `<span class="dc-picked">выбрано ${picked.length}</span>
-        <span class="dc-card-tools">
-          <button class="btn btn-ghost btn-sm" data-pick-link
-            title="Добавить выбранные значения в отмеченные связанные справочники">
-            Догрузить в связанные</button>
-          <button class="btn btn-danger btn-sm" data-pick-del>Удалить выбранные</button>
-          <button class="btn btn-ghost btn-sm" data-pick-none>Снять</button>
-        </span>`
-      : `<span class="dc-count">${q ? `${shown.length} из ${d.items.length}` : d.items.length}</span>
-        <span class="dc-card-tools">
-            ${d.items.length > 8 ? `<span class="dc-field dc-field-search dc-item-q">
-            ${ICON_SEARCH}
-            <input data-dc-item-q value="${esc(state.itemQ)}"
-              placeholder="Поиск по значениям…" autocomplete="off">
-          </span>` : ''}
-          ${edit ? '<button class="btn btn-ghost btn-sm" data-item-add>+ Значение</button>' : ''}
-        </span>`}
-    </header>
-
-    <div class="dc-card-body flush">${itemsTableHTML(d)}</div>
-  </section>`;
+function overviewHTML() {
+  const tiles = catalogTree().map((t) => {
+    const ds = t.cards.flatMap((c) => [...c.dicts, ...(c.folders || []).flatMap((f) => f.dicts)]);
+    if (!ds.length) return '';
+    const vals = ds.reduce((n, d) => n + d.items.length, 0);
+    return `<button type="button" class="dc-tile dc-tone-${toneOfType(t.typeId)}" data-dc-tile="t|${esc(t.typeId)}"><span class="dc-gicon">${icon(t.typeId, 16)}</span><b>${esc(t.label)}</b>
+      <span class="dc-tile-n"><span><b>${ds.length}</b>${plural(ds.length, 'справочник', 'справочника', 'справочников')}</span><span><b>${vals.toLocaleString('ru')}</b>${plural(vals, 'значение', 'значения', 'значений')}</span></span></button>`;
+  }).join('');
+  const longest = allDicts().slice().sort((a, b) => b.items.length - a.items.length).slice(0, 6);
+  return `<section class="dc-ov plate"><h2>Справочники</h2><p>Перечни значений для полей карточек. Выберите раздел слева или начните с плитки.</p>
+    <div class="dc-tiles">${tiles}</div>
+    <h3>Самые длинные</h3><div class="dc-toplist">${longest.map((d) => `<button type="button" data-dict="${esc(d.id)}"><span class="dc-ell">${esc(d.name)}</span><span class="muted">${d.items.length}</span></button>`).join('')}</div></section>`;
 }
 
-// --- блок 03: где применяется ---------------------------------------------
+const VALUE_COLS = [
+  { key: 'pick', label: '', width: 40, html: (r) => (r.edit ? `<input type="checkbox" data-item-pick="${esc(r.id)}" ${state.picked[r.id] ? 'checked' : ''} aria-label="Выбрать «${esc(r.value)}»">` : '') },
+  { key: 'ord', label: '№', width: 64, html: (r) => `<span class="dc-c-ord">${r.edit ? `<span class="dc-grip" title="Перетащите, чтобы изменить порядок">${ICON_GRIP}</span>` : ''}<span class="dc-ord">${r.ord}</span></span>` },
+  { key: 'value', label: 'Значение', minWidth: 220, filter: 'text', pinned: true, html: (r) => `<span class="dc-vname">${esc(r.value)}</span>` },
+  { key: 'note', label: 'Пояснение', width: 280, filter: 'text', html: (r) => (r.note ? esc(r.note) : '<span class="muted">—</span>') },
+  { key: 'use', label: 'Объектов', width: 150, num: true, filter: 'number', html: (r) => (r.use ? `<span class="dc-usebar"><span class="dc-track"><i style="width:${Math.max(6, (r.use / r.max) * 100)}%"></i></span><b>${r.use}</b></span>` : '<span class="muted">—</span>') },
+];
+const table = { key: '', t: null };
 
 function whereHTML(d) {
   const edit = canEditDicts() && !d.system;
@@ -618,33 +244,11 @@ function whereHTML(d) {
     : `<div class="dc-chain empty">Ни к чему не привязан — карточки его не видят${
         edit ? ', нажмите «Привязать к полю»' : ''}</div>`;
 
-  return `<section class="card dc-card">
-    <header class="dc-card-head">
-      <span class="card-idx">03</span>
-      <h3>Где применяется</h3>
-      ${canEditDicts() ? `<span class="dc-card-tools">${!slot
-        ? '<button class="btn btn-primary btn-sm" data-move-open>Привязать к полю</button>'
-        : `<div class="dd dc-where-dd ${state.whereMenuOpen ? 'open' : ''}" data-where-dd>
-            <button class="dc-where-more" data-where-toggle title="Действия над привязкой">⋮</button>
-            <div class="dd-menu">
-              <div class="dd-group">Привязка</div>
-              ${d.system ? '<div class="dd-note">Системный перечень: привязку менять нельзя.</div>'
-                : `<button data-folder-open>Папка внутри каталога</button>
-                   <button data-move-open>Перенести в другой каталог</button>
-                   <button data-unbind>Отвязать от поля</button>`}
-            </div>
-          </div>`}</span>` : ''}
-    </header>
-
-    <div class="dc-card-body chain">
-      ${chain}
-      ${state.folderOpen && edit ? folderPickerHTML(d) : ''}
-      ${state.moveOpen && canEditDicts() ? movePickerHTML(d) : ''}
-      ${state.movePick && canEditDicts() ? moveChoiceHTML(d) : ''}
-    </div>
-  </section>`;
+  const act = (attr, label, primary) => `<button type="button" class="btn ${primary ? 'btn-primary' : 'btn-ghost'} btn-sm" ${attr}>${label}</button>`;
+  const acts = !canEditDicts() ? '' : d.system ? '<div class="dc-hint">Системный перечень: привязку менять нельзя.</div>'
+    : `<div class="dc-acts">${slot ? act('data-folder-open', 'Папка') + act('data-move-open', 'Перенести') + act('data-unbind', 'Отвязать') : act('data-move-open', 'Привязать к полю', true)}</div>`;
+  return `${chain}${acts}${state.folderOpen && edit ? folderPickerHTML(d) : ''}${state.moveOpen && canEditDicts() ? movePickerHTML(d) : ''}${state.movePick && canEditDicts() ? moveChoiceHTML(d) : ''}`;
 }
-
 
 // Выбор папки внутри того же каталога: существующая, новая или без папки.
 // Пользователь: «раз есть папки, можно перемещать в эту папку справочник
@@ -765,36 +369,13 @@ function gapsOf(d, chosen, linked) {
 function linkedHTML(d) {
   const linked = d && !d.system ? linkedDicts(d) : [];
 
-  // Столбец рисуется всегда, даже пустой: если он появлялся только у части
-  // справочников, соседние столбцы прыгали в ширине на каждый выбор — ровно то,
-  // от чего уходили (пользователь 02.09.2026).
-  if (!linked.length) {
-    return `<aside class="dc-side empty">
-      <div class="dc-side-head"><b>Связанные справочники</b></div>
-      <div class="dc-side-empty">${!d
-        ? 'Выберите справочник — здесь появятся перечни того же поля у других типов объектов.'
-        : d.system
-          ? 'Системный перечень правится только вместе с кодом, связывать его не с чем.'
-          : 'У этого поля нет одноимённых в других типах объектов.'}</div>
-    </aside>`;
-  }
+  if (!linked.length) return `<div class="dc-hint">${d && d.system ? 'Системный перечень правится только вместе с кодом.' : 'У этого поля нет одноимённых в других типах объектов.'}</div>`;
 
   const chosen = linkedTargets(d);
   const gaps = gapsOf(d, chosen, linked);
 
-  return `<aside class="dc-side">
-    <div class="dc-side-head">
-      <b>Связанные справочники</b>
-      <span>${chosen.length} из ${linked.length}</span>
-    </div>
-
-    <div class="dc-side-note">Перечни того же поля «${esc(mainSlot(d).label)}» у других
-      типов объектов. Отмеченные меняются вместе с этим: значение добавится,
-      переименуется и удалится и у них.
-      <button class="dc-linked-all" data-linked-all="${chosen.length === linked.length ? 'off' : 'on'}">
-        ${chosen.length === linked.length ? 'снять все' : 'выбрать все'}</button>
-    </div>
-
+  return `<div class="dc-hint">То же поле «${esc(mainSlot(d).label)}» у других типов объектов. Отмеченные (${chosen.length} из ${linked.length}) меняются вместе с этим.
+      <button type="button" class="linklike" data-linked-all="${chosen.length === linked.length ? 'off' : 'on'}">${chosen.length === linked.length ? 'снять все' : 'выбрать все'}</button></div>
     <div class="dc-side-body">
       ${linked.map((x) => {
         const on = !state.linkedOff[x.id];
@@ -824,8 +405,7 @@ function linkedHTML(d) {
         ? `<div class="dc-side-tip">У отмеченных всё есть.
             Не хватает ${gaps.offValues} ${plural(gaps.offValues, 'значения', 'значений', 'значений')}
             у неотмеченных — отметьте их, чтобы догрузить.</div>` : ''}
-    </div>` : ''}
-  </aside>`;
+    </div>` : ''}`;
 }
 
 // --- диалог удаления значения ---------------------------------------------
@@ -924,245 +504,69 @@ function removeDialogHTML(d) {
 
 function viewHTML() {
   const d = state.selected ? getDict(state.selected) : null;
-
-  const notice = canEditDicts() ? '' : `<div class="dc-notice">
-    Справочники правят администратор и роль «любая». Ваша роль —
-    «${esc(roleLabel(session.state.role))}»: состав и привязки видны, изменения недоступны.</div>`;
-
-  const head = `<div class="dc-head">
-    ${viewSwitchHTML()}
-    <div class="dc-head-filters">${filtersHTML()}</div>
-    ${newDictHTML()}
-  </div>`;
-
-  // Столбец связанных справочников общий для обоих видов: он едет вместе с
-  // интерфейсом и виден, пока правишь значения (решение пользователя 02.09.2026).
-  const side = linkedHTML(d);
-
-  if (state.view === 'steps') {
-    return `<div class="dc dc-wide">
-      ${head}
-      ${notice}
-      <div class="dc-cols" style="--pw-side:${paneW.side}px">
-        <div class="dc-browser">${stepsHTML()}</div>
-        <div class="dc-split side" data-side-split title="Потянуть — изменить ширину"></div>
-        ${side}
-      </div>
-      ${d ? removeDialogHTML(d) : ''}
-    </div>`;
-  }
-
-  const card = d
-    ? `${generalHTML(d)}${whereHTML(d)}${itemsHTML(d)}`
-    : `<div class="dc-choose">
-         <b>Выберите справочник</b>
-         <span>У каждого типа объекта имущества на каждое поле — свой перечень.</span>
-       </div>`;
-
-  return `<div class="dc">
-    <aside class="dc-list">
-      <div class="dc-list-head">
-        ${viewSwitchHTML()}
-        ${filtersHTML()}
-      </div>
-      <div class="dc-panel">${treeHTML()}</div>
-      ${canEditDicts() ? `<div class="dc-list-foot">${newDictHTML()}</div>` : ''}
-    </aside>
-    <div class="dc-main">
-      ${notice}
-      ${card}
-    </div>
-    ${side}
-    ${d ? removeDialogHTML(d) : ''}
-  </div>`;
+  const notice = canEditDicts() ? '' : `<div class="dc-notice">Справочники правят администратор и роль «любая». Ваша роль — «${esc(roleLabel(session.state.role))}»: состав и привязки видны, изменения недоступны.</div>`;
+  const side = d ? plateHTML(d) : '';
+  return `<div class="dc${d ? ' has-dict' : ''}">${notice}<div class="dc-layout">${catalogHTML()}
+    <div class="dc-work">${d ? `${headHTML(d)}<div class="dc-body"><section class="dc-values plate">${pickedHTML(d)}<div class="dc-host" data-values></div></section>
+      <div class="dc-formwrap${side ? '' : ' closed'}">${side ? `<div class="dc-scrim" data-dc-close></div>${side}` : ''}</div></div>` : overviewHTML()}</div></div>
+    ${d ? removeDialogHTML(d) : ''}</div>`;
 }
 
 export function mountDicts(host) {
   const scope = host.scope;
-  document.body.dataset.page = 'dicts';
+  document.body.dataset.page = 'dictionaries';
   setActiveNav('dict');
   setCrumbs([{ label: 'Главная', to: '#/' }, { label: 'Справочники', current: true }]);
 
   function render() {
     scope.setHTML(viewHTML());
+    const d = state.selected ? getDict(state.selected) : null;
+    const box = scope.$('[data-values]');
+    if (d && box) {
+      const max = Math.max(1, ...d.items.map((it) => usageOf(d, it.value).count));
+      const rows = d.items.map((it, i) => ({ id: it.id, ord: i + 1, value: it.value, note: it.note || '', group: it.group || '', use: usageOf(d, it.value).count, max, edit: editable(d), on: state.editing === it.id }));
+      table.t = createTable(box, { id: 'dict-values', page: true, rows, cols: editable(d) ? VALUE_COLS : VALUE_COLS.slice(1), state: table.key === d.id ? table.t : null,
+        word: ['значение', 'значения', 'значений'], placeholder: 'Найти значение', group: rows.some((r) => r.group) ? (r) => r.group || 'Без раздела' : null,
+        actions: editable(d) ? '<button type="button" class="btn btn-primary btn-sm" data-item-add>+ Значение</button>' : '', empty: ['Значений пока нет', 'Добавьте первое значение — оно появится в поле карточки'],
+        onRow: (r) => { state.editing = r.id; state.props = false; render(); }, onPaint: () => bindRows(d, box) });
+      table.key = d.id;
+    }
     bind();
-    // Ширина списка справочников — за край (правило «боковые панели расширяются и сжимаются», 24.11.2026).
-    const list = scope.$('.dc-list');
-    if (list) sideResize(list, { key: 'dc-list', edge: 'right', min: 220, max: 560, label: 'Ширина списка справочников',
-      apply: (px) => { if (px) scope.root.style.setProperty('--dc-list-w', `${px}px`); else scope.root.style.removeProperty('--dc-list-w'); } });
   }
 
-  // Меню вида закрывается кликом мимо — как все выпадающие меню проекта.
-  // Слушатель на документе снимается вместе с областью модуля (kernel/scope.js).
-  // Меню закрываются кликом мимо — как все выпадающие меню проекта. Закрываем
-  // БЕЗ перерисовки: render на этом же клике заменил бы разметку раньше, чем
-  // сработает сам элемент под курсором, и клик по тумблеру или кнопке
-  // пропадал бы (ловилось автопроверкой тумблера системных).
-  scope.onDocument('click', (e) => {
-    if (!state.viewMenuOpen && !state.whereMenuOpen) return;
-    if (state.viewMenuOpen && e.target.closest('[data-view-dd]')) return;
-    if (state.whereMenuOpen && e.target.closest('[data-where-dd]')) return;
+  // Строки таблицы: отметка и перетаскивание порядка. Порядок меняют только в исходной сортировке.
+  function bindRows(d, box) {
+    box.querySelectorAll('[data-item-pick]').forEach((cb) => {
+      cb.closest('td').onclick = (e) => e.stopPropagation();
+      cb.onchange = () => { if (cb.checked) state.picked[cb.dataset.itemPick] = true; else delete state.picked[cb.dataset.itemPick]; render(); };
+      const tr = cb.closest('tr');
+      const st = table.key === d.id && table.t ? table.t.state : {};
+      if (st.sort || st.q) return;
+      tr.dataset.item = cb.dataset.itemPick;
+      tr.draggable = true;
+      tr.ondragstart = () => { state.dragItem = tr.dataset.item; tr.classList.add('dragging'); };
+      tr.ondragend = () => { state.dragItem = null; render(); };
+      tr.ondragover = (e) => { if (!state.dragItem || state.dragItem === tr.dataset.item) return; e.preventDefault(); box.querySelectorAll('tr[data-item]').forEach((x) => x.classList.toggle('drop-over', x === tr)); };
+      tr.ondrop = (e) => { e.preventDefault(); if (!state.dragItem) return; moveItem(d, state.dragItem, tr.dataset.item); state.dragItem = null; render(); };
+    });
+  }
 
-    state.viewMenuOpen = false;
-    state.whereMenuOpen = false;
-    scope.$$('.dd.open').forEach((dd) => dd.classList.remove('open'));
-  });
-
-  // Перерисовка не должна выбивать курсор: таблица обновляется на каждое
-  // изменение, а человек в это время печатает.
-  function renderKeepFocus() {
-    const el = document.activeElement;
-    const attr = el && el.attributes
-      ? [...el.attributes].find((a) => a.name.startsWith('data-'))
-      : null;
-    const sel = attr ? `[${attr.name}${attr.value ? `="${attr.value}"` : ''}]` : null;
-    const pos = el && el.selectionStart;
-
+  function choose(id) {
+    Object.assign(state, { selected: id, editing: null, props: false, moveOpen: false, folderOpen: false, movePick: null, linkedOff: {}, picked: {} });
     render();
-
-    if (!sel) return;
-    const again = scope.$(sel);
-    if (again && again.focus) {
-      again.focus();
-      if (pos != null && again.setSelectionRange) {
-        try { again.setSelectionRange(pos, pos); } catch (e) { /* не текстовое поле */ }
-      }
-    }
   }
 
   function bind() {
-    // --- выбор вида ---
-    const viewToggle = scope.$('[data-view-toggle]');
-    if (viewToggle) viewToggle.onclick = (e) => {
-      e.stopPropagation();
-      state.viewMenuOpen = !state.viewMenuOpen;
-      render();
-    };
-
-    scope.$$('[data-view]').forEach((b) => b.onclick = () => {
-      state.view = b.dataset.view;
-      state.viewMenuOpen = false;
-      // Шаги и плитки ведут по уровням: начинаем с того, где лежит выбранный
-      // справочник, иначе человек теряет место после переключения вида.
-      const cur = state.selected ? getDict(state.selected) : null;
-      const slot = cur ? mainSlot(cur) : null;
-      if (slot) {
-        state.stepType = slot.typeId;
-        state.stepCard = catalogKey(slot.typeId, slot.card);
-      }
-      render();
+    pane.bind(scope.root, {
+      onSelect(id) { if (id.startsWith('d|')) choose(id.slice(2)); else { state.open[id] = !state.open[id]; render(); } },
+      onToggle(id, open) { state.open[id] = open; render(); },
+      onSearch(v) { state.q = v; render(); },
     });
-
-    // --- меню действий над привязкой (блок 03) ---
-    const whereToggle = scope.$('[data-where-toggle]');
-    if (whereToggle) whereToggle.onclick = (e) => {
-      e.stopPropagation();
-      state.whereMenuOpen = !state.whereMenuOpen;
-      render();
-    };
-
-    // --- перегородки столбцов раздела ---
-    //
-    // Тянется ширина столбца слева от перегородки; столбец справочника
-    // остаётся резиновым и забирает разницу, поэтому раскладка не разъезжается
-    // и горизонтальной прокрутки не появляется. Пока тянем, меняется только
-    // CSS-переменная — как в таблицах (kernel/columns.js), без перерисовки.
-    scope.$$('[data-pane-split]').forEach((sp) => {
-      sp.onpointerdown = (e) => {
-        e.preventDefault();
-        const key = sp.dataset.paneSplit;
-        const box = scope.$('.dc-steps');
-        const wide = scope.$('.dc-step.wide');
-        if (!box || !wide) return;
-
-        const x0 = e.clientX;
-        const w0 = paneW[key];
-        const wideW = wide.getBoundingClientRect().width;
-        const minWide = 320;
-
-        sp.setPointerCapture(e.pointerId);
-        sp.classList.add('active');
-        box.classList.add('col-resizing');
-
-        const move = (ev) => {
-          const d = Math.round(ev.clientX - x0);
-          const next = Math.max(PANE_MIN[key], Math.min(w0 + d, w0 + wideW - minWide));
-          paneW[key] = next;
-          box.style.setProperty('--pw-' + key, next + 'px');
-        };
-        const up = () => {
-          sp.releasePointerCapture(e.pointerId);
-          sp.removeEventListener('pointermove', move);
-          sp.removeEventListener('pointerup', up);
-          sp.classList.remove('active');
-          box.classList.remove('col-resizing');
-        };
-        sp.addEventListener('pointermove', move);
-        sp.addEventListener('pointerup', up);
-      };
-    });
-
-    // Столбец связанных справочников тянется своей перегородкой.
-    const sideSplit = scope.$('[data-side-split]');
-    if (sideSplit) sideSplit.onpointerdown = (e) => {
-      e.preventDefault();
-      const cols = scope.$('.dc-cols');
-      const side = scope.$('.dc-side');
-      if (!cols || !side) return;
-
-      const x0 = e.clientX;
-      const w0 = paneW.side;
-
-      sideSplit.setPointerCapture(e.pointerId);
-      sideSplit.classList.add('active');
-      cols.classList.add('col-resizing');
-
-      const move = (ev) => {
-        // Тянем влево — столбец шире, поэтому знак обратный.
-        const next = Math.max(PANE_MIN.side, Math.min(560, w0 - Math.round(ev.clientX - x0)));
-        paneW.side = next;
-        cols.style.setProperty('--pw-side', next + 'px');
-      };
-      const up = () => {
-        sideSplit.releasePointerCapture(e.pointerId);
-        sideSplit.removeEventListener('pointermove', move);
-        sideSplit.removeEventListener('pointerup', up);
-        sideSplit.classList.remove('active');
-        cols.classList.remove('col-resizing');
-      };
-      sideSplit.addEventListener('pointermove', move);
-      sideSplit.addEventListener('pointerup', up);
-    };
-
-    // --- перегородки таблицы значений: общий механизм ---
-    //
-    // Подгонка ширин (applyFit) здесь не нужна: ширины по умолчанию заданы
-    // долями от фактической ширины таблицы прямо в colgroup, а перетаскивание
-    // перегородки перекрывает их переменной --cw-<ключ>.
-    bindColumnResize(scope, {
-      rootSel: '[data-item-cols-box]',
-      cols: ITEM_COLUMNS,
-      widths: itemWidths,
-      onCommit(patch) { Object.assign(itemWidths, patch); },
-    });
-
-    // --- множественный выбор значений ---
-    scope.$$('[data-item-pick]').forEach((cb) => cb.onchange = () => {
-      const id = cb.dataset.itemPick;
-      if (cb.checked) state.picked[id] = true;
-      else delete state.picked[id];
-      render();
-    });
-
-    const pickAll = scope.$('[data-item-pick-all]');
-    if (pickAll) pickAll.onchange = () => {
-      const q = foldSearch(state.itemQ.trim());
-      const shown = d.items.filter((it) => !q || foldSearch(it.value).includes(q)
-        || foldSearch(it.note || '').includes(q));
-      state.picked = {};
-      if (pickAll.checked) shown.forEach((it) => { state.picked[it.id] = true; });
-      render();
-    };
+    scope.$$('[data-dc-tile]').forEach((b) => b.onclick = () => { state.open[b.dataset.dcTile] = true; render(); });
+    scope.$$('[data-dict]').forEach((b) => b.onclick = () => choose(b.dataset.dict));
+    const props = scope.$('[data-dc-props]');
+    if (props) props.onclick = () => { state.props = !state.props || !!state.editing; state.editing = null; render(); };
+    scope.$$('[data-dc-close]').forEach((b) => b.onclick = () => { state.editing = null; state.props = false; render(); });
 
     const pickNone = scope.$('[data-pick-none]');
     if (pickNone) pickNone.onclick = () => { state.picked = {}; render(); };
@@ -1223,76 +627,10 @@ export function mountDicts(host) {
         : `Удалено значений: ${free.length}`, 'ok');
     };
 
-    // --- столбцы ---
-    scope.$$('[data-step-type]').forEach((b) => b.onclick = () => {
-      state.stepType = b.dataset.stepType;
-      state.stepCard = null;
-      state.selected = null;
-      render();
-    });
-
-    scope.$$('[data-step-card]').forEach((b) => b.onclick = () => {
-      state.stepCard = b.dataset.stepCard;
-      state.selected = null;
-      render();
-    });
-
     const toList = scope.$('[data-dc-back]');
-    if (toList) toList.onclick = () => { state.selected = null; render(); };
-
-    // --- дерево ---
-    scope.$$('[data-tree-type]').forEach((b) => b.onclick = () => {
-      const key = 't|' + b.dataset.treeType;
-      state.open[key] = !state.open[key];
-      render();
-    });
-
-    scope.$$('[data-tree-folder]').forEach((b) => b.onclick = () => {
-      const key = 'f|' + b.dataset.treeFolder;
-      state.open[key] = !state.open[key];
-      render();
-    });
-
-    scope.$$('[data-tree-card]').forEach((b) => b.onclick = () => {
-      const key = 'c|' + b.dataset.treeCard;
-      state.open[key] = !state.open[key];
-      render();
-    });
-
-    scope.$$('[data-dict]').forEach((b) => b.onclick = () => {
-      state.selected = b.dataset.dict;
-      state.itemQ = '';
-      state.moveOpen = false;
-      state.folderOpen = false;
-      state.movePick = null;
-      // Выбор связанных относится к конкретному справочнику: у нового своя
-      // компания, и переносить снятые галочки было бы неверно.
-      state.linkedOff = {};
-      state.picked = {};
-      // Столбцы и дерево показывают одно и то же: выбрал в дереве — столбцы
-      // встают на тот же путь, и наоборот.
-      const picked = getDict(state.selected);
-      const pickedSlot = picked ? mainSlot(picked) : null;
-      if (pickedSlot) {
-        state.stepType = pickedSlot.typeId;
-        state.stepCard = catalogKey(pickedSlot.typeId, pickedSlot.card);
-      } else {
-        // Непривязанный лежит в своей ветке первого столбца — туда и встаём,
-        // иначе столбцы показывают путь, которого у справочника нет.
-        state.stepType = '';
-        state.stepCard = 'unbound';
-      }
-      render();
-    });
-
-    const q = scope.$('[data-dc-q]');
-    if (q) q.oninput = () => { state.q = q.value; renderKeepFocus(); };
-
-    const qClear = scope.$('[data-dc-q-clear]');
-    if (qClear) qClear.onclick = () => { state.q = ''; render(); scope.$('[data-dc-q]').focus(); };
-
+    if (toList) toList.onclick = () => choose(null);
     const sys = scope.$('[data-dc-sys]');
-    if (sys) sys.onchange = () => { state.showSystem = sys.checked; render(); };
+    if (sys) sys.onclick = () => { state.showSystem = !state.showSystem; render(); };
 
     // --- создание строкой, без отдельного окна ---
     const add = scope.$('[data-dc-new]');
@@ -1318,10 +656,7 @@ export function mountDicts(host) {
         if (!d) { render(); return; }
 
         state.selected = d.id;
-        // Новый справочник ни к чему не привязан, поэтому столбцы встают на
-        // ветку «Не привязаны» — там его потом и искать.
-        state.stepType = '';
-        state.stepCard = 'unbound';
+        state.editing = 'new';
         render();
         host.toast('Справочник создан — привяжите его к полю', 'ok');
         const first = scope.$('[data-item-new]');
@@ -1374,9 +709,6 @@ export function mountDicts(host) {
     };
 
     // --- блок 02 ---
-    const iq = scope.$('[data-dc-item-q]');
-    if (iq) iq.oninput = () => { state.itemQ = iq.value; renderKeepFocus(); };
-
     const nw = scope.$('[data-item-new]');
     const commitNew = () => {
       const value = (nw.value || '').trim();
@@ -1406,15 +738,15 @@ export function mountDicts(host) {
     if (nw) {
       nw.onkeydown = (e) => {
         if (e.key === 'Enter') { e.preventDefault(); commitNew(); }
-        if (e.key === 'Escape') { nw.value = ''; nw.blur(); }
+        if (e.key === 'Escape') { state.editing = null; render(); }
       };
-      nw.onblur = () => { if ((nw.value || '').trim()) commitNew(); };
+      scope.$('[data-item-create]').onclick = commitNew;
     }
 
     const iadd = scope.$('[data-item-add]');
     if (iadd) iadd.onclick = () => {
-      const field = scope.$('[data-item-new]');
-      if (field) { field.scrollIntoView({ block: 'nearest' }); field.focus(); }
+      state.editing = 'new'; state.props = false; render();
+      scope.$('[data-item-new]').focus();
     };
 
     scope.$$('[data-item-value]').forEach((input) => {
@@ -1488,30 +820,6 @@ export function mountDicts(host) {
       });
     });
 
-    scope.$$('tr[data-item][draggable="true"]').forEach((tr) => {
-      tr.addEventListener('dragstart', () => {
-        state.dragItem = tr.dataset.item;
-        tr.classList.add('dragging');
-      });
-      tr.addEventListener('dragend', () => {
-        state.dragItem = null;
-        scope.$$('tr[data-item]').forEach((x) => x.classList.remove('drop-over'));
-        render();
-      });
-      tr.addEventListener('dragover', (e) => {
-        if (!state.dragItem || state.dragItem === tr.dataset.item) return;
-        e.preventDefault();
-        scope.$$('tr[data-item]').forEach((x) => x.classList.toggle('drop-over', x === tr));
-      });
-      tr.addEventListener('drop', (e) => {
-        e.preventDefault();
-        if (!state.dragItem) return;
-        moveItem(d, state.dragItem, tr.dataset.item);
-        state.dragItem = null;
-        render();
-      });
-    });
-
     // --- блок 03: привязка и перенос ---
     // --- связанные справочники ---
     scope.$$('[data-linked]').forEach((cb) => cb.onchange = () => {
@@ -1576,7 +884,6 @@ export function mountDicts(host) {
     // --- папка внутри каталога ---
     const folderOpen = scope.$('[data-folder-open]');
     if (folderOpen) folderOpen.onclick = () => {
-      state.whereMenuOpen = false;
       state.folderOpen = true;
       state.moveOpen = false;
       render();
@@ -1609,7 +916,6 @@ export function mountDicts(host) {
 
     const moveOpen = scope.$('[data-move-open]');
     if (moveOpen) moveOpen.onclick = () => {
-      state.whereMenuOpen = false;
       state.moveOpen = true;
       state.movePick = null;
       render();

@@ -15,10 +15,15 @@ import {
 import { locatorHTML, locatorSingle } from './locator.js';
 import { slicesHTML, sliceDefs, sliceLabel, filterForSlice, invalidateSliceCounts } from './slices.js';
 import {
-  facetsHTML, toggleSection, toggleExpanded, setSearch,
+  facetsHTML, toggleSection, toggleExpanded, setSearch, columnOptions,
 } from './facets.js';
 import { rowH, tableHeadHTML, rowsHTML, columnsMenuHTML, csvOf, tableVarsStyle, activeColumns } from './table.js';
-import { bindColumnResize, bindColumnReorder, bindColumnsMenu, normalizeOrder, applyFit } from '../../kernel/columns.js';
+import { bindColumnResize, bindColumnReorder, normalizeOrder, applyFit } from '../../kernel/columns.js';
+import { columnsButtonHTML, bindColumnsMenu } from '../../kit/kernel/columns.js';
+import { pagerHTML, pageCountOf, bindListControls, savePageSize, PAGE_SIZES } from '../../kit/kernel/dataTable.js';
+import { bindLegend } from '../../kit/kernel/tableLegend.js';
+import { typeIconHTML } from '../../kit/kernel/typeIcons.js';
+import { showFilter } from '../../kit/kernel/tableFilters.js';
 import { previewHTML } from './preview.js';
 import { legendHTML } from './legend.js';
 import { registerPersisted } from '../../kernel/persist.js';
@@ -55,7 +60,7 @@ const UI_KEEP = ['facetsOpen', 'columns', 'colWidths', 'columnsMov', 'colWidthsM
 
 // v2 (23.11.2026): вид рабочей системы — плотные строки, другие столбцы, фильтры открыты; прежние сохранённые
 // настройки не применяются, иначе вид у пользователя не сменился бы.
-registerPersisted('ui.registry.v2', {
+registerPersisted('ui.registry.v3', {
   snapshot: () => Object.fromEntries(UI_KEEP.map((k) => [k, state[k]])),
   restore: (saved) => {
     if (!saved || typeof saved !== 'object') return;
@@ -170,49 +175,26 @@ export function mountOcMenu(host) {
 
   function createDdHTML() {
     const perms = rolePerms(state.role);
+    if (!perms.create) return '';
     const types = sortedTypes();
     const role = ROLES.find((r) => r.key === state.role);
-    const btns = (list) => list.map((t) => `<button data-create="${esc(t.manifest.id)}">${esc(t.manifest.icon)} ${esc(t.manifest.label)}</button>`).join('');
-    // Сначала — типы текущего реестра, затем остальные.
+    const btns = (list) => list.map((t) => `<button data-create="${esc(t.manifest.id)}">${typeIconHTML(t.manifest.id)} ${esc(t.manifest.label)}</button>`).join('');
     const own = types.filter((t) => tabOfType(t.manifest.id) === state.tab);
-    const rest = types.filter((t) => tabOfType(t.manifest.id) !== state.tab);
-    return `<div class="dd reg-create">
-      <button class="btn btn-primary" data-dd-toggle ${perms.create ? '' : 'disabled'}
-        title="${perms.create ? '' : `Роль «${esc(role ? role.label : '')}» новые ОЦ не создаёт`}">+ Создать ОЦ ▾</button>
-      <div class="dd-menu reg-create-menu">
-        <div class="dd-group">${esc(tabOf(state.tab).label)}</div>${btns(own)}
-        <div class="dd-group">Другие объекты оценки</div>${btns(rest)}
-      </div>
-    </div>`;
+    const title = perms.create ? '' : `Роль «${esc(role ? role.label : '')}» новые ОЦ не создаёт`;
+    if (own.length === 1) return `<button class="btn btn-primary" data-create="${esc(own[0].manifest.id)}" ${perms.create ? '' : 'disabled'} title="${title}">+ Создать ОЦ</button>`;
+    return `<div class="dd reg-create"><button class="btn btn-primary" data-dd-toggle ${perms.create ? '' : 'disabled'} title="${title}">+ Создать ОЦ ▾</button>
+      <div class="dd-menu reg-create-menu">${btns(own)}</div></div>`;
   }
 
-  // Число объектов реестра — рядом с поиском (как в рабочей системе): по текущему отбору.
-  function totalHTML(total) {
-    return `<b>${total.toLocaleString('ru')}</b> <span>${plural(total)}</span>`;
-  }
-
-  function filterCount() {
-    const f = state.filter;
-    return ['status', 'typeId', 'region', 'city', 'institution', 'insp', 'flags'].reduce((n, k) => n + (f[k] || []).length, 0)
-      + (f.staleDays ? 1 : 0) + (f.mine ? 1 : 0) + (f.keys ? 1 : 0);
-  }
-
-  // «⋯» — столбцы, плотность строк и экспорт одним меню.
-  function moreMenuHTML() {
-    return `<div class="dd reg-more ${moreMenuOpen ? 'open' : ''}" data-more-dd>
-      <button class="reg-icon-btn" data-dd-toggle title="Вид таблицы: столбцы, плотность, экспорт" aria-label="Вид таблицы" aria-haspopup="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
-      </button>
-      <div class="dd-menu reg-more-menu">
-        <div class="dd-group">Строки</div>
-        <div class="reg-seg" role="group" aria-label="Плотность строк">
-          <button class="${state.dense ? '' : 'on'}" data-dense="0">Обычные</button>
-          <button class="${state.dense ? 'on' : ''}" data-dense="1">Плотные</button>
-        </div>
-        <button class="reg-more-item" data-export title="Выгрузить текущую выборку в CSV для Excel">Экспорт в CSV${state.selected.size ? ` — выбранные (${state.selected.size})` : ''}</button>
-        <div class="reg-cols">${columnsMenuHTML(state)}</div>
-      </div>
-    </div>`;
+  // Счётчик, выгрузка, столбцы и создание — одной строкой с поиском.
+  function toolbarHTML(total) {
+    return `<div class="reg-count"><b>${total.toLocaleString('ru')}</b><span>${plural(total)}</span>
+        ${isFilterEmpty(state.filter) ? '' : '<button class="btn btn-ghost btn-sm" data-reset-filters>Сбросить фильтр</button>'}</div>
+      <div class="reg-tools">
+        <button type="button" class="btn btn-ghost btn-sm" data-export title="Выгрузить ${state.selected.size ? 'выбранные' : 'текущую выборку'} в CSV для Excel">Экспорт</button>
+        <div class="dd ${moreMenuOpen ? 'open' : ''}" data-more-dd>${columnsButtonHTML('Столбцы: состав, порядок, плотность')}<div class="dd-menu reg-cols">${columnsMenuHTML(state)}</div></div>
+        ${createDdHTML()}
+      </div>`;
   }
 
   // Недавно открытые объекты — меню в строке видов (раньше — отдельная
@@ -223,26 +205,23 @@ export function mountOcMenu(host) {
       return t && tabOfType(t.manifest.id) === state.tab;
     });
     if (!list.length) return '';
-    return `<div class="dd reg-recent-dd">
-      <button class="btn btn-ghost" data-dd-toggle aria-haspopup="true" title="Недавно открытые объекты">Недавние ▾</button>
-      <div class="dd-menu reg-recent-menu">
-        ${list.map((r) => `<button class="reg-recent-item" data-row="${esc(r.typeId)}|${esc(r.id)}" title="${esc(r.title)}">
-          <span aria-hidden="true">${esc(r.typeIcon)}</span><span class="ell">${esc(r.title)}</span></button>`).join('')}
-      </div>
+    return `<div class="dd reg-bar-dd" data-bar-dd="recent">
+      <button class="btn btn-ghost btn-sm reg-bar-btn" data-dd-toggle aria-haspopup="true"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.8V8l2.2 1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Недавние</span><b class="reg-bar-badge">${list.length}</b><span class="reg-bar-caret" aria-hidden="true">▾</span></button>
+      <div class="dd-menu reg-bar-menu reg-bar-menu-recent"><h4 class="reg-recent-h">Недавно открытые</h4><div class="reg-recent">
+        ${list.map((r) => `<button class="reg-chip" data-row="${esc(r.typeId)}|${esc(r.id)}" title="${esc(r.title)}">${typeIconHTML(r.typeId)}<span>${esc(r.title)}</span></button>`).join('')}
+      </div></div>
     </div>`;
   }
 
   function barHTML() {
-    // Кнопки справа — одной группой, прижатой вправо и при переносе ряда:
-    // иначе «Фильтры» и «⋯» уходили в начало второй строки, и меню «⋯»
-    // открывалось под боковой панелью (02.11.2026, срез «Осмотр закончен»).
-    // Как в рабочей системе (23.11.2026): «Срезы» окном, «Недавние», «Экспорт», «⋯»; фильтры — колонкой слева.
-    return `<span class="reg-tools">
-      ${slicesHTML(state, dataVersion)}
-      ${recentHTML()}
-      <button class="btn btn-ghost" data-export title="Выгрузить ${state.selected.size ? 'выбранные' : 'текущую выборку'} в CSV для Excel">Экспорт</button>
-      ${moreMenuHTML()}</span>`;
+    return slicesHTML(state, dataVersion) + recentHTML();
   }
+
+  // Обозначения слева, страницы справа.
+  function footHTML() {
+    return `${legendHTML(state.tab)}${pagerHTML({ page: state.page, pageSize: state.pageSize, total: lastTotal, sizes: PAGE_SIZES })}`;
+  }
+  const pageRows = () => Math.max(0, Math.min(state.pageSize, lastTotal - (state.page - 1) * state.pageSize));
 
   // Подписи применённых фильтров — чипами с крестиком.
   function chipList() {
@@ -285,14 +264,7 @@ export function mountOcMenu(host) {
     }
     if (geoRun) return geoLineHTML();
 
-    if (isFilterEmpty(state.filter) && !state.sliceKey) return '';
-    const all = totalObjects(state.tab);
-    return `<div class="reg-chips">
-      ${chipList().map((c) => `<span class="reg-chip-f">${esc(c.label)}<button data-chip-remove="${esc(c.key)}|${esc(c.value)}"
-        aria-label="Снять: ${esc(c.label)}" title="Снять">×</button></span>`).join('')}
-      <button class="reg-chips-reset" data-reset-filters>Сбросить всё</button>
-      <span class="reg-chips-n">найдено <b>${total.toLocaleString('ru')}</b> из ${all.toLocaleString('ru')}</span>
-    </div>`;
+    return '';
   }
 
   // Пустая таблица: категория пустая — предложить создать; отбор пустой —
@@ -345,28 +317,24 @@ export function mountOcMenu(host) {
     setActiveNav(tabOf(state.tab).nav);
     host.setCrumbs([{ label: 'Главная', to: MENU_HREF }, { label: tabOf(state.tab).label, current: true }]);
     scope.setHTML(`
-      <div class="reg ${state.dense ? 'dense' : ''}" style="--reg-row-h:${ROW()}px">
-        <div class="reg-head">
-          <h1 class="reg-h1">${esc(tabOf(state.tab).label)}</h1>
+      <div class="reg">
+        <div class="reg-search-row page-topline">
+          <h2>${esc(tabOf(state.tab).label)}</h2>
           ${locatorHTML(state)}
-          <span class="reg-total" data-region-total>${totalHTML(total)}</span>
-          <span class="reg-grow"></span>
+          <div class="reg-toolbar" data-region-toolbar>${toolbarHTML(total)}</div>
           <div class="reg-bar" data-region-bar>${barHTML()}</div>
-          <div data-region-create>${createDdHTML()}</div>
         </div>
-
         <div data-region-chips>${chipsHTML(total)}</div>
 
         <div class="reg-main">
-          <!-- Фильтры — колонкой слева; свёрнутые — полоской с подписью «Фильтры» (как в рабочей системе). -->
-          <button type="button" class="reg-facets-rail" data-facets-toggle aria-expanded="${facetsShown()}" aria-controls="regFacets"
-            title="${facetsShown() ? 'Свернуть фильтры' : 'Развернуть фильтры'}"><span class="reg-rail-chev" aria-hidden="true">‹</span><span class="reg-rail-l">Фильтры</span><b class="reg-rail-n" data-rail-n ${filterCount() ? '' : 'hidden'}>${filterCount()}</b></button>
+          <button type="button" class="reg-facets-tab" data-facets-toggle aria-controls="regFacets" aria-expanded="${facetsShown()}"
+            title="${facetsShown() ? 'Свернуть фильтры' : 'Развернуть фильтры'}"><span class="reg-facets-tab-arrow ${facetsShown() ? '' : 'closed'}">◂</span><span class="reg-facets-tab-label">Фильтры</span></button>
           <aside class="reg-facets-wrap ${facetsShown() ? '' : 'closed'}" data-facets-wrap aria-label="Фильтры" id="regFacets">
-            <div class="reg-facets" data-region-facets>${facetsHTML(state, lastFacets)}</div>
+            <div class="reg-facets"><div data-region-facets>${facetsHTML(state, lastFacets)}</div></div>
           </aside>
 
           <section class="reg-body" aria-label="${esc(tabOf(state.tab).label)}">
-            <div class="reg-view-box" data-cols-box style="${tableVarsStyle(state)}">
+            <div class="reg-view-box ${state.dense ? 'compact' : ''}" role="grid" data-cols-box style="${tableVarsStyle(state)}">
               <div data-region-thead>${tableHeadHTML(state, allSelected(total))}</div>
               <div class="reg-viewport" data-viewport>
                 <div class="reg-spacer" data-spacer></div>
@@ -377,7 +345,7 @@ export function mountOcMenu(host) {
 
           <aside class="reg-preview ${state.previewId ? '' : 'hidden'}" aria-label="Превью объекта"><div class="reg-preview-in" data-region-preview>${previewHTML(state)}</div></aside>
         </div>
-        <div class="reg-legend" aria-label="Обозначения">${legendHTML(state.tab)}</div>
+        <div class="reg-foot" data-region-foot>${footHTML()}</div>
       </div>`);
 
     bindShell();
@@ -409,13 +377,11 @@ export function mountOcMenu(host) {
     lastTotal = total;
     rowsCache = null;
 
-    const tot = scope.$('[data-region-total]');
-    if (tot) tot.innerHTML = totalHTML(total);
-    const railN = scope.$('[data-rail-n]');
-    if (railN) { const n = filterCount(); railN.textContent = String(n); railN.hidden = !n; }
-
-    const create = scope.$('[data-region-create]');
-    if (create) create.innerHTML = createDdHTML();
+    state.page = Math.min(state.page, pageCountOf(total, state.pageSize));
+    const toolbar = scope.$('[data-region-toolbar]');
+    if (toolbar) toolbar.innerHTML = toolbarHTML(total);
+    const foot = scope.$('[data-region-foot]');
+    if (foot) foot.innerHTML = footHTML();
 
     const bar = scope.$('[data-region-bar]');
     if (bar) bar.innerHTML = barHTML();
@@ -467,7 +433,7 @@ export function mountOcMenu(host) {
     if (!vp || !spacer || !rowsEl) return;
     const h = ROW();
 
-    spacer.style.height = (lastTotal * h) + 'px';
+    spacer.style.height = (pageRows() * h) + 'px';
 
     if (!lastTotal) {
       rowsEl.innerHTML = `<div class="reg-empty-row">${emptyHTML()}</div>`;
@@ -478,10 +444,11 @@ export function mountOcMenu(host) {
 
     const visible = Math.ceil(vp.clientHeight / h) + 8;
     const offset = Math.max(0, Math.floor(vp.scrollTop / h) - 4);
-    const rows = rowsAt(offset, visible);
+    const from = (state.page - 1) * state.pageSize;
+    const rows = rowsAt(from + offset, Math.min(visible, pageRows() - offset));
 
     rowsEl.style.transform = `translateY(${offset * h}px)`;
-    rowsEl.innerHTML = rowsHTML(state, rows, offset);
+    rowsEl.innerHTML = rowsHTML(state, rows, from + offset);
 
     if (cursor >= 0) {
       const el = rowsEl.querySelector(`[data-index="${cursor}"]`);
@@ -568,6 +535,7 @@ export function mountOcMenu(host) {
   }
 
   function resetFilters() {
+    state.page = 1;
     state.filter = emptyFilter();
     state.sliceKey = null;
     state.selected.clear();
@@ -590,6 +558,7 @@ export function mountOcMenu(host) {
     else if (key === 'keys') f.keys = null;
     else if (Array.isArray(f[key])) f[key] = f[key].filter((x) => x !== value);
     state.sliceKey = null;
+    state.page = 1;
     cursor = -1;
     renderData();
   }
@@ -605,6 +574,7 @@ export function mountOcMenu(host) {
 
   // Смена реестра (пункт меню → адрес ?tab=): отбор, выбор и превью — с чистого листа.
   function resetForTab() {
+    state.page = 1;
     state.selected.clear();
     state.previewId = null;
     state.previewType = null;
@@ -850,6 +820,7 @@ export function mountOcMenu(host) {
     if (isNarrow()) facetsNarrow = open; else state.facetsOpen = open;
     const wrap = scope.$('[data-facets-wrap]');
     if (wrap) wrap.classList.toggle('closed', !open);
+    scope.$('.reg-facets-tab-arrow')?.classList.toggle('closed', !open);
     const btn = scope.$('[data-facets-toggle]');
     if (btn) {
       btn.classList.toggle('on', open);
@@ -881,6 +852,7 @@ export function mountOcMenu(host) {
       if (state.sliceKey === def.key) { resetFilters(); return; }
       state.filter = filterForSlice(def, state.person);
       state.sliceKey = def.key;
+      state.page = 1;
       state.selected.clear();
       cursor = -1;
       renderData();
@@ -896,6 +868,7 @@ export function mountOcMenu(host) {
       const v = cb.value;
       const list = state.filter[key];
       state.filter[key] = cb.checked ? [...list, v] : list.filter((x) => x !== v);
+      state.page = 1;
       state.sliceKey = null;
       renderData();
     });
@@ -914,7 +887,7 @@ export function mountOcMenu(host) {
     });
 
     const stale = s.$('[data-stale]');
-    if (stale) stale.onchange = () => { state.filter.staleDays = stale.checked ? 30 : 0; state.sliceKey = null; renderData(); };
+    if (stale) stale.onchange = () => { state.filter.staleDays = stale.checked ? 30 : 0; state.page = 1; state.sliceKey = null; renderData(); };
 
     s.$$('[data-reset-filters]').forEach((b) => b.onclick = resetFilters);
     s.$$('[data-chip-remove]').forEach((b) => b.onclick = () => removeChip(b.dataset.chipRemove));
@@ -926,13 +899,31 @@ export function mountOcMenu(host) {
 
     s.$$('[data-bulk]').forEach((b) => b.onclick = () => bulkAction(b.dataset.bulk));
 
-    // Плотность строк: высота строки — переменная на корне страницы.
-    s.$$('[data-dense]').forEach((b) => b.onclick = (e) => {
+    s.$$('[data-density]').forEach((b) => b.onclick = (e) => {
       e.stopPropagation();
-      state.dense = b.dataset.dense === '1';
-      const root = s.$('.reg');
-      if (root) { root.classList.toggle('dense', state.dense); root.style.setProperty('--reg-row-h', ROW() + 'px'); }
+      state.dense = b.dataset.density === 'compact';
+      s.$('[data-cols-box]')?.classList.toggle('compact', state.dense);
       renderData();
+    });
+
+    // Воронка столбца — тот же поповер, что в реестре E-state.
+    s.$$('[data-col-filter]').forEach((b) => b.onclick = (e) => {
+      e.stopPropagation();
+      const key = b.dataset.colFilter;
+      const picked = state.filter[key].map(String);
+      const title = colDefs(state).find((c) => c.key === b.closest('[data-col]')?.dataset.col)?.label || '';
+      showFilter(b, { kind: 'list', title, options: columnOptions(lastFacets, key, picked), count: async (v) => countAll({ ...F(), [key]: v || [] }) }, picked.length ? picked : null, (v) => {
+        state.filter[key] = v || [];
+        state.sliceKey = null;
+        state.page = 1;
+        renderData();
+      });
+    });
+
+    const foot = s.$('[data-region-foot]');
+    if (foot) bindListControls(foot, {
+      onPage: (n) => { state.page = n; cursor = -1; const v = s.$('[data-viewport]'); if (v) v.scrollTop = 0; renderData(); },
+      onSize: (n) => { state.pageSize = n; state.page = 1; savePageSize('mockup.registry.size', n); renderData(); },
     });
 
     // Состав, порядок и ширина столбцов — общим механизмом ядра
@@ -977,8 +968,9 @@ export function mountOcMenu(host) {
     s.$$('[data-sort]').forEach((th) => th.onclick = (e) => {
       // Ручка изменения ширины живёт внутри ячейки шапки — клик по ней
       // сортировкой не является.
-      if (e.target.closest('[data-col-grip]')) return;
+      if (e.target.closest('[data-col-grip],[data-col-filter]')) return;
       const key = th.dataset.sort;
+      state.page = 1;
       state.sort = (state.sort.key === key)
         ? { key, dir: state.sort.dir === 'asc' ? 'desc' : 'asc' }
         : { key, dir: 'desc' };
@@ -997,6 +989,8 @@ export function mountOcMenu(host) {
     document.querySelectorAll('.dd.open').forEach((d) => d.classList.remove('open'));
     moreMenuOpen = false;
   });
+
+  bindLegend(scope);
 
   // --- Клавиатура ---------------------------------------------------------
   scope.onDocument('keydown', (e) => {
@@ -1024,11 +1018,12 @@ export function mountOcMenu(host) {
     if (!lastTotal) return;
     const h = ROW();
 
-    cursor = Math.max(0, Math.min(lastTotal - 1, (cursor < 0 ? -1 : cursor) + delta));
+    const from = (state.page - 1) * state.pageSize;
+    cursor = Math.max(from, Math.min(from + pageRows() - 1, (cursor < 0 ? from - 1 : cursor) + delta));
 
     const vp = scope.$('[data-viewport]');
     if (vp) {
-      const top = cursor * h;
+      const top = (cursor - from) * h;
       if (top < vp.scrollTop) vp.scrollTop = top;
       else if (top + h > vp.scrollTop + vp.clientHeight) vp.scrollTop = top + h - vp.clientHeight;
     }

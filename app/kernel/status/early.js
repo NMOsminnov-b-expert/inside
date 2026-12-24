@@ -33,9 +33,8 @@ function markOf(rec, typeId) {
 export function earlyStepHTML(rec, typeId) {
   const m = markOf(rec, typeId);
   if (!m) return '';
-  return `<span class="st-fork st-early-fork" aria-hidden="true"></span>
-    <button type="button" class="st-early st-early-${m.cls}" data-early aria-haspopup="dialog" title="${esc(m.label)}">
-      <span class="st-dot" aria-hidden="true"></span><span class="st-lbl">${esc(m.cls === 'can' ? 'Досрочно…' : m.label)}</span></button>`;
+  return `<button type="button" class="lc-fork lc-fork-muted can" data-early aria-haspopup="dialog" title="${esc(m.label)}">
+      <span class="lc-dot" aria-hidden="true"></span><span class="lc-lbl">${esc(m.cls === 'can' ? 'Досрочно…' : m.label)}</span></button>`;
 }
 
 export function earlyMiniHTML(rec, typeId) {
@@ -44,7 +43,7 @@ export function earlyMiniHTML(rec, typeId) {
   // «Можно направить» — и в свёрнутой шкале (пользователь 24.11.2026: «не выполнена ранняя отправка. Я не вижу кнопку»):
   // шкала обычно свёрнута, и боковой узел под «Направлен на осмотр» не виден.
   const text = m.cls === 'can' ? 'Досрочно на осмотр…' : m.short;
-  return `<button type="button" class="st-early-chip st-early-${m.cls}" data-early aria-haspopup="dialog" title="${esc(m.label)}">${esc(text)}</button>`;
+  return `<button type="button" class="btn btn-ghost" data-early aria-haspopup="dialog" title="${esc(m.label)}">${esc(text)}</button>`;
 }
 
 // --- окно ---------------------------------------------------------------------------------------------------------------

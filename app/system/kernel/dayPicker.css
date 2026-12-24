@@ -1,0 +1,19 @@
+.ins-date-picker{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(336px,calc(100vw - 16px));max-height:calc(100dvh - 16px);padding:12px;overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-panel);box-shadow:var(--shadow)}
+.ins-date-picker.pe .pe-grid-g{grid-template-columns:repeat(7,minmax(0,1fr))}
+.ins-date-picker.pe .pe-grid-g [data-day]{height:36px;padding:0;min-width:0}
+.ins-date-picker .pe-grid-f{border-top:1px solid var(--line-soft);padding-top:10px}
+.ins-date-picker .pe-grid-f .btn{border-radius:999px}
+.ins-date-picker .pe-grid-g [data-day]:disabled{opacity:.4;cursor:default}
+:is(.ins-plan,.pflow-body) .date-field [data-day-picker]{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;
+  width:34px;height:34px;min-width:34px;padding:0
+}
+:is(.ins-plan,.pflow-body) .date-field [data-day-picker] svg{display:block;flex:none;width:16px;height:16px}
+@media(min-width:768px){
+  .ins-plan .ins-bulk .date-field [data-day-picker]{width:30px;min-width:30px;height:30px;min-height:30px}
+}
+@media(max-width:767px){
+  .ins-date-picker.pe .pe-grid-h button,.ins-date-picker.pe .pe-grid-g [data-day],.ins-date-picker .pe-grid-f .btn{min-height:44px}
+  :is(.ins-plan,.pflow-body) .date-field [data-day-picker]{min-width:var(--m-hit,44px);min-height:var(--m-hit,44px)}
+  :is(.ins-plan,.pflow-body) .date-field [data-day-picker] svg{width:20px;height:20px}
+}

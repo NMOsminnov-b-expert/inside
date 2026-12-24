@@ -9,6 +9,7 @@
 // Сам список ролей и текущая роль/пользователь — общие с карточками ОЦ
 // всех 5 модулей (kernel/session.js), поэтому смена роли здесь сразу
 // видна и внутри карточек.
+import { loadPageSize } from '../../kit/kernel/dataTable.js';
 import { session, ROLES } from '../../kernel/session.js';
 import { localIso } from '../../kernel/fmt.js';
 
@@ -19,13 +20,13 @@ export { ROLES };
 const ROLE_PERMS = {
   any: { slices: ['my-insp', 'my-appr', 'my-cod', 'my-cod-insp', 'my-cod-scans', 'my-all'], create: true, assignInsp: true, setStatus: true, early: true },
   insp: { slices: ['my-insp', 'my-all'], create: false, assignInsp: false, setStatus: false, early: false },
-  appr: { slices: ['my-appr', 'my-all'], create: false, assignInsp: false, setStatus: false, early: false },
+  appr: { slices: ['my-appr', 'my-all'], create: true, assignInsp: false, setStatus: false, early: false },
   cod: { slices: ['my-cod', 'my-cod-insp', 'my-cod-scans', 'my-all'], create: true, assignInsp: true, setStatus: true, early: true },
   // Региональный менеджер назначает осмотры (ТЗ панели осмотров, 12.10.2026);
   // объекты не заводит и статус не ставит — «Осмотрен» ставит ЦОД.
   // Досрочно на осмотр направляют ЦОД и регионал (ответ пользователя 23.11.2026, kernel/earlyInspection.js).
   rm: { slices: ['my-all'], create: false, assignInsp: true, setStatus: false, early: true },
-  gov: { slices: ['my-all'], create: true, assignInsp: false, setStatus: false, early: false },
+  gov: { slices: ['my-all'], create: false, assignInsp: false, setStatus: false, early: false },
   admin: { slices: ['my-insp', 'my-appr', 'my-cod', 'my-cod-insp', 'my-cod-scans', 'my-all'], create: true, assignInsp: true, setStatus: true, early: true },
 };
 
@@ -60,7 +61,7 @@ export const COLUMNS = [
   // «Объект» — две строки: адрес и под ним тип · учреждение (канва главной
   // 01.10.2026): отдельные столбцы типа и учреждения при ширине 1280–1440
   // сжимали адрес до нечитаемого. Они остаются в меню столбцов.
-  { key: 'title', label: 'Адрес', width: 0, sort: 'title' },
+  { key: 'title', label: 'Адрес', width: 0, minWidth: 250, sort: 'title' },
   // Шире прежнего: к типу приписывается тип земель записи — «Земельный
   // участок · с/х» (уточнение пользователя 05.09.2026).
   // Тип, статус и учреждение уже прежнего: с 23.11.2026 они в столбцах по умолчанию (вид рабочей системы), и адрес
@@ -175,11 +176,13 @@ export function createState() {
     columnsMov: DEFAULT_COLUMNS_MOV.slice(),
     colWidthsMov: {},
     // Плотные строки — в одну строку (без типа и учреждения под адресом).
-    dense: true,
+    dense: false,
+    page: 1,
+    pageSize: loadPageSize('mockup.registry.size'),
     tab: 'estate',
     // Панель фильтров по умолчанию закрыта: открывается кнопкой «Фильтры»,
     // применённое видно чипами над таблицей (канва главной 01.10.2026).
-    facetsOpen: true,
+    facetsOpen: false,
     barOpen: { slices: true, recent: true },
     selected: new Map(),
     previewId: null,

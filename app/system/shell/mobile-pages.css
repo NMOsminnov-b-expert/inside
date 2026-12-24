@@ -1,0 +1,100 @@
+
+body[data-page="users"] .mshell .us-body{display:block}
+body[data-page="users"] .mshell .us-col{width:auto; min-width:0}
+body[data-page="users"] .mshell .us-pane{
+  width:auto; min-width:0; max-width:none; margin-top:12px;
+}
+body[data-page="users"] .mshell .us-split{display:none}
+body[data-page="users"] .mshell .us-tr > .us-td:first-child,
+body[data-page="users"] .mshell .us-thead > .us-th:first-child{
+  position:sticky; left:0; z-index:2; background:var(--panel);
+}
+body[data-page="users"] .mshell .us-tr.on > .us-td:first-child{background:var(--m-selected)}
+body[data-page="users"] .mshell .us-filters{flex-wrap:wrap; min-width:0}
+body[data-page="users"] .mshell .us-search{flex:1 1 100%}
+body[data-page="users"] .mshell .us-filters .select{flex:1 1 auto}
+body[data-page="institutions"] .mshell .inst-page{
+  display:block; height:auto; min-height:0; flex:none; overflow:visible;
+}
+body[data-page="institutions"] .mshell .inst-page > .tpane{
+  width:auto; flex-basis:auto; height:60dvh; max-height:60dvh; margin-bottom:10px;
+}
+body[data-page="institutions"] .mshell .inst-page > .tpane.collapsed{height:auto; max-height:none}
+body[data-page="institutions"] .mshell .inst-page > .tpane .tpane-body{overscroll-behavior-y:auto}
+body[data-page="institutions"] .mshell .imain{height:auto; overflow:visible}
+body[data-page="institutions"] .mshell .imain{padding:0}
+body[data-page="institutions"] .mshell .ihead{flex-direction:column; align-items:stretch}
+body[data-page="institutions"] .mshell .ihead-main{flex:0 0 auto}
+body[data-page="institutions"] .mshell .ihead-actions{flex-wrap:wrap}
+body[data-page="institutions"] .mshell .itabs{
+  flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;
+}
+body[data-page="institutions"] .mshell .itabs::-webkit-scrollbar{display:none}
+body[data-page="institutions"] .mshell .itab{flex:0 0 auto}
+body[data-page="docs"] .mshell .docs-topline{flex-direction:column; align-items:stretch}
+body[data-page="docs"] .mshell .docs-search-box{flex-basis:auto}
+body[data-page="docs"] .mshell .dd-body{grid-template-columns:1fr}
+body[data-page="docs"] .mshell .docs-card{box-sizing:border-box; flex-direction:column; gap:4px; cursor:pointer}
+body[data-page="docs"] .mshell .docs-card.sel{border-color:var(--blue-500)}
+body[data-page="docs"] .mshell .docs-card:active{background:var(--surface-4)}
+body[data-page="docs"] .mshell .docs-card-top{display:flex; align-items:center}
+body[data-page="docs"] .mshell .docs-card-name{
+  flex:1 1 auto; color:var(--ink);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+body[data-page="docs"] .mshell .docs-card-foot{display:flex; align-items:center}
+body[data-page="docs"] .mshell .dtbl-thead,
+body[data-page="docs"] .mshell .docs-cols{display:none}
+body[data-page="docs"] .mshell .dtbl-viewport,
+body[data-page="docs"] .mshell .dtbl-rows,
+body[data-page="docs"] .mshell [data-rows]{min-width:0}
+body[data-page="docs"] .mshell .dtbl-rows{right:0}
+body[data-page="docs"] .mshell .dtbl-box{overflow-x:hidden; background:none; border:0; box-shadow:none}
+body[data-page="docs"] .mshell .docs{height:auto; overflow:visible; flex:none}
+body[data-page="docs"] .mshell .dtbl-box{flex:none; min-height:0; overflow-y:visible}
+body[data-page="docs"] .mshell .dtbl-viewport{flex:none; height:auto; overflow:visible}
+body[data-page="docs"] .mshell .docs-detail{height:auto; overflow:visible; flex:none}
+body[data-page="docs"] .mshell .dd-title h2{display:none}
+body[data-page="dictionaries"] .mshell .dc{
+  height:auto; min-height:0; flex:none; overflow:visible;
+}
+body[data-page="dictionaries"] .mshell .dc-cols,
+body[data-page="dictionaries"] .mshell .dc-steps{
+  display:block; height:auto; min-height:0; overflow:visible;
+}
+body[data-page="dictionaries"] .mshell .dc-step.wide{min-width:0}
+body[data-page="dictionaries"] .mshell .dc-step-body,
+body[data-page="dictionaries"] .mshell .tpane-body{
+  padding-bottom:calc(84px + env(safe-area-inset-bottom));
+}
+body[data-page="notes"] .mshell .nt-row{flex-wrap:wrap}
+body[data-page="notes"] .mshell .nt-author,
+body[data-page="notes"] .mshell .nt-date{flex:0 1 auto; min-width:0}
+body[data-page="notes"] .mshell .nt-main{flex:1 1 0; min-width:0}
+body[data-page="notes"] .mshell .nt-side{
+  flex:1 0 100%; align-items:center;
+}
+body[data-page="notes"] .mshell .nt-filters{flex-wrap:wrap}
+.mshell .dtbl-foot{flex-wrap:wrap; gap:8px}
+.mshell .dtbl-box{min-width:0}
+body[data-page="photos"] .mshell .pho-light-head{flex-wrap:wrap}
+body[data-page="photos"] .mshell .pho-light-actions{
+  margin-left:0; width:100%; justify-content:space-between;
+}
+body[data-page="photos"] .mshell .pho-light-stage{position:relative; padding:12px 8px 18px}
+body[data-page="photos"] .mshell .pho-nav{
+  position:absolute; top:50%; transform:translateY(-50%); z-index:2;
+}
+body[data-page="photos"] .mshell [data-light-prev]{left:8px}
+body[data-page="photos"] .mshell [data-light-next]{right:8px}
+body[data-page="docs"] .mshell .docs-card-top{min-width:0;overflow:hidden}
+body[data-page="docs"] .mshell .docs-card-top .chip{max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-page="docs"] .mshell .docs-search,
+body[data-page="photos"] .mshell .pho-search{min-height:44px;font-size:var(--m-body);box-shadow:none}
+body[data-page="photos"] .mshell .pho-select{max-width:100%}
+body[data-page="photos"] .mshell .pho-tools{min-width:0;max-width:100%}
+body[data-page="docs"] .mshell .docs-toolbar .btn,
+body[data-page="photos"] .mshell .pho-bar .btn,
+body[data-page="notes"] .mshell .nt-filters .btn{min-height:44px}
+body[data-page="photos"] .mshell .pho-td-thumb{width:56px; height:56px}
+body[data-page="photos"] .mshell .as-table .dtbl-tr{min-height:64px; align-items:center}

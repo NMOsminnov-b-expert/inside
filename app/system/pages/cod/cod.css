@@ -1,0 +1,601 @@
+
+body[data-page="institutions"] .cod-page{display:block}
+body[data-page="institutions"] .cod-main{padding:9px 18px 32px}
+body[data-page="institutions"] .cod-head-chips{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+body[data-page="institutions"] .cod-head-chips .chip,body[data-page="institutions"] .cod-flags .chip{font-size:var(--t-micro)}
+body[data-page="institutions"] .cod-sub-line{color:var(--muted)}
+body[data-page="institutions"] .cod-facts b{color:var(--ink);font-weight:600}
+body[data-page="institutions"] .cod-late{color:var(--danger) !important;font-weight:600}
+body[data-page="institutions"] .cod-b{font-weight:600;color:var(--ink)}
+body[data-page="institutions"] .cod-link{color:var(--blue-700);text-decoration:underline;text-underline-offset:2px}
+body[data-page="institutions"] .cod-page .card-nav{flex-wrap:nowrap;align-items:flex-start}
+body[data-page="institutions"] .cod-tiles{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+body[data-page="institutions"] .cod-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:92px;padding:9px 12px;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-control);text-align:left}
+body[data-page="institutions"] button.cod-tile{cursor:pointer;transition:border-color var(--dur-fast)}
+body[data-page="institutions"] button.cod-tile:hover{border-color:var(--blue-500)}
+body[data-page="institutions"] .cod-tile.on{border-color:var(--blue-600);background:var(--blue-50)}
+body[data-page="institutions"] .cod-tile b{font-size:1.35rem;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--ink)}
+body[data-page="institutions"] .cod-tile span{font-size:var(--t-caption);color:var(--muted)}
+body[data-page="institutions"] .cod-tile.ok b{color:var(--green-700)}
+body[data-page="institutions"] .cod-tile.warn b{color:var(--amber-700)}
+body[data-page="institutions"] .cod-tile.bad b{color:var(--danger)}
+body[data-page="institutions"] .cod-search{width:280px;max-width:100%}
+body[data-page="institutions"] .cod-chk{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:var(--t-body);color:var(--ink);text-transform:none;letter-spacing:0}
+body[data-page="institutions"] .cod-indent{display:inline-flex;align-items:center;gap:6px;padding-left:calc(var(--d) * 22px);min-width:0;max-width:100%}
+body[data-page="institutions"] .cod-indent > span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+body[data-page="institutions"] .cod-caret,body[data-page="institutions"] .cod-caret-gap{flex:0 0 18px;width:18px;height:18px;display:inline-block}
+body[data-page="institutions"] .cod-caret{border-radius:var(--r-mini);position:relative}
+body[data-page="institutions"] .cod-caret::before{content:"";position:absolute;inset:0;margin:auto;width:6px;height:6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform var(--dur-fast)}
+body[data-page="institutions"] .cod-caret.open::before{transform:rotate(45deg)}
+body[data-page="institutions"] .cod-caret:hover{background:var(--blue-50)}
+body[data-page="institutions"] .cod-flags{white-space:normal}
+body[data-page="institutions"] .cod-flags .chip{margin:1px 4px 1px 0}
+body[data-page="institutions"] .cod-continues-chip .chip{border-style:dashed}
+body[data-page="institutions"] tr.cod-row-cont td:first-child{box-shadow:inset 3px 0 0 var(--amber-600)}
+body[data-page="institutions"] .cod-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-panel);padding:14px 16px;margin-bottom:12px;min-width:0}
+body[data-page="institutions"] .cod-panel h3{margin:0 0 10px;font-size:var(--t-strong);font-weight:600;color:var(--ink)}
+body[data-page="institutions"] .cod-panel h3 .muted,body[data-page="institutions"] .cod-h3 .muted{font-weight:400;font-size:var(--t-label)}
+body[data-page="institutions"] .cod-h2{margin:0 0 4px;font-size:1.1rem;color:var(--ink)}
+body[data-page="institutions"] .cod-h3{margin:4px 0 0;font-size:var(--t-strong);color:var(--ink)}
+body[data-page="institutions"] .cod-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+body[data-page="institutions"] .cod-panel-head h3{margin:0}
+body[data-page="institutions"] .cod-panel-foot{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+body[data-page="institutions"] .cod-accent{border-color:var(--blue-600)}
+body[data-page="institutions"] .cod-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:0 12px}
+body[data-page="institutions"] .cod-cols2,body[data-page="institutions"] .cod-form-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:12px;align-items:start}
+body[data-page="institutions"] .cod-panel .iform-grid,body[data-page="institutions"] .sec-card .iform-grid,body[data-page="institutions"] .cod-modal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px 12px}
+body[data-page="institutions"] .cod-one{grid-template-columns:minmax(0,1fr) !important}
+body[data-page="institutions"] .cod-radios{display:flex;gap:16px;flex-wrap:wrap;min-height:34px;align-items:center}
+body[data-page="institutions"] .ihint{margin:6px 0;font-size:var(--t-caption);color:var(--muted);line-height:1.5}
+body[data-page="institutions"] .cod-intro{margin:0 0 10px;max-width:900px}
+body[data-page="institutions"] .cod-intro-fold{margin:0 0 10px}
+body[data-page="institutions"] .cod-intro-fold > summary{cursor:pointer;width:max-content;max-width:100%;padding:4px 0;
+  font-size:var(--t-label);font-weight:600;color:var(--ink-accent)}
+body[data-page="institutions"] .cod-intro-fold[open] > summary{margin-bottom:6px}
+body[data-page="institutions"] .cod-problem{width:100%;min-height:72px;resize:vertical;padding:7px 10px;font:inherit}
+body[data-page="institutions"] .cod-wrap{white-space:normal;line-height:1.4}
+body[data-page="institutions"] .cod-right{display:flex;justify-content:flex-end}
+body[data-page="institutions"] .cod-wide{width:100%;justify-content:center;margin-top:8px}
+body[data-page="institutions"] .cod-steps{margin:0 0 12px;padding-left:20px;line-height:1.7;color:var(--ink)}
+body[data-page="institutions"] .cod-code-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+body[data-page="institutions"] .cod-code-chip{padding:5px 10px;border:1px solid var(--line);border-radius:var(--r-mini);font-size:var(--t-label);color:var(--ink-body);background:var(--panel);cursor:pointer}
+body[data-page="institutions"] .cod-code-chip:hover{border-color:var(--blue-500)}
+body[data-page="institutions"] .cod-code-chip.on{border-color:var(--blue-600);background:var(--blue-50);color:var(--blue-700);font-weight:600}
+body[data-page="institutions"] .cod-sub-row{display:flex;gap:8px;margin-bottom:6px}
+body[data-page="institutions"] .cod-sub-row .input{flex:1 1 auto}
+body[data-page="institutions"] .cod-qty{width:100%;height:30px;padding:4px 8px;text-align:right;font-variant-numeric:tabular-nums}
+body[data-page="institutions"] .cod-tz{background:var(--surface-4)}
+body[data-page="institutions"] .cod-subrow td{color:var(--muted);font-size:var(--t-label)}
+body[data-page="institutions"] .cod-subrow td:first-child{padding-left:24px}
+body[data-page="institutions"] .cod-total td{background:var(--surface-5);font-weight:600}
+body[data-page="institutions"] .cod-docs{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:12px;align-items:start}
+body[data-page="institutions"] .split:not(.split-closed) .cod-docs{grid-template-columns:minmax(0,1fr)}
+body[data-page="institutions"] .cod-group[data-edge] td:first-child{box-shadow:inset 3px 0 0 var(--plate-edge)}
+body[data-page="institutions"] .cod-group td{background:var(--surface-5);font-weight:600;color:var(--ink)}
+body[data-page="institutions"] .cod-doc-row{cursor:pointer}
+body[data-page="institutions"] .cod-doc-row:hover td{background:var(--blue-50)}
+body[data-page="institutions"] .cod-doc-row td:first-child{padding-left:24px}
+body[data-page="institutions"] .cod-doc-ico{display:inline-block;width:10px;height:12px;margin-right:8px;border:1.5px solid var(--muted);border-radius:2px;vertical-align:-1px}
+body[data-page="institutions"] .cod-none td{color:var(--muted);padding-left:24px}
+body[data-page="institutions"] .cod-side{display:flex;flex-direction:column}
+body[data-page="institutions"] .cod-ready.on{border-color:var(--green-700)}
+body[data-page="institutions"] .cod-ready ul{list-style:none;margin:0 0 8px;padding:0;line-height:1.8}
+body[data-page="institutions"] .cod-ready li{color:var(--muted)}
+body[data-page="institutions"] .cod-ready li.ok{color:var(--green-700)}
+body[data-page="institutions"] .cod-req-h{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700}
+body[data-page="institutions"] .cod-drop{display:block;padding:14px;margin:6px 0 10px;text-align:center;cursor:pointer;border:1.5px dashed var(--line-input);border-radius:var(--r-control);color:var(--muted);font-size:var(--t-label)}
+body[data-page="institutions"] .cod-drop:hover{border-color:var(--blue-600);color:var(--blue-700)}
+body[data-page="institutions"] .cod-panel .ifield,body[data-page="institutions"] .sec-card .ifield{margin-bottom:8px}
+body[data-page="institutions"] .cod-oc-card{border-color:var(--blue-600)}
+body[data-page="institutions"] .cod-oc-card dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 10px;margin:0 0 10px;font-size:var(--t-body)}
+body[data-page="institutions"] .cod-oc-card dt{color:var(--muted)}
+body[data-page="institutions"] .cod-oc-card dd{margin:0;color:var(--ink)}
+body[data-page="institutions"] .cod-cont-note{border-left:3px solid var(--amber-600)}
+body[data-page="institutions"] .cod-switch{margin:10px 0 12px}
+body[data-page="institutions"] .cod-rep-bar{
+  flex:none;min-width:0;margin:0 0 12px;padding:0 14px;border:1px solid var(--line);
+  border-radius:var(--r-panel);background:var(--panel);box-shadow:var(--shadow)
+}
+body[data-page="institutions"] .cod-rep-top,
+body[data-page="institutions"] .cod-rep-acts,
+body[data-page="institutions"] .cod-filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-width:0}
+body[data-page="institutions"] .cod-rep-top{padding:10px 0;justify-content:space-between}
+body[data-page="institutions"] .cod-rep-acts{margin-left:auto}
+body[data-page="institutions"] .cod-rep-bar .cod-switch{margin:0}
+body[data-page="institutions"] .cod-filters{padding:10px 0;border-top:1px solid var(--line)}
+body[data-page="institutions"] .cod-filters > :is(.psel,select){min-width:150px;max-width:100%}
+body[data-page="institutions"] .cod-filters .cod-search{flex:1 1 280px;max-width:420px}
+@media (min-width:768px) and (min-height:650px){
+  body[data-page="institutions"] .cod-wide-page > .cod-main{overflow:visible}
+  body[data-page="institutions"] .cod-wide-page .cod-rep-bar{position:sticky;top:0;z-index:9}
+}
+body[data-page="institutions"] .cod-official .itbl th,body[data-page="institutions"] .cod-official .itbl td{white-space:normal;border:1px solid var(--line);vertical-align:top}
+body[data-page="institutions"] .cod-official .cod-band{text-align:center;background:var(--blue-50);color:var(--blue-700);font-size:var(--t-strong)}
+body[data-page="institutions"] .cod-official tbody tr{cursor:pointer}
+body[data-page="institutions"] .modal.cod-modal-wide{width:min(720px,calc(100vw - 32px));max-width:none}
+body[data-page="institutions"] .cod-oc-list tbody tr{cursor:pointer}
+body[data-page="institutions"] .cod-oc-list tbody tr:hover td{background:var(--blue-50)}
+body[data-page="institutions"] [data-cod-oc-all] .dtbl-pg{margin-top:10px}
+body[data-page="institutions"] .cod-who{margin:12px 0 4px}
+body[data-page="institutions"] .cod-oc-after{display:flex;gap:6px;align-items:center;margin:10px 0}
+body[data-page="institutions"] .cod-file{padding:5px 8px;margin-top:4px;border-radius:var(--r-mini);background:var(--surface-5);font-size:var(--t-label)}
+body[data-page="institutions"] .modal-body{white-space:normal}
+.cod-notes{padding:12px}
+.cod-notes .cod-comment-new{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.cod-notes textarea{min-height:72px;padding:7px 10px;font:inherit;resize:vertical}
+.cod-notes .cod-comment-new .btn{align-self:flex-end}
+.cod-notes .cod-comment{padding:9px 12px;margin-bottom:6px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-control);line-height:1.5}
+.cod-notes .cod-comment .muted{font-size:var(--t-caption)}
+@media (max-width: 1000px){
+  body[data-page="institutions"] .cod-docs,body[data-page="institutions"] .cod-cols2,body[data-page="institutions"] .cod-form-top{grid-template-columns:minmax(0,1fr)}
+  body[data-page="institutions"] .cod-list{min-width:900px}
+  body[data-page="institutions"] .cod-main .icols{overflow-x:auto}
+}
+body[data-page="institutions"] .cod-page:not(.cod-wide-page){display:flex}
+body[data-page="institutions"] .cod-page .tp-row,
+body[data-page="institutions"] .cod-page .tp-kids .tp-row{padding-left:6px}
+body[data-page="institutions"] .cod-page .tp-leaf,
+body[data-page="institutions"] .cod-page .tp-kids .tp-leaf{padding-left:24px}
+body[data-page="institutions"] .cod-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--chip-ink);margin-left:6px}
+body[data-page="institutions"] .cod-dot.ring{background:transparent;box-shadow:inset 0 0 0 1.5px var(--chip-ink)}
+body[data-page="institutions"] .cod-lock{flex:0 0 auto;font-style:normal;font-size:var(--t-micro);color:var(--danger);margin-left:4px}
+body[data-page="institutions"] .tp-row.cod-continues{outline:1.5px dashed var(--amber-600);outline-offset:-2px;border-radius:var(--r-mini)}
+body[data-page="institutions"] .tp-row.cod-overdue{outline:1.5px solid var(--danger);outline-offset:-2px;border-radius:var(--r-mini)}
+body[data-page="institutions"] .tp-row.cod-inactive .tp-label{color:var(--muted);font-style:italic}
+body[data-page="institutions"] .cod-pane-sel{display:flex;flex-direction:column;gap:6px;margin:10px 12px 4px}
+body[data-page="institutions"] .cod-pane-sel .select{width:100%}
+body[data-page="institutions"] .cod-pane-reset{margin:4px 12px}
+body[data-page="institutions"] .cod-foot{display:flex;gap:6px;flex-wrap:wrap}
+body[data-page="institutions"] .cod-tile{border-left:3px solid var(--lc, var(--line))}
+body[data-page="institutions"] .cod-tile-slate{--lc:var(--slate-500)}
+body[data-page="institutions"] .cod-tile-amber{--lc:var(--amber-600)}
+body[data-page="institutions"] .cod-tile-rose{--lc:var(--danger)}
+body[data-page="institutions"] .cod-tile-green{--lc:var(--green-700)}
+body[data-page="institutions"] .cod-tile-teal{--lc:var(--teal-600)}
+body[data-page="institutions"] .cod-tile-blue{--lc:var(--blue-600)}
+body[data-page="institutions"] .cod-stack{display:flex;gap:2px;width:var(--w,100%);min-width:6px;height:22px;border-radius:var(--r-mini);overflow:hidden;margin:6px 0}
+body[data-page="institutions"] .cod-seg{display:flex;align-items:center;justify-content:center;min-width:3px;background:var(--lc)}
+body[data-page="institutions"] .cod-seg:first-child{border-radius:4px 0 0 4px}
+body[data-page="institutions"] .cod-seg:last-child{border-radius:0 4px 4px 0}
+body[data-page="institutions"] .cod-seg.hatch,body[data-page="institutions"] .cod-sw.hatch{background:repeating-linear-gradient(45deg,var(--lc) 0 4px,var(--lc-bg) 4px 7px)}
+body[data-page="institutions"] .cod-seg i{font-style:normal;font-size:var(--t-micro);font-weight:700;color:var(--panel);font-variant-numeric:tabular-nums}
+body[data-page="institutions"] .cod-seg.hatch i{color:var(--ink);background:var(--panel);padding:0 4px;border-radius:4px}
+body[data-page="institutions"] .cod-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:var(--t-label);color:var(--ink-body)}
+body[data-page="institutions"] .cod-leg{display:inline-flex;align-items:center;gap:6px}
+body[data-page="institutions"] .cod-leg b{font-variant-numeric:tabular-nums;color:var(--ink)}
+body[data-page="institutions"] .cod-sw{width:12px;height:12px;border-radius:3px;background:var(--lc)}
+body[data-page="institutions"] .cod-hero{display:flex;gap:22px;align-items:center}
+body[data-page="institutions"] .cod-hero-main{flex:1 1 auto;min-width:0}
+body[data-page="institutions"] .cod-ring{flex:0 0 132px;width:132px;height:132px}
+body[data-page="institutions"] .cod-ring-bg{fill:none;stroke:var(--surface-9);stroke-width:12}
+body[data-page="institutions"] .cod-ring-fg{fill:none;stroke:var(--green-700);stroke-width:12;stroke-linecap:round}
+body[data-page="institutions"] .cod-ring-n{font-size:26px;font-weight:700;fill:var(--ink)}
+body[data-page="institutions"] .cod-ring-l{font-size:12px;fill:var(--muted)}
+body[data-page="institutions"] .cod-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px}
+body[data-page="institutions"] .cod-kpis-row{margin:12px 0}
+body[data-page="institutions"] .cod-kpi{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:var(--surface-4);border-radius:var(--r-control);border-left:3px solid var(--k)}
+body[data-page="institutions"] .cod-kpi span{font-size:var(--t-caption);color:var(--muted)}
+body[data-page="institutions"] .cod-kpi b{font-size:1.5rem;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink)}
+body[data-page="institutions"] .cod-kpi em{font-style:normal;font-size:var(--t-caption);color:var(--muted)}
+body[data-page="institutions"] .cod-kpi-slate{--k:var(--slate-500)}
+body[data-page="institutions"] .cod-kpi-green{--k:var(--green-700)}
+body[data-page="institutions"] .cod-kpi-amber{--k:var(--amber-600)}
+body[data-page="institutions"] .cod-kpi-rose{--k:var(--danger)}
+body[data-page="institutions"] .cod-kpi-blue{--k:var(--blue-600)}
+body[data-page="institutions"] .cod-kpi-teal{--k:var(--teal-600)}
+body[data-page="institutions"] .cod-rep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr));gap:0 12px}
+body[data-page="institutions"] .cod-bars{display:flex;flex-direction:column;gap:4px}
+body[data-page="institutions"] .cod-bar-row{display:grid;grid-template-columns:150px minmax(0,1fr) 36px 128px;gap:10px;align-items:center}
+body[data-page="institutions"] .cod-bar-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:var(--t-body)}
+body[data-page="institutions"] .cod-bar-total{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+body[data-page="institutions"] .cod-bar-late .chip{font-size:var(--t-micro)}
+body[data-page="institutions"] .cod-late-list{display:flex;flex-direction:column}
+body[data-page="institutions"] .cod-late-row{display:grid;grid-template-columns:minmax(0,1fr) 200px minmax(120px,240px) 56px;gap:12px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line-soft);cursor:pointer;border-radius:var(--r-mini)}
+body[data-page="institutions"] .cod-late-row:hover{background:var(--blue-50)}
+body[data-page="institutions"] .cod-late-name{display:flex;flex-direction:column;min-width:0}
+body[data-page="institutions"] .cod-late-name b,body[data-page="institutions"] .cod-late-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-page="institutions"] .cod-late-name span{font-size:var(--t-caption)}
+body[data-page="institutions"] .cod-late-track{height:8px;background:var(--surface-9);border-radius:4px;overflow:hidden}
+body[data-page="institutions"] .cod-late-fill{display:block;height:100%;background:var(--danger);border-radius:4px}
+body[data-page="institutions"] .cod-late-days{text-align:right;font-weight:700;color:var(--danger);font-variant-numeric:tabular-nums}
+body[data-page="institutions"] .cod-official-title{margin:-2px 0 12px;padding:10px 12px;border-radius:var(--r-control);background:var(--blue-50);color:var(--blue-700);font-weight:600;text-align:center}
+body[data-page="institutions"] .cod-official .itbl{table-layout:fixed}
+body[data-page="institutions"] .cod-official .itbl th,body[data-page="institutions"] .cod-official .itbl td{white-space:normal;vertical-align:top;border:0;border-bottom:1px solid var(--line-soft)}
+body[data-page="institutions"] .cod-cell-chip{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+body[data-page="institutions"] .cod-cell-chip .chip{font-size:var(--t-micro)}
+@media (max-width: 1000px){
+  body[data-page="institutions"] .cod-hero{flex-direction:column;align-items:stretch}
+  body[data-page="institutions"] .cod-bar-row{grid-template-columns:110px minmax(0,1fr) 30px}
+  body[data-page="institutions"] .cod-bar-late{display:none}
+  body[data-page="institutions"] .cod-late-row{grid-template-columns:minmax(0,1fr) 56px}
+  body[data-page="institutions"] .cod-late-row .chip,body[data-page="institutions"] .cod-late-track{display:none}
+}
+body[data-page="institutions"] .cod-head .ititle{flex-wrap:wrap}
+body[data-page="institutions"] .cod-head .ihead-actions{align-self:flex-start}
+body[data-page="institutions"] .cod-assign-inline{margin-left:-6px}
+body[data-page="institutions"] .cod-pane-top{display:flex;gap:6px;margin:10px 12px 0}
+body[data-page="institutions"] .cod-pane-top .btn-primary{flex:1 1 auto;justify-content:center}
+body[data-page="institutions"] .cod-pane-top .dd-menu{left:auto;right:0}
+body[data-page="institutions"] .modal .cod-code-chips{margin:0}
+body[data-page="institutions"] .cod-pills{display:flex;flex-wrap:wrap;gap:4px;margin:8px 12px 0}
+body[data-page="institutions"] .cod-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:var(--t-label);color:var(--ink-body);cursor:pointer}
+body[data-page="institutions"] .cod-pill b{font-size:var(--t-micro);color:var(--muted);font-variant-numeric:tabular-nums}
+body[data-page="institutions"] .cod-pill:hover{border-color:var(--blue-500)}
+body[data-page="institutions"] .cod-pill.on{border-color:var(--blue-600);background:var(--blue-50);color:var(--blue-700)}
+body[data-page="institutions"] .cod-pill.on b{color:var(--blue-700)}
+body[data-page="institutions"] .cod-filt{margin:6px 12px 2px}
+body[data-page="institutions"] .cod-filt summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:var(--t-label);font-weight:600;color:var(--muted);padding:4px 0;list-style:none}
+body[data-page="institutions"] .cod-filt summary::before{content:"▸";transition:transform var(--dur-fast)}
+body[data-page="institutions"] .cod-filt[open] summary::before{transform:rotate(90deg)}
+body[data-page="institutions"] .cod-filt summary b{font-size:var(--t-micro);padding:0 6px;border-radius:999px;background:var(--blue-50);color:var(--blue-700)}
+body[data-page="institutions"] .cod-filt-reset{margin-left:auto;color:var(--blue-700);font-weight:400;text-decoration:underline}
+body[data-page="institutions"] .cod-filt .cod-pane-sel{margin:4px 0 0}
+body[data-page="institutions"] .cod-where{color:var(--muted)}
+body[data-page="institutions"] .cod-modal-sec{grid-column:1 / -1;display:flex;flex-direction:column;gap:2px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+body[data-page="institutions"] .cod-modal-sec b{color:var(--ink);font-size:var(--t-strong)}
+body[data-page="institutions"] .cod-modal-sec .muted{font-size:var(--t-caption)}
+body[data-page="institutions"] .cod-modal .ihint.wide{grid-column:1 / -1;margin:0}
+body[data-page="institutions"] .cod-head .ihead-main{flex:1 1 0;min-width:0}
+body[data-page="institutions"] .cod-head .ititle{flex-wrap:nowrap;min-width:0}
+body[data-page="institutions"] .cod-head .ititle h2{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-page="institutions"] .cod-head .cod-head-chips{flex:0 1 auto;min-width:0;flex-wrap:nowrap;overflow:hidden}
+body[data-page="institutions"] .cod-head .cod-where{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-page="institutions"] .cod-head .ihead-actions{flex:0 0 auto;flex-wrap:nowrap}
+body[data-page="institutions"] .cod-head .cod-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 12px;margin:6px 0 0;font-size:var(--t-body)}
+body[data-page="institutions"] .cod-head .cod-facts dt{color:var(--muted);margin:0}
+body[data-page="institutions"] .cod-head .cod-facts dd{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+body[data-page="institutions"] .cod-fact-sep{margin:0 6px;color:var(--muted)}
+body[data-page="institutions"] .cod-kebab-btn{width:30px;padding:0;justify-content:center;font-size:var(--t-strong);line-height:1}
+body[data-page="institutions"] .cod-kebab .dd-menu{left:auto;right:0}
+body[data-page="institutions"] .cod-kebab .dd-sep{height:1px;margin:5px 4px;background:var(--line-soft)}
+body[data-page="institutions"] .cod-kebab .dd-menu button.dd-danger{color:var(--danger)}
+body[data-page="institutions"] .cod-kebab .dd-menu button.dd-danger:hover{background:color-mix(in srgb,var(--danger) 12%,transparent)}
+body[data-page="institutions"] .cod-kebab .dd-menu button[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+body[data-page="institutions"] .cod-kebab .dd-menu button[aria-disabled="true"]:hover{background:none}
+body[data-page="institutions"] .cod-page .card-nav > .tabs{flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex-wrap:nowrap}
+body[data-page="institutions"] .cod-page .card-nav > .tabs::-webkit-scrollbar{display:none}
+body[data-page="institutions"] .cod-page .card-nav > .tabs .tab{flex:0 0 auto}
+body[data-page="institutions"] .cod-page .card-nav > .lc-pop{flex:0 0 auto;margin-left:auto;max-width:60%}
+body[data-page="institutions"] .cod-page .card-nav:not(.lc-shaped) > .lc-pop.open{flex:1 1 100%;max-width:none}
+body[data-page="institutions"] .cod-page .card-nav .lc-mini-next,body[data-page="institutions"] .cod-page .card-nav .lc-mini-cap{display:none}
+@container cardnav (max-width: 760px){
+  body[data-page="institutions"] .cod-page .card-nav > .lc-pop{max-width:none}
+}
+@media (max-width: 1280px){
+  body[data-page="institutions"] .cod-page .card-nav{flex-wrap:wrap}
+  body[data-page="institutions"] .cod-page .card-nav > .lc-pop{flex:1 1 100%;max-width:none;margin-left:0}
+}
+body[data-page="institutions"] .modal.cod-modal-wide{display:flex;flex-direction:column;max-height:calc(100vh - 48px)}
+body[data-page="institutions"] .cod-edit-body{overflow:auto;min-height:0;flex:1 1 auto}
+body[data-page="institutions"] .cod-edit-tabs{position:sticky;top:-1px;z-index:2;margin:0 0 14px;width:100%}
+body[data-page="institutions"] .cod-edit-tabs .tab{flex:1 1 0;justify-content:center}
+body[data-page="institutions"] .cod-step{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--surface-9);color:var(--muted);font-size:var(--t-micro);font-weight:700}
+body[data-page="institutions"] .tab.active .cod-step{background:var(--blue-600);color:var(--panel)}
+body[data-page="institutions"] .cod-ms{position:relative}
+body[data-page="institutions"] .cod-ms .ms-drop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5}
+body[data-page="institutions"] button.cod-seg{border:0;padding:0;cursor:pointer;font:inherit;transition:filter var(--dur-fast)}
+body[data-page="institutions"] button.cod-seg:hover{filter:brightness(1.15)}
+body[data-page="institutions"] button.cod-seg:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+body[data-page="institutions"] .cod-bar-head{font-size:var(--t-micro);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:2px}
+body[data-page="institutions"] .cod-bar-head span:nth-child(3){text-align:right}
+body[data-page="institutions"] button.cod-bar-total{border:0;background:none;cursor:pointer;padding:2px 4px;border-radius:var(--r-mini)}
+body[data-page="institutions"] button.cod-bar-total:hover{background:var(--blue-50);color:var(--blue-700)}
+body[data-page="institutions"] .cod-late-btn{border:0;background:none;padding:0;cursor:pointer}
+body[data-page="institutions"] button.cod-pick{border:0;background:none;padding:2px 4px;margin:0 -4px;text-align:left;cursor:pointer;border-radius:var(--r-mini);font:inherit;color:var(--ink);max-width:100%}
+body[data-page="institutions"] button.cod-pick:hover{background:var(--blue-50);color:var(--blue-700)}
+body[data-page="institutions"] button.cod-pick.on{background:var(--blue-50);color:var(--blue-700);font-weight:600}
+body[data-page="institutions"] .cod-bar-sum{border-top:1px solid var(--line-soft);padding-top:6px;margin-top:2px}
+body[data-page="institutions"] .cod-pick-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+body[data-page="institutions"] .cod-tbl-scroll{overflow-x:auto}
+body[data-page="institutions"] .cod-rep-tbl th.num .col-label{white-space:normal}
+body[data-page="institutions"] .cod-rep-tbl tr.on td{background:var(--blue-50)}
+body[data-page="institutions"] .cod-rep-tbl tr.cod-tbl-sum td{border-top:1px solid var(--line);font-weight:700}
+body[data-page="institutions"] .cod-num-btn{border:0;background:none;padding:2px 4px;cursor:pointer;font:inherit;color:inherit;font-variant-numeric:tabular-nums;border-radius:var(--r-mini)}
+body[data-page="institutions"] .cod-num-btn:hover{background:var(--blue-50);color:var(--blue-700)}
+body[data-page="institutions"] .cod-kpi em .cod-link{border:0;background:none;padding:0;font:inherit;cursor:pointer}
+body[data-page="institutions"] .cod-wait-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line-soft);cursor:pointer;border-radius:var(--r-mini)}
+body[data-page="institutions"] .cod-wait-row:hover{background:var(--blue-50)}
+body[data-page="institutions"] .cod-wait-problem{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink)}
+@media (max-width: 1000px){
+  body[data-page="institutions"] .cod-wait-row{grid-template-columns:minmax(0,1fr);gap:4px}
+}
+body[data-page="institutions"] .cod-br-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+body[data-page="institutions"] .cod-br-tbl td{vertical-align:middle}
+body[data-page="institutions"] .cod-br-tbl .num{white-space:nowrap}
+body[data-page="institutions"] .cod-br-in{display:flex;align-items:center;gap:4px;padding-left:calc(var(--lvl) * 18px);min-width:0}
+body[data-page="institutions"] .cod-br-in .cod-link{border:0;background:none;padding:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;overflow:hidden;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+body[data-page="institutions"] .cod-br-in .cod-link:hover{color:var(--blue-700);text-decoration:underline}
+body[data-page="institutions"] .cod-br-l0 .cod-br-in .cod-link{font-weight:600}
+body[data-page="institutions"] .cod-br-off td{opacity:.6}
+body[data-page="institutions"] .cod-br-flags{display:flex;flex-wrap:wrap;gap:4px}
+body[data-page="institutions"] .cod-br-flags .chip{font-size:var(--t-micro)}
+body[data-page="institutions"] .cod-br-ready{display:flex;align-items:center;gap:8px;min-width:150px}
+body[data-page="institutions"] .cod-br-ready .cod-stack{flex:1 1 auto;min-width:80px}
+body[data-page="institutions"] .cod-br-ready b{font-variant-numeric:tabular-nums;min-width:36px;text-align:right}
+body[data-page="institutions"] .cod-br-late{color:var(--danger);font-weight:600}
+body[data-page="institutions"] .cod-br-problem{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:280px;white-space:normal}
+body[data-page="institutions"] .cod-br-list{margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft)}
+body[data-page="institutions"] .cod-br-item{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.2fr);gap:12px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line-soft);cursor:pointer;border-radius:var(--r-mini)}
+body[data-page="institutions"] .cod-br-item:hover{background:var(--blue-50)}
+body[data-page="institutions"] .cod-br-st{display:flex;flex-wrap:wrap;gap:4px}
+body[data-page="institutions"] button.cod-caret{border:0;background:none;padding:0;cursor:pointer}
+body[data-page="institutions"] .cod-hi-subs{border:0;background:none;padding:2px 4px;font:inherit;color:var(--blue-700);cursor:pointer;display:inline-flex;align-items:center;gap:4px;border-radius:var(--r-mini);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-page="institutions"] .cod-hi-subs:hover:not(:disabled){background:var(--blue-50)}
+body[data-page="institutions"] .cod-hi-subs:disabled{color:var(--muted);cursor:default}
+body[data-page="institutions"] .cod-hi-sub{padding-left:14px;color:var(--muted)}
+body[data-page="institutions"] .cod-prob{display:flex;align-items:center;gap:4px;min-width:0;width:100%}
+body[data-page="institutions"] .cod-prob .cod-cell{flex:1 1 auto;min-width:0}
+body[data-page="institutions"] .cod-prob-btn{flex:none;padding:0 6px}
+body[data-page="institutions"] .cod-prob-edit{display:flex;flex-direction:column;gap:4px;width:100%;padding:4px 0}
+body[data-page="institutions"] .cod-prob-edit textarea{width:100%;resize:vertical;min-height:44px}
+body[data-page="institutions"] .cod-prob-act{display:flex;gap:6px}
+body[data-page="institutions"] .cod-dtbl .dtbl-tr:has(.cod-prob-edit){height:auto;align-items:flex-start}
+@media (max-width: 760px){
+  body[data-page="institutions"] .cod-br-item{grid-template-columns:minmax(0,1fr);gap:4px}
+  body[data-page="institutions"] .cod-br-tools{width:100%}
+}
+body[data-page="institutions"] .cod-bars + .cod-legend{margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft)}
+.cod-tip{position:fixed;z-index:var(--z-tip);max-width:320px;padding:6px 10px;border-radius:var(--r-mini);background:var(--ink);color:var(--panel);font-size:var(--t-label);line-height:1.4;pointer-events:none;box-shadow:0 4px 14px var(--sh-drop)}
+body[data-page="institutions"] button.cod-kpi{text-align:left;border-top:0;border-right:0;border-bottom:0;cursor:pointer;font:inherit}
+body[data-page="institutions"] button.cod-kpi:hover,body[data-page="institutions"] .cod-kpi.on{background:var(--blue-50)}
+body[data-page="institutions"] .cod-kpi.on b{color:var(--blue-700)}
+body[data-page="institutions"] .cod-ms .ms-control{width:100%;justify-content:space-between}
+body[data-page="institutions"] .cod-ms .ms-drop{position:static;margin-top:4px;max-height:none}
+body[data-page="institutions"] .cod-main.cod-fill{display:flex;flex-direction:column;height:100%;min-height:0;overflow-x:hidden;overflow-y:auto;padding-bottom:12px}
+body[data-page="institutions"] .cod-fill > *{flex:0 0 auto}
+body[data-page="institutions"] .cod-fill .cod-official{flex:1 0 auto;min-height:560px;display:flex;flex-direction:column;margin-bottom:0}
+body[data-page="institutions"] .cod-fill .cod-official.collapsed{flex:0 0 auto;min-height:0}
+body[data-page="institutions"] .cod-fill .cod-official > .card-body-wrap,body[data-page="institutions"] .cod-fill .cod-official .sec-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+body[data-page="institutions"] .cod-fill .cod-scroll{flex:1 1 auto;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:var(--r-control)}
+body[data-page="institutions"] .cod-fill .cod-scroll thead th{position:sticky;top:0;z-index:1;background:var(--surface-4)}
+body[data-page="institutions"] .cod-fill .cod-pager{flex:0 0 auto;padding:8px 2px 0}
+body[data-page="institutions"] .cod-fill .cod-kpis-row{margin:8px 0}
+body[data-page="institutions"] .cod-fill .cod-kpi{padding:7px 12px}
+body[data-page="institutions"] .cod-fill .cod-kpi b{font-size:1.25rem}
+body[data-page="institutions"] .cod-fill .cod-official-title{margin:0 0 8px}
+body[data-page="institutions"] .cod-dtbl{flex:1 1 auto;min-height:0}
+body[data-page="institutions"] .cod-dtbl .dtbl-viewport{overflow-y:auto}
+body[data-page="institutions"] .cod-dtbl-rows{min-width:var(--table-min,100%)}
+body[data-page="institutions"] .cod-dtbl .dtbl-td{gap:4px}
+body[data-page="institutions"] .cod-dtbl .dtbl-td .chip{flex:0 1 auto;min-width:0;font-size:var(--t-micro)}
+body[data-page="institutions"] .cod-cell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-page="institutions"] .cod-dtbl .dtbl-tr{height:auto;min-height:38px;padding:4px 0}
+body[data-page="institutions"] .cod-cell.cod-wrap{white-space:normal;overflow-wrap:anywhere}
+body[data-page="institutions"] .cod-cell.cod-clamp{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+body[data-page="institutions"] .cod-cell.mono{font-variant-numeric:tabular-nums}
+body[data-page="institutions"] .cod-dtbl .dtbl-th .col-label{overflow:hidden;text-overflow:ellipsis}
+body[data-page="institutions"] .cod-cols{align-items:start}
+body[data-page="institutions"] .cod-note-pin{display:flex;align-items:center;gap:6px;font-size:var(--t-micro);color:var(--blue-700)}
+body[data-page="institutions"] .cod-main > .ipane:has(> .cod-cols){flex:0 0 auto}
+body[data-page="institutions"] .cod-group td{border-radius:var(--r-control)}
+.cod-up{display:flex;flex-direction:column;gap:16px;min-width:0}
+.cod-up-file{display:flex;flex-direction:column;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.cod-up-chip{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--surface-5);min-width:0}
+.cod-up-chip .ell{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--ink)}
+.cod-up-chip .muted{flex:none;font-size:var(--t-micro)}
+.cod-up-ok{flex:none;font-size:var(--t-micro);font-weight:600;color:var(--green-700)}
+.cod-up .ifield{margin:0}
+.cod-up-all{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:var(--r-control)}
+.cod-up-all .select{width:auto;flex:1 1 180px}
+.cod-up-sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.cod-up-guess{font-style:normal;font-weight:500;text-transform:none;letter-spacing:0;color:var(--green-700);margin-left:6px}
+body[data-page="institutions"] .cod-group-in{display:flex;align-items:center;gap:6px}
+body[data-page="institutions"] .cod-group-add{margin-left:auto;opacity:.75}
+body[data-page="institutions"] .cod-group:hover .cod-group-add{opacity:1}
+body[data-page="institutions"] .cod-doc-row td:last-child{position:relative}
+body[data-page="institutions"] .cod-doc-acts{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:inline-flex;gap:4px;opacity:0;pointer-events:none;transition:opacity var(--dur-fast)}
+body[data-page="institutions"] .cod-doc-row:hover .cod-doc-acts,body[data-page="institutions"] .cod-doc-row:focus-within .cod-doc-acts{opacity:1;pointer-events:auto}
+body[data-page="institutions"] .cod-doc-row:hover .cod-doc-date,body[data-page="institutions"] .cod-doc-row:focus-within .cod-doc-date{visibility:hidden}
+body[data-page="institutions"] .cod-danger{color:var(--danger)}
+body[data-page="institutions"] .cod-group.cod-drop-on td{outline:2px dashed var(--plate-edge);outline-offset:-2px}
+body[data-page="institutions"] .cod-group.cod-drop-off td{opacity:.45;cursor:not-allowed}
+@media (hover:none){body[data-page="institutions"] .cod-doc-acts{opacity:1;pointer-events:auto}body[data-page="institutions"] .cod-doc-date{visibility:hidden}}
+body[data-page="institutions"] .cod-ico-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid var(--line);
+  border-radius:var(--r-mini);background:var(--panel);color:var(--ink-soft,var(--ink));cursor:pointer}
+body[data-page="institutions"] .cod-ico-btn:hover{border-color:var(--blue-700);color:var(--blue-700)}
+body[data-page="institutions"] .cod-ico-btn.cod-danger:hover{border-color:var(--danger);color:var(--danger)}
+body[data-page="institutions"] .viewer .vhead>.vtoolbar{flex-wrap:wrap;gap:4px 3px;padding:4px 6px;min-height:38px}
+body[data-page="institutions"] .viewer .vtoolbar .tool-group{flex:none;gap:2px}
+body[data-page="institutions"] .viewer .vtoolbar .tool-group.right{margin-left:auto}
+body[data-page="institutions"] .viewer .vtoolbar .tool-btn{width:30px;height:30px;min-width:30px}
+body[data-page="institutions"] .viewer .vtoolbar .tool-btn svg{width:17px;height:17px}
+body[data-page="institutions"] .viewer .vtoolbar .page-input{width:38px;height:30px}
+body[data-page="institutions"] .viewer .vtoolbar .zoom-label{width:50px;height:30px}
+body[data-page="institutions"] .viewer .vtoolbar .tool-group{padding:0 4px 0 0;margin:0;border-right:1px solid var(--line-soft)}
+body[data-page="institutions"] .viewer .vtoolbar .tool-group:last-child{border-right:0;padding-right:0}
+body[data-page="institutions"] .viewer .vtoolbar .tool-btn{width:28px;height:28px;min-width:28px;padding:0}
+body[data-page="institutions"] .viewer .vtoolbar .zoom-label{width:44px;padding:0 2px}
+body[data-page="institutions"] .viewer .vtoolbar .page-input{width:32px;padding:0 2px}
+body[data-page="institutions"][data-module="civil"] #content{padding-left:0;padding-right:0}
+body[data-page="institutions"] .cod-page{gap:8px}
+body[data-page="institutions"] .vopen-tab{display:none}
+@media (prefers-reduced-motion:reduce){
+  body[data-page="institutions"] button.cod-tile,
+  body[data-page="institutions"] .cod-caret::before,
+  body[data-page="institutions"] .cod-filt summary::before,
+  body[data-page="institutions"] button.cod-seg{transition:none}
+}
+.cod-main .ifield.is-invalid .input,
+.cod-main .ifield.is-invalid .psel-value,
+.cod-main .cod-code-chip.is-invalid{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.cod-main .ifield.is-invalid > span{color:var(--danger)}
+body[data-page="institutions"] .cod-list{margin-top:6px}
+body[data-page="institutions"] .cod-cell-chips{display:inline-flex;gap:4px;align-items:center;max-width:100%;overflow:hidden}
+body[data-page="institutions"] .cod-cell-chips .chip{flex:0 1 auto;min-width:0}
+body[data-page="institutions"] .cod-higher{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+body[data-page="institutions"] .dtbl-plate.is-busy{opacity:.6;transition:opacity var(--dur-fast)}
+body[data-page="institutions"] .cod-rep-grid{align-items:start}
+body[data-page="institutions"] .cod-rep-grid > .sec-card{margin-top:0}
+body[data-page="institutions"] .cod-rep-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-page="institutions"] .cod-rep-grid > *{min-width:0}
+@media (max-width: 1100px){body[data-page="institutions"] .cod-rep-grid{grid-template-columns:minmax(0,1fr)}}
+body[data-page="institutions"] .cod-st{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+body[data-page="institutions"] .cod-await{font-size:var(--t-caption);color:var(--amber-700);white-space:nowrap}
+body[data-page="institutions"] .cod-oc-link{border:0;background:none;padding:0;font:inherit;font-size:var(--t-caption);color:var(--blue-700);cursor:pointer;white-space:nowrap}
+body[data-page="institutions"] .cod-oc-link:hover{text-decoration:underline}
+body[data-page="institutions"] .cod-stbtns{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+body[data-page="institutions"] .cod-stbtn{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:var(--t-label);cursor:pointer}
+body[data-page="institutions"] .cod-stbtn b{font-variant-numeric:tabular-nums;color:var(--muted)}
+body[data-page="institutions"] .cod-stbtn:hover{border-color:var(--blue-500)}
+body[data-page="institutions"] .cod-stbtn.on{border-color:var(--blue-600);background:var(--blue-50);color:var(--blue-700)}
+body[data-page="institutions"] .cod-stbtn.on b{color:var(--blue-700)}
+body[data-page="institutions"] .cod-stbtn-late,body[data-page="institutions"] .cod-stbtn-late b{color:var(--danger)}
+body[data-page="institutions"] .cod-stbtn-late.on{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent);color:var(--danger)}
+body[data-page="institutions"] .cod-br-tbl th .col-label,body[data-page="institutions"] .cod-rep-tbl th .col-label{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+body[data-page="institutions"] .cod-br-tbl td{vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+body[data-page="institutions"] .cod-br-tbl .cod-br-problem{max-width:none}
+body[data-page="institutions"] .cod-num-btn:disabled{cursor:default;background:none;color:inherit}
+body[data-page="institutions"] .cod-late-n{color:var(--danger);font-weight:600}
+body[data-page="institutions"] .cod-grp-row{cursor:pointer}
+body[data-page="institutions"] .cod-grp-row:hover td,body[data-page="institutions"] .cod-grp-row.on td{background:var(--blue-50)}
+body[data-page="institutions"] .cod-grp-row:focus-visible{outline:var(--focus-ring);outline-offset:-2px}
+body[data-page="institutions"] .cod-grp-name{display:flex;align-items:center;gap:4px;white-space:normal;overflow-wrap:anywhere}
+body[data-page="institutions"] .cod-grp-row.on .cod-grp-name{font-weight:600;color:var(--blue-700)}
+body[data-page="institutions"] .cod-grp-more td{background:var(--surface-4);font-size:var(--t-label);color:var(--ink);white-space:normal;padding-left:28px}
+body[data-page="institutions"] .cod-grp-more .cod-link{border:0;background:none;padding:0;font:inherit;color:var(--blue-700);cursor:pointer}
+body[data-page="institutions"] .cod-grp-more .cod-link:hover{text-decoration:underline}
+body[data-page="institutions"] .cod-panel-acts{display:flex;flex-wrap:wrap;gap:6px}
+body[data-page="institutions"] .cod-prob-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+body[data-page="institutions"] .cod-prob-by{font-size:var(--t-micro);color:var(--muted)}
+body[data-page="institutions"] .cod-oc-pick{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+body[data-page="institutions"] .cod-cols.cod-cols-fixed{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px;align-items:start}
+body[data-page="institutions"] .cod-cols-fixed > .cod-col{display:flex;flex-direction:column;min-width:0}
+body[data-page="institutions"] .cod-cols-fixed > .cod-col:empty{display:none}
+@media (max-width: 1300px){body[data-page="institutions"] .cod-cols.cod-cols-fixed{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width: 900px){body[data-page="institutions"] .cod-cols.cod-cols-fixed{grid-template-columns:minmax(0,1fr)}}
+body[data-page="institutions"] .cod-main .cod-rep-grid{display:block}
+body[data-page="institutions"] .cod-main .sec-card .sec-body{padding-left:16px;padding-right:16px}
+body[data-page="institutions"] .cod-main .sec-card table.cod-rep-tbl,body[data-page="institutions"] .cod-main .sec-card table.cod-br-tbl{width:100% !important;min-width:0}
+body[data-page="institutions"] .cod-rep-tbl td.num,body[data-page="institutions"] .cod-rep-tbl th.num{text-align:right}
+body[data-page="institutions"] .cod-rep-tbl .cod-num-btn{margin-right:-4px}
+body[data-page="institutions"] .cod-n-ok{color:var(--green-700)}
+body[data-page="institutions"] .cod-n-left{color:var(--amber-600)}
+body[data-page="institutions"] .cod-late-n{color:var(--danger);font-weight:700}
+body[data-page="institutions"] tr.cod-tbl-sum td{background:var(--surface-4);font-weight:700}
+body[data-page="institutions"] .cod-br-late{color:var(--danger);font-weight:700;white-space:nowrap}
+body[data-page="institutions"] .cod-st{flex-direction:column;align-items:flex-start;gap:3px}
+body[data-page="institutions"] .cod-sdot{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:var(--slate-500)}
+body[data-page="institutions"] .cod-sdot.t-amber{background:var(--amber-600)}
+body[data-page="institutions"] .cod-sdot.t-green{background:var(--green-700)}
+body[data-page="institutions"] .cod-sdot.t-teal{background:var(--teal-600)}
+body[data-page="institutions"] .cod-await{display:inline-block;padding:1px 8px;border:1px solid var(--danger);border-radius:999px;color:var(--danger);font-size:var(--t-micro);font-weight:600;line-height:1.5}
+body[data-page="institutions"] .cod-stbtn{color:var(--ink)}
+body[data-page="institutions"] .cod-stbtn b{color:inherit;font-weight:700}
+body[data-page="institutions"] .cod-stbtn[data-cod-brst="overdue"],body[data-page="institutions"] .cod-stbtn[data-cod-brst="awaiting"]{border-color:color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger)}
+body[data-page="institutions"] .cod-stbtn[data-cod-brst="overdue"].on,body[data-page="institutions"] .cod-stbtn[data-cod-brst="awaiting"].on{background:color-mix(in srgb,var(--danger) 12%,transparent);border-color:var(--danger)}
+body[data-page="institutions"] .cod-stbtn.on{border-color:var(--blue-600);color:var(--blue-700)}
+body[data-page="institutions"] .cod-list th .col-label{white-space:normal;overflow:visible;text-overflow:clip}
+body[data-page="institutions"] .cod-main .sec-card table.cod-rep-tbl{table-layout:fixed;width:100% !important}
+body[data-page="institutions"] .cod-rep-tbl col.cod-rep-num{width:clamp(84px,11%,140px)}
+body[data-page="institutions"] .cod-rep-tbl th{white-space:normal;overflow-wrap:anywhere}
+body[data-page="institutions"] .cod-rep-tbl td{overflow-wrap:anywhere}
+body[data-page="institutions"] .cod-grp-row,body[data-page="institutions"] .cod-grp-st{cursor:pointer}
+body[data-page="institutions"] .cod-grp-row .cod-grp-name{font-weight:500}
+body[data-page="institutions"] .cod-grp-row.on .cod-grp-name{font-weight:600;color:var(--ink)}
+body[data-page="institutions"] .cod-grp-row.on td{background:none}
+body[data-page="institutions"] .cod-grp-row:hover td,body[data-page="institutions"] .cod-grp-st:hover td{background:var(--blue-50)}
+body[data-page="institutions"] .cod-grp-card .cod-link{border:0;background:none;padding:0;font:inherit;color:var(--ink);text-align:left;cursor:pointer;white-space:normal}
+body[data-page="institutions"] .cod-grp-card .cod-link:hover{color:var(--blue-700);text-decoration:underline}
+body[data-page="institutions"] .cod-sdot.t-rose{background:var(--danger)}
+body[data-page="institutions"] .cod-grow{animation:cod-grow var(--dur-base) ease-out}
+@keyframes cod-grow{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){body[data-page="institutions"] .cod-grow{animation:none}}
+body[data-page="institutions"] .cod-main .sec-card .cod-tbl-scroll.dtbl-plate{margin:0;overflow-x:auto}
+body[data-page="institutions"] .cod-main .sec-card .dtbl-plate-fit{max-width:100%}
+body[data-page="institutions"] .cod-sdot-t{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+body[data-page="institutions"] .cod-await{padding:0 7px;font-size:var(--t-micro)}
+body[data-page="institutions"] .cod-dtbl .col-label,body[data-page="institutions"] .bld-tbl th .col-label,body[data-page="institutions"] .bld-list th .col-label,body[data-page="institutions"] .cod-cards th .col-label{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+body[data-page="institutions"] .cod-hi-subs{white-space:normal;text-align:left}
+body[data-page="institutions"] .cod-late-tbl th{white-space:nowrap}
+body[data-page="institutions"] .cod-late-tbl col.cod-late-c{width:170px}
+body[data-page="institutions"] .cod-late-tbl col.cod-late-op{width:240px}
+body[data-page="institutions"] .cod-late-tbl col.cod-late-st{width:240px}
+body[data-page="institutions"] .cod-late-tbl col.cod-late-d{width:90px}
+body[data-page="institutions"] .cod-late-tbl tbody tr{cursor:pointer}
+body[data-page="institutions"] .cod-late-tbl td{overflow:hidden;text-overflow:ellipsis}
+body[data-page="institutions"] .cod-list[data-cod-list="late"]{margin:0;padding:0;gap:0}
+body[data-page="institutions"] .cod-caret::before{transition:transform var(--dur-base) var(--ease-out)}
+@media (prefers-reduced-motion: reduce){body[data-page="institutions"] .cod-caret::before{transition:none}}
+body[data-page="institutions"] .cod-main .sec-card table.cod-br-tbl{table-layout:fixed}
+body[data-page="institutions"] .cod-main .sec-card .cod-tbl-scroll[data-cod-brtbl]{overflow-x:hidden}
+body[data-page="institutions"] .cod-br-tbl td{text-overflow:clip}
+body[data-page="institutions"] .cod-br-tbl td.cod-br-name,body[data-page="institutions"] .cod-br-tbl .cod-br-in{overflow:visible;white-space:normal;height:auto}
+body[data-page="institutions"] .cod-br-tbl .cod-br-in .cod-link{white-space:normal;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+body[data-page="institutions"] .cod-br-tbl .cod-br-problem{white-space:normal;-webkit-line-clamp:unset;display:block;overflow:visible}
+body[data-page="institutions"] .cod-col-single{display:flex;flex-direction:column;min-width:0}
+body[data-page="institutions"] .cod-col-single > .sec-card{width:100%}
+.cod-await-mark{display:inline-flex;align-items:center;gap:4px;margin:6px auto 0;padding:2px 10px;border:1px dashed var(--amber-600);border-radius:999px;background:transparent;color:var(--amber-700);font-size:var(--t-micro);font-weight:600;line-height:1.6;white-space:nowrap;cursor:pointer;transition:background var(--dur-fast),border-color var(--dur-fast)}
+.cod-await-mark:hover{background:var(--amber-50)}
+.cod-await-mark.on{border-style:solid;background:color-mix(in srgb, var(--amber-600) 16%, transparent)}
+body[data-page="institutions"] .cod-await-info{margin-bottom:6px;color:var(--amber-700);font-weight:600}
+body[data-page="institutions"] .ipane:has(> .ft-subs){flex:1 1 auto;min-height:0;padding:0;border:0;background:none;box-shadow:none}
+body[data-page="institutions"] .cod-subs{display:flex;flex-direction:column;flex:1 1 0;min-height:160px;overflow:hidden}
+body[data-page="institutions"] .cod-subs > .cod-subs-scroll{flex:1 1 auto;min-height:0;overflow:auto}
+body[data-page="institutions"] .cod-subs > .dtbl-foot{flex:none;padding:7px 10px;border-top:1px solid var(--line-soft)}
+body[data-page="institutions"] .imain.cod-main:has(.cod-subs){padding-bottom:0}
+@media (min-width:900px){body[data-page="institutions"] .cod-doc-scroll{max-height:max(240px, calc(100dvh - 300px));overflow:auto;overscroll-behavior:contain}}
+body[data-page="institutions"] .cod-doc-scroll thead th{position:sticky;top:0;z-index:2;background:var(--surface-4)}
+body[data-page="institutions"] .cod-main .sec-card .cod-tbl-scroll[data-cod-brtbl]{overflow-y:auto;overscroll-behavior:contain}
+body[data-page="institutions"] [data-cod-brtbl] thead th{position:sticky;top:0;z-index:2;background:var(--surface-4)}
+body[data-page="institutions"] .tpane .cod-num{flex:0 0 auto;display:inline-flex;font-family:var(--font-mono,ui-monospace,monospace);font-size:11px}
+body[data-page="institutions"] .tpane .cod-num:empty{display:none}
+body[data-page="institutions"] .tpane .cod-inst-code{margin:0;padding:1px 6px;border-radius:999px;background:var(--panel-2,var(--bg));color:var(--muted);font-size:11px;line-height:16px;font-variant-numeric:tabular-nums}
+body[data-page="institutions"] .tpane .cod-mk{flex:0 0 26px;display:inline-flex;justify-content:flex-end;align-items:center;gap:3px}
+body[data-page="institutions"] .tpane .cod-mk .cod-dot,body[data-page="institutions"] .tpane .cod-mk .cod-lock{margin-left:0}
+body[data-page="institutions"] .tpane .tp-count{flex:0 0 auto;min-width:calc(4ch + 8px);padding:1px 4px;font-variant-numeric:tabular-nums}
+body[data-page="institutions"] .tpane button.tp-row{gap:6px;padding-right:6px}
+body[data-page="institutions"] .tpane button.tp-row .itree-ico{margin-left:2px}
+body[data-page="institutions"] .tpane .cod-cnt-none{visibility:hidden}
+body[data-page="institutions"] .cod-head .ihead-main{align-self:stretch;max-width:100%;overflow:hidden}
+body[data-page="institutions"] .cod-head .ititle h2{max-width:100%}
+body[data-page="institutions"] .cod-head .ihead-actions{max-width:100%}
+body[data-page="institutions"] .cod-main .card-head h3{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-page="institutions"] .tpane{--bm-indent:28px;--bm-trunk:10px;--bm-radius:8px}
+body[data-page="institutions"] .cod-main > .ipane:has(> .cod-col){flex:0 0 auto}
+@media (max-width:760px){body[data-page="institutions"] .cod-main .split > .grow{min-width:0;padding-left:0}}
+body[data-page="institutions"] .cod-path{min-width:0;margin:0 0 6px}
+body[data-page="institutions"] .cod-path ol{display:flex;align-items:center;gap:2px;margin:0;padding:0;list-style:none;min-width:0}
+body[data-page="institutions"] .cod-path li{display:flex;align-items:center;gap:2px;min-width:0;flex:0 1 auto}
+body[data-page="institutions"] .cod-path li:last-child{flex-shrink:.4}
+body[data-page="institutions"] .cod-path-link{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:280px;height:26px;padding:0 8px 0 3px;
+  border:0;border-radius:999px;background:none;color:var(--muted);font:inherit;font-size:var(--t-label);cursor:pointer;
+  transition:background-color var(--dur-fast,.15s),color var(--dur-fast,.15s)}
+body[data-page="institutions"] .cod-path-link:hover{background:var(--surface-8);color:var(--ink)}
+body[data-page="institutions"] .cod-path-link:focus-visible{outline:2px solid var(--blue-500);outline-offset:1px}
+body[data-page="institutions"] .cod-path-link .inst-ico{width:18px;height:18px}
+body[data-page="institutions"] .cod-path-link .inst-ico svg{width:12px;height:12px}
+body[data-page="institutions"] .cod-path-more .cod-path-link{padding:0 8px;letter-spacing:1px}
+body[data-page="institutions"] .cod-path-sep{flex:none;width:12px;height:12px;fill:none;stroke:var(--ink-dim);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+body[data-page="institutions"] .cod-path:not(.open) .cod-path-mid{display:none}
+body[data-page="institutions"] .cod-path.open .cod-path-more{display:none}
+body[data-page="institutions"] .cod-path-link>span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+body[data-page="institutions"] .cod-tree-view{margin-left:auto}
+.tpane-head:has(.tpane-subs) .tpane-title{flex:none;min-width:auto;width:auto;overflow:visible}
+.tpane-title.tpane-subs{margin-left:6px}
+.tpane-head:has(.tpane-subs) .tpane-fold{margin-left:auto}
+@media (min-width:768px){
+  body[data-page="institutions"] .cod-head{align-items:center;padding-top:8px;padding-bottom:8px}
+  body[data-page="institutions"] .cod-head .ihead-main{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+  body[data-page="institutions"] .cod-head .ihead-main > :not(.ititle,.cod-where,.cod-facts){flex:1 0 100%}
+  body[data-page="institutions"] .cod-head .ititle{flex:0 1 auto;margin:0}
+  body[data-page="institutions"] .cod-head .cod-where{flex:0 1 auto;min-width:80px;margin:0}
+  body[data-page="institutions"] .cod-head .cod-facts{display:flex;align-items:baseline;gap:6px 6px;margin:0;flex:0 1 auto;min-width:0}
+  body[data-page="institutions"] .cod-head .cod-facts dd + dt{margin-left:10px}
+  body[data-page="institutions"] .cod-head .ihead-actions{align-self:center}
+}
+body[data-page="institutions"] .mshell .cod-rep-bar{padding:0 10px}
+body[data-page="institutions"] .mshell .cod-rep-bar .cod-switch{position:static;display:grid;grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);width:100%}
+body[data-page="institutions"] .mshell .cod-rep-bar .cod-switch .tab:first-child{grid-column:1/-1}
+body[data-page="institutions"] .mshell .cod-rep-bar .cod-switch .tab{white-space:normal;min-height:44px;line-height:1.2;padding:6px 4px;text-align:center;font-size:var(--t-body);hyphens:manual;overflow-wrap:break-word}
+body[data-page="institutions"] .mshell .cod-rep-acts{width:100%;justify-content:space-between}
+body[data-page="institutions"] .mshell .cod-rep-acts .bld-search{flex:1 1 135px}
+body[data-page="institutions"] .mshell .cod-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:8px}
+@media(max-width:380px){
+  body[data-page="institutions"] .mshell .cod-filters{grid-template-columns:minmax(0,1fr)}
+}
+body[data-page="institutions"] .mshell .cod-filters > :nth-child(n+3){grid-column:1/-1}
+body[data-page="institutions"] .mshell .cod-filters > :is(.psel,select,.input){width:100%;min-width:0;max-width:none}
+body[data-page="institutions"] .ft-subs .cod-subs{min-width:0}
+body[data-page="institutions"] .ft-subs .cod-subs table{min-width:880px}
+.cod-phone-tabs,.cod-phone-tree,.cod-phone-done{display:none}

@@ -9,6 +9,7 @@
 // осматривает, что увидит, что передать словами. Кнопки — подвалом вне
 // прокрутки панели. По умолчанию отмечены кадастровый и поэтажный план
 // (ТЗ рабочего дня осмотрщика, пункт 6.1).
+import { dateFieldHTML } from '../../kit/kernel/dateField.js';
 import { esc } from '../../kernel/dom.js';
 import { fmtEni } from '../../kernel/fmt.js';
 import { build } from '../../kernel/router.js';
@@ -68,7 +69,7 @@ function whoWhen(people, person, date, plan, targets = [], co = null) {
   <section class="ip-sec"><h3>Когда</h3>
     <div class="ip-f-row">
       <div class="field ip-f-date"><label for="ip-f-date">Плановая дата</label>
-        <input class="input" type="date" id="ip-f-date" data-ip-f-date min="${todayIso()}" value="${esc(date || '')}"${warns.length ? ' aria-describedby="ip-f-date-warn"' : ''}></div>
+        ${dateFieldHTML({ value: date || '', attrs: `id="ip-f-date" data-ip-f-date min="${todayIso()}"${warns.length ? ' aria-describedby="ip-f-date-warn"' : ''}`, calendar: true })}</div>
       ${plan ? plan.deadline : '<div></div>'}
     </div>
     ${warns.length ? `<p class="ip-date-warn" id="ip-f-date-warn" role="status" data-ip-date-warn>${warns.map((w) => `<span>${esc(w)}</span>`).join('')}</p>` : ''}
@@ -185,7 +186,7 @@ export function paneHTML({ mode, people, person, date = '', target, targets = []
           ${layout ? `<p class="ip-hint">День каждому объекту — по норме, дороге от дома и уже назначенному; правится в строке. Пустая дата — общая плановая дата выше.
             <button type="button" class="btn btn-ghost btn-sm" data-ip-relayout>Разложить заново</button></p>` : ''}
           <ul class="ip-picked ${layout ? 'ip-picked-days' : ''}">${targets.map((t) => { const k = t.typeId + '|' + t.ocId; return `<li><span class="ell">${esc(t.title)}</span>
-            ${layout ? `<input class="input" type="date" data-ip-lay="${esc(k)}" value="${esc(layout[k] || '')}" aria-label="День: ${esc(t.title)}">` : ''}
+            ${layout ? `${dateFieldHTML({ value: layout[k] || '', attrs: `data-ip-lay="${esc(k)}"`, label: `День: ${t.title}`, calendar: true })}` : ''}
             <button class="ip-x" data-ip-unpick="${esc(k)}" aria-label="Убрать из выбора" title="Убрать из выбора">×</button></li>`; }).join('')}</ul>
           ${layout && targets.some((t) => !layout[t.typeId + '|' + t.ocId]) ? '<p class="ip-date-warn" role="status"><span>Не поместились в ближайшие рабочие дни — укажите день сами.</span></p>' : ''}
         </section>

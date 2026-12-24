@@ -1,0 +1,11 @@
+.iv-voice-entry{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 12px}
+.iv-voice-entry+.iv-voice-entry,.iv-voice-entry+.iv-voice-add{border-top:1px solid var(--line-soft)}
+.iv-voice-entry small,.iv-voice-dialog small{font-size:var(--t-caption);color:var(--ink-soft)}
+.iv-voice-entry audio,.iv-voice-dialog audio{width:100%;min-width:0;height:44px}
+.iv-voice-add .ps-tx{color:var(--ink-accent)}
+.iv-voice-dialog .modal-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.iv-voice-dialog .iv-voice-actions{display:flex;flex-wrap:wrap;gap:8px}
+.iv-voice-actions .btn{flex:1 1 auto;min-height:44px}
+.iv-voice-dialog [role=alert],.iv-voice-dialog .iv-voice-time{color:var(--tone-red)}
+.iv-voice-dialog .iv-voice-time{font-variant-numeric:tabular-nums;font-weight:600}
+.iv-voice-dialog [hidden]{display:none}

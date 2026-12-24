@@ -1,45 +1,31 @@
-import { esc } from '../../kernel/dom.js';
 import { FLAGS } from '../../kernel/flagBadges.js';
-import { getType } from '../../kernel/registry.js';
+import { esc } from '../../kernel/dom.js';
+import { sortedTypes } from '../../kernel/registry.js';
+import { tableLegendHTML } from '../../kit/kernel/tableLegend.js';
+import { typeIconHTML } from '../../kit/kernel/typeIcons.js';
+import { staffIconHTML } from '../../kit/kernel/staffGap.js';
+import { isMovableTab, tabOf, tabOfType } from './state.js';
+import { REG_STAFF } from './table.js';
 
-// Обозначения под таблицей реестра — «Признаки» и «Виды ОЦ», как в рабочей системе (снимок пользователя 23.11.2026;
-// запись графа maket-v-format-rabochey-sistemy-…). Значки — те же, что в строках (kernel/flagBadges.js) и в ячейке
-// адреса (typeIconHTML ниже).
-
-// Вид ОЦ — линейный значок в квадрате у адреса. Подпись — из манифеста модуля.
-const TYPE_ICONS = {
-  'residential-house': '<path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>',
-  apartment: '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M11 21v-4h2v4"/>',
-  civil: '<path d="M3 21h18"/><path d="M5 21V8l7-4 7 4v13"/><path d="M9 12h6M9 16h6"/>',
-  'land-plot': '<path d="M4 7 12 3l8 4-8 4z"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4"/>',
-  vehicle: '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3.5V16h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
-  mechanisms: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+// Обозначения реестра — кнопками в подвале таблицы, как в E-state (kit/kernel/tableLegend.js).
+const ICONS = {
+  flags: '<path d="M5 3v18M5 4c4-4 9 3 15 0v10c-6 3-11-4-15 0"/>',
+  ml: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m7.5 12 3 3 6-6"/>',
+  staff: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-15a3.5 3.5 0 0 1 0 6.5m2 3a5 5 0 0 1 4 5"/>',
+  kinds: '<path d="m2 10 10-8 10 8M5 8v13h14V8m-9 13v-8h4v8"/>',
 };
-const TAB_TYPES = {
-  estate: ['residential-house', 'apartment', 'civil', 'land-plot'],
-  vehicle: ['vehicle'],
-  mech: ['mechanisms'],
-};
-// Признаки движимого — без ТП и ML (у ТС и оборудования их нет).
+const icon = (key) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[key]}</svg>`;
 const MOVABLE_FLAGS = ['pendingNotes', 'earlySent', 'earlyDone'];
-
-export function typeIconHTML(typeId) {
-  const d = TYPE_ICONS[typeId];
-  if (!d) return '';
-  const t = getType(typeId);
-  const label = t ? t.manifest.label : typeId;
-  return `<span class="reg-ti reg-ti-${esc(typeId)}" title="${esc(label)}" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">${d}</svg></span>`;
-}
+const STAFF = { cod: 'нет оператора ЦОД', insp: 'нет осмотрщика', appr: 'нет оценщика' };
 
 export function legendHTML(tab) {
-  const movable = tab !== 'estate';
+  const movable = isMovableTab(tab);
   const flags = FLAGS.filter((f) => !movable || MOVABLE_FLAGS.includes(f.key));
-  const ml = movable ? [] : [
-    { icon: 'ML', cls: 'ml ml-raw', title: 'импорт ML не сверен' },
-    { icon: 'ML', cls: 'ml', title: 'импорт ML сверен' },
-  ];
-  const badge = (f) => `<span class="reg-lg-i"><span class="reg-badge ${esc(f.cls)}" aria-hidden="true">${esc(f.icon)}</span>${esc(f.title)}</span>`;
-  const types = (TAB_TYPES[tab] || []).filter((id) => getType(id)).map((id) => `<span class="reg-lg-i">${typeIconHTML(id)}${esc(getType(id).manifest.label.toLowerCase())}</span>`);
-  return `<div class="reg-lg-row"><b>Признаки:</b>${[...flags, ...ml].map(badge).join('')}</div>
-    ${types.length > 1 ? `<div class="reg-lg-row"><b>Виды ОЦ:</b>${types.join('')}</div>` : ''}`;
+  const types = sortedTypes().filter((t) => tabOfType(t.manifest.id) === tab);
+  return tableLegendHTML([
+    { key: 'flags', label: 'Признаки', items: flags.map((f) => [`<span class="reg-badge ${f.cls}">${f.icon}</span>`, f.title]) },
+    { key: 'ml', label: 'Сверка ML', items: movable ? [] : [['<span class="ml-pill pend ml-legend">ML</span>', 'импорт ML не сверен'], ['<span class="ml-pill closed ml-legend">ML ✓</span>', 'импорт ML сверен']] },
+    { key: 'staff', label: 'Ответственные', items: REG_STAFF.map((k) => [staffIconHTML(k, 'reg-staff-key'), STAFF[k]]) },
+    { key: 'kinds', label: 'Виды ОЦ', items: types.map(({ manifest }) => [typeIconHTML(manifest.id), movable ? tabOf(tab).label : manifest.label]) },
+  ].filter((g) => g.items.length).map((g) => ({ ...g, label: esc(g.label), glyph: icon(g.key) })));
 }

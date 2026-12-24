@@ -1,0 +1,1253 @@
+
+.mshell{
+  display:flex; flex-direction:column; min-height:100dvh; position:relative; isolation:isolate;
+  --m-body:1.0625rem; font-size:1.0625rem; line-height:1.45; --ink-body:var(--text);
+  --ink-faint:var(--muted); --ink-dim:var(--muted); --ink-soft:var(--muted); --line-soft:var(--line);
+  --line-input:var(--line); --surface-1:var(--surface); --surface-4:var(--surface-2);
+  --surface-5:var(--surface-2); --surface-8:var(--surface-2); --blue-50:var(--accent-soft);
+  --blue-600:#007aff; --blue-700:var(--accent); --r-panel:22px; --r-control:12px; --shadow:none;
+  --mtab-h:68px; --m-title:1.75rem; --t-body:1.0625rem; --t-label:.9375rem; --t-caption:.8125rem;
+  --t-micro:.8125rem; --m-title-lg:1.375rem; --m-title-sm:1.0625rem;
+}
+html:has(.mshell),body:has(.mshell){height:auto}
+body:has(.mshell){overflow:visible; min-height:max(100dvh, var(--app-h, 0px))}
+html:has(.mshell){overscroll-behavior-y:contain}
+@supports (-webkit-touch-callout:none) or (background:-webkit-named-image(i)){
+  html:has(.mshell){overscroll-behavior-y:auto}
+}
+.mshell::before{
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:radial-gradient(46vw 30vh at 4% 6%, var(--app-tint-a), transparent 66%), radial-gradient(40vw 26vh at 96% 14%, var(--app-tint-c), transparent 68%), radial-gradient(52vw 34vh at 60% 98%, var(--app-tint-b), transparent 70%);
+  display:block; opacity:1;
+}
+.mshell .content{
+  flex:1 0 auto; min-height:0; overflow:visible;
+  padding:0 18px calc(110px + env(safe-area-inset-bottom)); gap:14px; background:transparent;
+}
+body[data-page] .mshell.mshell .content,body[data-module] .mshell.mshell .content{overflow:visible}
+body[data-page] .mshell.mshell .content :is(#ctxPlateWrap, .tabs, .card-head),
+body[data-module] .mshell.mshell .content :is(#ctxPlateWrap, .tabs, .card-head){top:var(--mtop-h, 0px)}
+.mshell input,.mshell textarea,.mshell select,.mshell .input,.mshell .select,.mshell .textarea{
+  font-size:max(16px, var(--t-body))!important;
+}
+body[data-page] .mshell.mshell input[type="checkbox"]:not([role="switch"]),
+body[data-page] .mshell.mshell input[type="radio"],
+body[data-module] .mshell.mshell input[type="checkbox"]:not([role="switch"]),
+body[data-module] .mshell.mshell input[type="radio"]{width:26px; height:26px; flex:0 0 auto}
+body:is([data-page="dictionaries"],[data-page="valuation"]) .mshell .page-topline h2,
+body[data-page="docs"] .mshell .docs-topline h2,body[data-page="photos"] .mshell .pho-topline h2,
+body[data-page="notes"] .mshell .nt-head h2{display:none}
+body:is([data-page="dictionaries"],[data-page="valuation"]) .mshell .page-topline{
+  min-height:0;
+}
+body:is([data-page="dictionaries"],[data-page="valuation"]) .mshell .page-topline:not(:has(> :not(h2))){
+  display:none;
+}
+@media (max-width:767px){
+  .modal input,.modal textarea{font-size:max(16px, var(--t-body))}
+}
+body[data-module] .mshell .page-input{min-height:44px}
+.mshell-card .mtop-titles{text-align:center}
+.mshell-card .mtop-title{font-variant-numeric:tabular-nums}
+.mshell .page-input{min-width:56px; min-height:44px}
+@media (max-width:767px){
+  :root{
+    --t-micro:max(12px,.8125rem); --t-caption:max(13px,.8125rem); --t-label:max(14px,.9375rem);
+    --t-body:max(16px,1.0625rem); --t-strong:var(--t-body);
+    --t-title:max(17px,1.0625rem); --t-display:max(21px,1.375rem);
+  }
+  html{-webkit-text-size-adjust:100%; text-size-adjust:100%}
+}
+@supports (font:-apple-system-body){
+  @media (max-width:767px){
+    html{font:-apple-system-body}
+  }
+}
+:root[data-theme="dark"] .mshell{
+  --surface-4:#25262c; --surface-5:#303138; --ink-body:#e0e2e8; --ink-faint:#a3a6b2;
+  --blue-700:#64b1ff; --blue-600:#0a84ff;
+}
+.mshell input,.mshell textarea{font-size:1.0625rem}
+.mshell button,.mshell input,.mshell select,.mshell textarea{font-family:inherit}
+body[data-ro] .mshell [data-insp-note] textarea,body[data-ro] .mshell [data-insp-note] button{pointer-events:auto}
+body[data-ro] .mshell [data-insp-note] textarea{
+  background:var(--surface-4); border:0; padding:12px; color:var(--ink); font-size:1.0625rem;
+}
+.mshell,:root[data-theme="dark"] .mshell{
+  --bg:inherit; --panel:inherit; --ink:inherit; --muted:inherit; --line:inherit; --glass:inherit;
+  --glass-strong:inherit; --surface:color-mix(in srgb, var(--panel) 78%, transparent);
+  --surface-2:color-mix(in srgb, var(--panel) 66%, var(--bg)); --text:var(--ink);
+  --accent:var(--ink-accent); --accent-soft:var(--surface-accent); --radius:22px;
+  font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-optical-sizing:auto; -webkit-font-smoothing:antialiased; color:var(--text); background:var(--bg);
+}
+:root[data-glow="off"] .mshell::before{display:none}
+.mshell [data-phone-filter-count]{font-size:0.6875rem; line-height:1; position:absolute; right:2px; top:3px}
+.mshell .mglow-switch{
+  margin-left:auto; flex:none; width:44px; height:26px; border-radius:99px; background:var(--line);
+  padding:3px; box-sizing:border-box;
+}
+.mshell .mglow-switch::before{
+  content:""; display:block; width:20px; height:20px; border-radius:50%; background:#fff;
+  box-shadow:0 1px 3px rgb(0 0 0 / 20%); transform:translateX(0);
+  transition:transform var(--dur-base) ease;
+}
+.mshell [aria-checked=true] .mglow-switch{background:var(--teal-600)}
+.mshell [aria-checked=true] .mglow-switch::before{transform:translateX(18px)}
+.mtop{
+  flex:0 0 auto; display:flex; align-items:center; gap:10px;
+  padding:calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left));
+  margin:0; border-radius:0; min-height:calc(52px + env(safe-area-inset-top)); position:sticky; top:0;
+  z-index:130; background:transparent; box-shadow:none;
+}
+.mtop-titles{flex:1 1 auto; min-width:0}
+.mup-pill{
+  position:fixed; right:16px; z-index:121; bottom:calc(92px + env(safe-area-inset-bottom));
+  display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px 0 12px;
+  border:1px solid var(--glass-border); border-radius:999px; cursor:pointer;
+  background:var(--glass-strong); -webkit-backdrop-filter:blur(var(--glass-blur));
+  backdrop-filter:blur(var(--glass-blur)); box-shadow:var(--sh-bar); color:var(--blue-700);
+  font-size:var(--t-label); font-weight:700; font-variant-numeric:tabular-nums;
+}
+.mup-pill.err{color:var(--danger)}
+.mtop-title{
+  font-size:var(--m-title); font-weight:700; letter-spacing:var(--tr-title); color:var(--ink);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.mback{flex:0 0 auto; margin-left:-6px; font-size:var(--t-display); color:var(--ink-body)}
+.mshell input[type="text"],.mshell input[type="date"]{min-height:44px}
+.mup-sheet{height:82dvh}
+.mup-sheet .mup-body{display:flex; flex-direction:column; padding:0; overflow:hidden; flex:1; min-height:0}
+.mup-sheet .mup-body > *{flex:1; min-height:0}
+.mshell .mtop-title{
+  white-space:normal; margin:0; font-size:var(--m-title-lg); line-height:1.15;
+  letter-spacing:var(--tr-display); font-weight:700; display:-webkit-box; -webkit-box-orient:vertical;
+  -webkit-line-clamp:2; line-clamp:2; overflow:hidden; overflow-wrap:break-word; hyphens:auto;
+}
+.mshell .mtop .micon{flex-shrink:0; box-shadow:none; color:var(--ink-accent)}
+.mshell .mback{margin-left:0}
+.msheet input[type="checkbox"]{min-height:24px; width:24px}
+.mshell input[type=search]{min-height:44px}
+.mshell .search-row{gap:9px; margin:8px 0 0}
+.mshell .search-field{background:var(--surface-2); border:0; border-radius:12px; box-shadow:none}
+.mshell .search-field input{font-size:1.0625rem}
+.mshell .filter-button{background:var(--surface); color:var(--accent); border-radius:12px; border:0}
+.mshell .mtop{
+  position:relative; top:auto; z-index:130; min-height:0; -webkit-backdrop-filter:none;
+  backdrop-filter:none; margin-bottom:14px; align-items:center;
+  padding:calc(12px + env(safe-area-inset-top)) 18px 12px; background:transparent; box-shadow:none;
+  border:0; gap:6px;
+}
+.mshell .mtop-titles{text-align:left; display:flex; flex-direction:column-reverse; gap:0}
+.mshell .micon{
+  width:44px; height:44px; min-width:44px; min-height:44px; background:var(--surface);
+  color:var(--accent); flex:none; border-radius:50%; border:1px solid var(--glass-border);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 20%),0 3px 12px var(--sh-soft);
+  -webkit-backdrop-filter:blur(12px) saturate(160%); backdrop-filter:blur(12px) saturate(160%);
+}
+.mshell :is(.input,.select,.textarea,input[type=search]){min-height:44px}
+.mshell :is(.qfield,.reg-locator,.docs-search) input{min-height:44px}
+.mshell .msheet-body{padding:8px 20px 18px}
+.mshell .msheet-close{background:var(--surface-2)}
+.mshell .msearch-form{display:flex; flex-direction:column; gap:14px; padding-bottom:28px}
+.mshell .msearch-form input{width:100%; min-height:48px}
+.mshell .micon{background:color-mix(in srgb,var(--panel) 36%,transparent)}
+.mshell .mtop:has(>.micon:nth-last-child(4)){flex-wrap:wrap}
+@media (max-width:430px){
+  .mshell .mtop:has(>.micon:nth-last-child(4)) .mtop-titles{flex:1 0 100%}
+  .mshell .mtop:has(>.micon:nth-last-child(4)){justify-content:flex-end}
+}
+.mshell .mtop:has(.mback) .mtop-title,.mshell.mshell-card .mtop-title{
+  font-size:var(--m-title-sm); line-height:1.25; letter-spacing:var(--tr-title); font-weight:600;
+}
+.mshell .bnav{
+  display:block; position:fixed; left:0; right:0; z-index:120;
+  bottom:calc(8px + env(safe-area-inset-bottom)); pointer-events:none;
+}
+.mshell .bnav.mtabbar{
+  position:fixed; z-index:120; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+  pointer-events:auto; left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom));
+  height:70px; padding:7px 8px; gap:2px; border-radius:22px;
+  grid-auto-columns:minmax(min-content,1fr); -webkit-backdrop-filter:blur(12px) saturate(160%);
+  backdrop-filter:blur(12px) saturate(160%); border:1px solid var(--glass-border);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 22%),0 6px 24px var(--sh-soft);
+  background:rgb(244 249 255 / 82%); color:#263b52;
+}
+@media (max-width:359px){.mshell .bnav.mtabbar{grid-auto-columns:minmax(0,1fr)}}
+.mshell .mtab{
+  display:flex; flex-direction:column; align-items:center; justify-content:center; border:0;
+  height:54px; min-height:44px; border-radius:22px; gap:4px; padding:8px 4px; color:var(--muted);
+  background:none; flex:1; min-width:0; padding-inline:2px;
+}
+.mshell .mtab-ico{display:grid; place-items:center; transition:var(--press-release)}
+.mshell .mtab-label{
+  max-width:100%; line-height:1.15; letter-spacing:.01em; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; font-weight:500; font-size:.6875rem;
+}
+.mshell .mtab:active .mtab-ico{transform:scale(.88)}
+.mshell .mtab:focus-visible{outline:var(--focus-ring); outline-offset:-3px; border-radius:12px}
+.mshell .mtab:active,.mshell .micon:active,.mshell .pc-seg:active{
+  transform:scale(.96); transition:transform var(--dur-fast) ease-out;
+}
+.mshell .mtab span{font-size:.625rem; font-weight:600}
+.mshell .mtab svg{width:23px; height:23px}
+.mshell .mtab.active{color:var(--accent); background:var(--accent-soft)}
+.mshell .mtab .mtab-label,.mshell .mtab.active .mtab-label{
+  font-size:.625rem; font-weight:600; line-height:1.15; letter-spacing:0;
+}
+.mshell .mtab-ico,.mshell .mtab-ico svg{width:23px; height:23px}
+.mshell .msheet{
+  background:var(--glass-strong); border:1px solid var(--glass-border);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 16%), 0 8px 28px var(--sh-soft);
+  -webkit-backdrop-filter:blur(24px) saturate(160%); backdrop-filter:blur(24px) saturate(160%);
+}
+.mshell .bnav.mtabbar .mtab:not(.active){color:#43586f}
+:root[data-theme=dark] .mshell .bnav.mtabbar{background:rgb(13 23 36 / 84%)}
+:root[data-theme=dark] .mshell .bnav.mtabbar .mtab:not(.active){color:#c1d1e3}
+html:has(.mshell .msheet-back:not(.is-leaving)),html:has(.mshell):has(.modal-back){overflow:hidden}
+.mshell.sheet-open .mup-pill{visibility:hidden}
+.msheet-back{
+  position:fixed; inset:0; z-index:400; display:flex; align-items:flex-end; background:var(--scrim);
+  -webkit-backdrop-filter:var(--scrim-blur); backdrop-filter:var(--scrim-blur);
+  animation:msheetBack var(--dur-spring-sheet) var(--spring-sheet) both;
+}
+.msheet{
+  width:100%; max-height:82dvh; display:flex; flex-direction:column; background:var(--panel);
+  border:1px solid var(--glass-border); border-bottom:none;
+  border-radius:var(--r-panel) var(--r-panel) 0 0; box-shadow:0 -18px 48px var(--sh-drop-lg);
+  padding-bottom:env(safe-area-inset-bottom);
+  animation:msheetUp var(--dur-spring-sheet) var(--spring-sheet) both; overscroll-behavior:contain;
+}
+.msheet:focus{outline:none}
+.msheet-body{flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; padding:4px 16px 20px}
+.msheet-group + .msheet-group{margin-top:14px}
+.msheet-group-h{
+  font-size:var(--t-caption); padding:6px 12px; text-transform:none; letter-spacing:normal;
+  font-weight:500; color:var(--muted);
+}
+.msheet-item{
+  display:flex; align-items:center; gap:12px; width:100%; padding:0 12px; border:0;
+  background:transparent; border-radius:var(--r-control); color:var(--ink-body); text-align:left;
+  transition:background var(--dur-fast); font-size:var(--t-body); min-height:48px;
+}
+.msheet-item:active{background:var(--surface-5)}
+.msheet-item.active{background:var(--blue-50); color:var(--blue-700); font-weight:600}
+.msheet-item.danger{color:var(--danger)}
+.mshell.sheet-open .bnav{visibility:hidden}
+.msheet-ico{flex:0 0 auto; display:grid; place-items:center; width:22px; height:22px; color:var(--ink-faint)}
+.msheet-item.active .msheet-ico{color:var(--blue-700)}
+.msheet-back.is-leaving{pointer-events:none}
+.msheet-back.is-leaving .msheet{pointer-events:auto}
+.msheet-heading{
+  touch-action:none; display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:12px 20px 4px; flex-shrink:0;
+}
+body[data-page="docs"] .mshell .docs-icon-btn{width:44px; height:44px}
+.mnotes-sheet{max-height:88dvh}
+@media (max-width:767px){
+  .modal select{font-size:max(16px, var(--t-body))}
+}
+.msheet-heading h2{margin:0; font-size:var(--t-display); color:var(--ink); font-weight:600}
+.msheet-close{
+  min-height:44px; min-width:44px; border:0; background:transparent; color:var(--ink-accent);
+  font:inherit; padding:0 4px;
+}
+.msheet .btn,.msheet .btn-sm{min-height:44px}
+.msheet input,.msheet textarea,.msheet select{font-size:1.0625rem; min-height:44px; max-width:100%}
+.msheet input[type="checkbox"]{height:24px}
+.msheet .note-row{background:var(--panel); box-shadow:none}
+body[data-page="institutions"] .mshell .itab{min-height:44px}
+body[data-module] .mshell .note-del{min-height:44px}
+.mprofile-who{padding:2px 12px 6px}
+.mprofile-name{font-size:var(--t-title); font-weight:600; color:var(--ink); letter-spacing:var(--tr-title)}
+.mprofile-roles{font-size:var(--t-caption); color:var(--muted); margin-top:2px}
+.mprofile-version{
+  margin-top:18px; text-align:center; font-size:var(--t-caption); color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+.mshell .msheet-group{overflow:hidden; border:0; border-radius:22px; background:var(--surface)}
+.mshell .msheet-item{
+  justify-content:space-between; min-height:48px; padding:14px 16px; font-size:.9375rem;
+  font-weight:400;
+}
+.mshell .msheet-item+.msheet-item{border-top:1px solid var(--line)}
+.mshell .mprofile-name{font-size:1.375rem; letter-spacing:-.025em}
+body[data-page="users"] .mshell .us-close{min-height:44px}
+.mshell .sheet{background:var(--bg); border-radius:30px 30px 0 0}
+.mshell :is(.input,.select,.textarea,input[type=search]){border-radius:12px}
+.mshell .msheet{border-radius:30px 30px 0 0}
+.mshell .msheet-heading{padding:10px 20px; gap:12px}
+.mshell .msheet-heading h2{font-size:1.375rem; line-height:1.2; letter-spacing:-.02em; font-weight:700}
+.mshell .msheet-close{border-radius:50%; color:var(--muted); min-height:44px; min-width:44px}
+.mshell .msheet-close:not(.micon):not(:has(svg)){border-radius:999px; padding:0 14px; color:var(--ink-accent); font-weight:600}
+.mshell .msheet :is(input,select,textarea){
+  background:var(--surface); border:1px solid var(--line); font-size:1.0625rem; border-radius:12px;
+  min-height:44px;
+}
+.mshell .msheet input[type=checkbox]{min-height:24px; width:24px; height:24px}
+.mshell .pc-note-filters button{border-radius:12px}
+.mshell .msheet-item[data-glow-toggle]{min-height:52px}
+.mshell .mprofile-language,.mshell .msheet-item[role=switch]{
+  display:flex; align-items:center; gap:10px; min-height:56px; padding:10px 14px; box-sizing:border-box;
+  font-size:.9375rem; border-radius:0;
+}
+.mshell .mprofile-language{flex-wrap:wrap}
+.mshell .mlanguage-segments{
+  margin-left:auto; display:flex; gap:2px; padding:3px; border:1px solid var(--glass-border);
+  border-radius:12px; background:var(--surface-2);
+}
+.mshell .mlanguage-segments button{
+  width:40px; border:0; border-radius:8px; background:none; color:var(--muted); font-size:.8125rem;
+  font-weight:600; min-width:44px; min-height:44px;
+}
+.mshell .mlanguage-segments button[aria-pressed=true]{
+  background:var(--surface); color:var(--accent); box-shadow:0 1px 4px var(--sh-soft);
+}
+.mshell .msheet-item[role=switch]+.msheet-item[role=switch],.mshell .mprofile-language+.msheet-item{
+  border-top:1px solid var(--line-soft);
+}
+.mshell .msheet-close.micon{
+  display:grid; place-items:center; width:44px; height:44px; padding:0; color:var(--accent);
+  border-radius:50%;
+}
+.mshell .dtbl-slice,.mshell .reg-slice,.mshell .us-slice,.mshell button.chip{min-height:44px}
+.mshell .dtbl-slices,.mshell .us-slices{
+  display:flex; flex-wrap:nowrap; overflow-x:auto; gap:6px; scrollbar-width:none; padding-bottom:2px;
+}
+.mshell .dtbl-slices::-webkit-scrollbar,.mshell .us-slices::-webkit-scrollbar{display:none}
+.mshell .dtbl-slice,.mshell .reg-slice,.mshell .us-slice{flex:0 0 auto}
+.mshell .select{min-height:44px}
+@media (max-width:767px){
+  .modal-back{align-items:flex-end; padding:0}
+  .modal{
+    min-width:0; width:100%; max-width:none; max-height:88dvh;
+    border-radius:var(--r-panel) var(--r-panel) 0 0; border-left:0; border-bottom:0;
+  }
+  .modal::before{display:none}
+  .modal .input,.modal .select,.modal .textarea{font-size:max(16px, var(--t-body)); min-height:44px}
+  .modal input,.modal textarea,.modal select{min-height:44px}
+  .modal .btn,.modal .btn-sm{min-height:44px}
+  .modal .ipick-value{min-height:44px}
+  .modal .ipick-drop{top:auto; bottom:calc(100% + 4px)}
+  .modal .ipick-list{max-height:min(280px, 38dvh)}
+}
+.mshell .cols-btn{min-width:44px; min-height:44px}
+.mshell .ipick-value{min-height:44px}
+.mshell .tpane-search .input{height:44px; min-height:44px; background:var(--surface-5); border:0; border-radius:12px}
+body .mshell .dd-menu{
+  position:fixed; left:8px; right:8px; top:auto;
+  bottom:calc(var(--mtab-h) + 16px + env(safe-area-inset-bottom)); min-width:0; max-width:none;
+  max-height:60dvh; overflow:auto;
+}
+.mshell .ctx-plate .ctx-back{display:none}
+.mshell .btn{justify-content:center}
+.mshell .btn-primary{box-shadow:none; background:var(--blue-600); color:#fff; border:0}
+.mshell .input{
+  background:var(--surface-5); border-color:transparent; border-radius:12px; min-height:44px;
+  box-shadow:none;
+}
+.mshell input[type=search]{background:var(--surface-5); border-color:transparent; border-radius:12px; box-shadow:none}
+.mshell .input:focus,.mshell input[type=search]:focus{outline:var(--focus-ring); outline-offset:1px}
+.mshell .card{border:0; box-shadow:none; border-radius:22px}
+body[data-module] .mshell .card{border:0; box-shadow:none; border-radius:22px}
+.mshell .tpane{box-shadow:none; border:0; border-radius:22px}
+.mshell .tpane-head{background:var(--surface-4); color:var(--muted); font-size:0.8125rem; font-weight:500}
+.mshell .chips{padding:0; gap:5px; margin:0}
+.mshell .chip{
+  border:0; background:transparent; color:var(--muted); border-radius:12px; font-size:.8125rem;
+  font-weight:600; padding:0 12px;
+}
+.mshell .chip.active{background:var(--surface); color:var(--text); box-shadow:0 1px 3px rgb(0 0 0 / 5%)}
+.mshell .count{font-size:.8125rem; font-weight:400; color:var(--muted); background:none}
+.mshell .tabs{display:flex; gap:2px; background:var(--surface-2); border-radius:12px; padding:3px; margin:0; border:0}
+.mshell .tab{
+  flex:1; min-width:0; padding:0 5px; border:0; border-radius:8px; background:none; color:var(--muted);
+  font-size:0.8125rem; font-weight:600;
+}
+.mshell .tab[aria-selected="true"]{color:var(--text); background:var(--surface); box-shadow:0 1px 3px rgb(0 0 0 / 8%)}
+.mshell .group{
+  margin:0; padding:0 16px; background:var(--surface); border:0; border-radius:var(--radius);
+  box-shadow:none; overflow:hidden;
+}
+.mshell .chevron{color:var(--muted); opacity:.6}
+.mshell .avatar{
+  background:var(--surface-2); color:var(--muted); width:28px; height:28px; border-radius:50%;
+  font-size:0.6875rem;
+}
+.mshell .btn,.mshell .btn-sm{min-height:44px; border-radius:22px; font-size:.9375rem; font-weight:600; box-shadow:none}
+.mshell .btn-primary{min-height:48px}
+.mshell .btn-ghost{background:var(--surface); color:var(--accent); border:0}
+.mshell :is(.input,.select,.textarea,input[type=search]){font-size:1.0625rem; box-shadow:none; color:var(--text)}
+.mshell :is(.input,input[type=search]){background:var(--surface-2); border:0}
+.mshell .mu-unit-group{border:1px solid var(--line-input); border-radius:12px; background:var(--panel); overflow:hidden}
+.mshell .mu-unit-group .input{flex:1 1 0; width:0; min-width:0; border:0; border-radius:0; background:transparent}
+.mshell .mu-unit-group .mu-unit{border:0; border-left:1px solid var(--line-input); border-radius:0; background:transparent}
+.mshell :is(.qfield,.reg-locator,.docs-search){
+  border:0; border-radius:12px; background:var(--surface-2); box-shadow:none;
+}
+.mshell :is(.qfield,.reg-locator,.docs-search) input{background:none; border:0; font-size:1.0625rem}
+.mshell .psel-opt{min-height:44px; font-size:1.0625rem; font-weight:400}
+.mshell .reg-section-h{min-height:44px}
+body[data-page="oc-menu"] .mshell .reg-facet-h{min-height:44px}
+body[data-page="oc-menu"] .mshell .reg-bulk{min-width:0; max-width:100%; flex-wrap:wrap}
+body[data-module] .mshell .note-del{display:inline-flex}
+body[data-page="oc-menu"] .mshell [data-mobile-selection],
+body[data-page="oc-menu"] .mshell .reg-bulk{display:none}
+.mshell .reg-line{border-radius:22px; margin-bottom:10px; background:var(--panel); border:1px solid var(--line)}
+.mshell .reg-line-eni{font-size:13px}
+body[data-page="oc-menu"] .mshell .reg-line-title{
+  display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; text-align:left;
+  font-size:1.0625rem; line-height:1.28; letter-spacing:-.015em; font-weight:600; height:44px;
+  min-height:44px; white-space:normal; -webkit-line-clamp:2;
+}
+body[data-page="oc-menu"] .mshell .reg-line-eni{max-width:100%; font-size:.6875rem; line-height:1.3; color:var(--muted)}
+body[data-page="oc-menu"] .mshell .reg-line-status .chip-txt{
+  overflow:hidden; text-overflow:ellipsis; white-space:normal; max-width:100%;
+}
+body[data-page="oc-menu"] .mshell .reg-line-status{margin-left:0}
+body[data-page="oc-menu"] .mshell .reg-line::after{display:none}
+body[data-page=oc-menu] .mshell .reg-line-kind{
+  display:grid; place-items:center; width:32px; min-width:32px; height:34px; margin-top:2px;
+  background:none; color:var(--accent); border:0; border-radius:0;
+}
+body[data-page=oc-menu] .mshell .dd:has(>.reg-create-menu)>button{
+  font-size:0; width:44px; height:44px; padding:0; border-radius:50%;
+}
+body[data-page=oc-menu] .mshell .dd:has(>.reg-create-menu)>button::after{content:'+'; font-size:28px; font-weight:300}
+.mshell .record-list{display:block; overflow:hidden}
+.mshell .record-card{
+  display:grid; grid-template-columns:32px minmax(0,1fr); column-gap:12px; width:100%;
+  padding:19px 16px; margin:0; border:0; border-radius:0; background:transparent; box-shadow:none;
+  text-align:left; position:relative;
+}
+.mshell .record-card + .record-card::before{
+  position:absolute; content:''; height:1px; background:var(--line); top:0; left:60px; right:0;
+}
+.mshell .record-icon{
+  width:32px; height:34px; margin-top:2px; color:var(--accent); background:transparent; border-radius:0;
+}
+.mshell .record-icon svg{width:26px; height:26px}
+.mshell .record-top{gap:8px; margin-bottom:7px; align-items:center}
+.mshell .record-kind{color:var(--muted); font-size:.6875rem; font-weight:500; letter-spacing:.035em}
+.mshell .status{
+  background:none; padding:0; border:0; border-radius:0; font-size:.6875rem; line-height:1.3;
+  font-weight:600; white-space:normal;
+}
+.mshell .status[data-tone="blue"]{color:var(--accent)}
+.mshell .status[data-tone="amber"]{color:#a56405}
+.mshell .status[data-tone="green"]{color:#248452}
+:root[data-theme="dark"] .mshell .status[data-tone="amber"]{color:#e4ae59}
+:root[data-theme="dark"] .mshell .status[data-tone="green"]{color:#73c599}
+.mshell .record-title{margin:0 0 4px; font-size:1.0625rem; line-height:1.28; letter-spacing:-.015em; font-weight:600}
+.mshell .record-location{font-size:.8125rem; color:var(--muted); line-height:1.45}
+.mshell .record-eni{font-size:.6875rem; font-variant-numeric:tabular-nums; color:var(--muted)}
+.mshell .record-footer{border:0; padding:0; margin-top:11px; gap:13px}
+.mshell .metric{background:none; padding:0; font-size:.6875rem; color:var(--muted)}
+.mshell .metric svg{width:13px; height:13px}
+.mshell :is(.record-card,.chip,.tab,.mtab,.micon,.filter-button):active{opacity:.65}
+.mshell .status[data-tone="violet"]{color:#7645bc; background:none}
+:root[data-theme="dark"] .mshell .status[data-tone="violet"]{color:#caa8fb; background:none}
+body[data-page=oc-menu] .mshell .reg-line{
+  position:relative; height:144px; min-height:144px; padding:19px 16px; border:0; margin:0;
+  border-radius:0; background:var(--surface); gap:12px; align-items:flex-start;
+}
+body[data-page=oc-menu] .mshell .reg-line::before{
+  content:''; position:absolute; left:60px; right:0; bottom:0; height:1px; background:var(--line);
+}
+body[data-page=oc-menu] .mshell .reg-line-kind .reg-ico{
+  width:28px; height:28px; background:none; border:0; color:var(--accent);
+}
+body[data-page=oc-menu] .mshell .reg-line-kind svg{width:26px; height:26px}
+body[data-page=oc-menu] .mshell .reg-line-status .chip{
+  background:none; border:0; padding:0; min-height:0; font-size:.6875rem; line-height:1.3;
+  font-weight:600;
+}
+body[data-page=oc-menu] .mshell :is(.reg-bar,.reg-toolbar){box-shadow:none; background:none}
+body[data-page=docs] .mshell .docs-card-top .chip{
+  background:none; border:0; padding:0; font-weight:500; font-size:0.6875rem;
+}
+body[data-page=oc-menu] .mshell .reg-line.record-card{
+  grid-template-columns:32px minmax(0,1fr); gap:12px; display:block; height:132px; min-height:132px;
+  padding:10px 14px 18px; padding-bottom:20px;
+}
+body[data-page=oc-menu] .mshell .record-card .record-top{
+  display:flex; align-items:center; justify-content:space-between; min-height:24px; gap:6px;
+  padding-left:0; margin-bottom:8px;
+}
+body[data-page=oc-menu] .mshell .record-card .reg-line-title{
+  height:auto; margin:0 0 4px; display:-webkit-box; -webkit-line-clamp:2; font-weight:600; padding:0;
+  font-size:1.0625rem; min-height:0; line-height:1.3;
+}
+body[data-page=oc-menu] .mshell .record-card .record-kind{
+  font-size:.6875rem; font-weight:500; letter-spacing:.035em; color:var(--muted); display:flex;
+  align-items:center; gap:5px; min-width:0;
+}
+body[data-page=oc-menu] .mshell .record-card .reg-line-status{
+  margin:0; display:inline-flex; white-space:normal; color:var(--muted); max-width:48%;
+}
+body[data-page=oc-menu] .mshell .record-card .record-eni{
+  display:block; font-size:.6875rem; margin-top:4px; line-height:1.3; max-width:100%; overflow:visible;
+}
+body[data-page=oc-menu] .mshell .record-card .record-location{line-height:1.35; font-size:.8125rem}
+body[data-page=oc-menu] .mshell .record-footer{display:flex; flex-wrap:wrap; gap:12px}
+body[data-page=oc-menu] .mshell .record-footer>*{display:inline-flex; align-items:center; gap:4px}
+body[data-page=oc-menu] .mshell .reg-search-row{background:transparent; border:0; box-shadow:none; padding:0}
+body[data-page=oc-menu] .mshell .reg-bar{border:0; background:none; box-shadow:none}
+body[data-page=oc-menu] .mshell .record-card .status[data-tone=green]{color:#248452}
+body[data-page=oc-menu] .mshell .record-card .status[data-tone=amber]{color:#a56405}
+body[data-page=oc-menu] .mshell .record-card .status[data-tone=blue]{color:var(--accent)}
+body[data-page=oc-menu] .mshell .record-card .status[data-tone=violet]{color:#7645bc}
+:root[data-theme=dark] body[data-page=oc-menu] .mshell .record-card .status[data-tone=green]{color:#73c599}
+:root[data-theme=dark] body[data-page=oc-menu] .mshell .record-card .status[data-tone=amber]{color:#e4ae59}
+:root[data-theme=dark] body[data-page=oc-menu] .mshell .record-card .status[data-tone=violet]{color:#caa8fb}
+body[data-page=oc-menu] .mshell .record-card .status::before{display:none}
+body[data-page=oc-menu] .mshell .reg-search-row.reg-phone-search{
+  position:static; margin:0; padding:0; gap:9px; width:auto; background:none; border:0; box-shadow:none;
+}
+body[data-page=oc-menu] .mshell .reg-phone-search .reg-locator{flex:1; min-width:0}
+body[data-page=oc-menu] .mshell .reg-filter-btn{
+  position:relative; display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px;
+  min-width:44px; min-height:44px; padding:0; border:0; border-radius:12px; background:var(--surface);
+  color:var(--accent);
+}
+body[data-page=oc-menu] .mshell .reg-bar:empty{display:none}
+.mshell :is(.pc-list,.pc-rows,.pc-note-list,.record-list){
+  background:var(--surface);
+  box-shadow:inset 0 0 0 1px var(--glass-border), inset 0 1px 0 rgb(255 255 255 / 10%), 0 4px 16px var(--sh-soft);
+}
+.mshell .record-list .record-card,body[data-page=oc-menu] .mshell .reg-line{box-shadow:inset 3px 0 0 var(--tone-blue)}
+body[data-page] .mshell .record-card:has(.status[data-tone=green]){box-shadow:inset 3px 0 0 var(--tone-teal)}
+body[data-page] .mshell .record-card:has(.status[data-tone=amber]){box-shadow:inset 3px 0 0 var(--tone-amber)}
+body[data-page] .mshell .record-card:has(.status[data-tone=violet]){box-shadow:inset 3px 0 0 var(--violet-600, #9272c7)}
+body[data-page=oc-menu] .mshell .reg-locator-phone{display:none}
+body[data-page=oc-menu] .mshell .reg-toolbar .dd:has([data-create]){display:none}
+body[data-page=oc-menu] .mshell .reg-phone-search,.mshell .insp-work .search-row{display:none}
+.mshell .record-list,body[data-page=oc-menu] .mshell :is(.reg-rows,.reg-view-box,.reg-viewport),
+body[data-page=docs] .mshell .docs-table{background:transparent; border:0; border-radius:0; box-shadow:none}
+body[data-page=oc-menu] .mshell .reg-line.record-card,body[data-page=docs] .mshell .docs-card{
+  position:relative; background:transparent; box-shadow:none; border:0; border-radius:0;
+  isolation:isolate;
+}
+body[data-page=oc-menu] .mshell .reg-line.record-card::before,
+body[data-page=docs] .mshell .docs-card::before{
+  content:""; position:absolute; inset:0 0 10px; height:auto; border:1px solid var(--glass-border);
+  border-left:3px solid var(--card-rail,var(--tone-blue)); border-radius:22px;
+  background:color-mix(in srgb,var(--panel) 78%,transparent);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 10%); z-index:-1; pointer-events:none;
+}
+body[data-page=oc-menu] .mshell .reg-line.record-card::after,
+body[data-page=docs] .mshell .docs-card::after{display:none}
+body[data-page=oc-menu] .mshell .record-card:has(.status[data-tone]){box-shadow:none}
+.mshell .record-card:has(.status[data-tone=amber]){--card-rail:var(--tone-amber)}
+.mshell .record-card:has(.status[data-tone=green]){--card-rail:var(--tone-teal)}
+.mshell .record-card:has(.status[data-tone=violet]){--card-rail:var(--violet-600)}
+body[data-page=oc-menu] .mshell .record-card .record-icon{
+  left:15px; top:14px; margin:0; position:static; display:inline-flex; align-items:center;
+  justify-content:center; flex:none; width:20px; height:20px;
+}
+body[data-page=oc-menu] .mshell .record-card .record-icon svg{width:20px; height:20px}
+body[data-page=oc-menu] .mshell .record-card .record-footer{gap:12px; margin-top:7px; font-size:0.8125rem}
+body[data-page=oc-menu] .mshell .record-card .status .chip,.mshell .pc-state .chip,
+body[data-page=docs] .mshell .docs-card .chip{
+  display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px;
+  border:1px solid currentColor; font-size:.6875rem; line-height:1.25; font-weight:600;
+  background:var(--accent-soft); color:var(--accent);
+}
+.mshell .insp-work .status{
+  display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px;
+  border:1px solid currentColor; line-height:1.25; font-weight:600; background:var(--accent-soft);
+  color:var(--accent);
+}
+body[data-page=oc-menu] .mshell .record-card .status[data-tone=amber] .chip,
+.mshell .insp-work .status[data-tone=amber],.mshell .pc-state .chip-amber{
+  background:var(--amber-50); color:var(--amber-700);
+}
+body[data-page=oc-menu] .mshell .record-card .status[data-tone=green] .chip,
+.mshell .insp-work .status[data-tone=green],.mshell .pc-state .chip-green{
+  background:var(--green-50); color:var(--green-700);
+}
+body[data-page=oc-menu] .mshell .record-card .status[data-tone=violet] .chip,
+.mshell .insp-work .status[data-tone=violet],.mshell .pc-state .chip-violet{
+  background:var(--violet-50); color:var(--violet-700);
+}
+body[data-page=oc-menu] .mshell .record-card .record-summary{
+  display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;
+  margin-top:auto; padding-top:8px;
+}
+body[data-page=oc-menu] .mshell .record-card .record-summary .record-eni{margin:0}
+body[data-page=oc-menu] .mshell .record-card .record-summary .record-footer{
+  margin:0 0 0 auto; gap:8px; flex-wrap:nowrap;
+}
+body[data-page=oc-menu] .mshell .record-card .record-footer svg{width:13px; height:13px}
+body[data-page=oc-menu] .mshell .record-card .record-content{gap:0; height:100%; box-sizing:border-box}
+.mshell .vthumb-del{min-width:44px; min-height:44px}
+.mshell .stack-nav{min-width:44px; min-height:44px}
+.mdesk-only{display:flex; flex-direction:column; align-items:flex-start; gap:10px; margin-top:12px}
+.mdesk-only h2{font-size:var(--t-title); font-weight:600; color:var(--ink); letter-spacing:var(--tr-title)}
+.mdesk-only p{max-width:36em}
+.mshell .pc-oc{--pc-dock-h:0px; padding-bottom:0}
+.mshell .pc:is(.pc-oc,.pc-oi){padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+.mshell .pc-editbar{
+  margin:0 12px; bottom:calc(90px + env(safe-area-inset-bottom)); background:var(--surface);
+  border-radius:22px; padding:8px; gap:8px;
+}
+.mshell .pc-sum{gap:7px; padding:4px 0 0}
+.mshell .pc-title{font-size:1.375rem; font-weight:600; line-height:1.28; letter-spacing:-.025em}
+.mshell .pc-kicker{font-size:0.8125rem; font-weight:400}
+.mshell .pc-eni{font-size:0.8125rem}
+.mshell .pc-oc:not([data-seg=general]) .pc-title{-webkit-box-orient:vertical}
+.mshell .pc-kv{display:flex; justify-content:space-between; padding:14px 16px; gap:18px; align-items:baseline}
+.mshell .pc-kv dt{flex:0 0 36%; font-size:0.9375rem; color:var(--muted); font-weight:400}
+.mshell .pc-kv dd{
+  text-align:right; overflow-wrap:anywhere; font-size:.9375rem; font-weight:500; line-height:1.45;
+  color:var(--text); margin:0;
+}
+.mshell .pc-row:active{background:var(--surface-4); transition:background var(--dur-fast) ease-out}
+body[data-page=users] .mshell .us-positions>.card{box-shadow:none; background:none; overflow:visible}
+body[data-page=users] .mshell .us-positions>.card::before{display:none}
+body[data-page=users] .mshell .us-positions .card-pad{padding:0}
+.mshell .pc,.mshell .inspector-card{padding:0; gap:14px; margin:0; max-width:none}
+.mshell .pc-oc .pc-sum,.mshell .pc-oc:not([data-seg=general]) .pc-sum{
+  padding:8px 5px; gap:0; background:none; border-radius:0;
+}
+.mshell .pc-oc .pc-kicker,.mshell .pc-oc:not([data-seg=general]) .pc-kicker{
+  display:block; font-size:0.8125rem; font-weight:400; margin:0 0 10px; color:var(--muted);
+}
+.mshell .pc-oc .pc-title,.mshell .pc-oc:not([data-seg=general]) .pc-title{
+  display:block; -webkit-line-clamp:unset; overflow:visible; font-size:1.75rem; line-height:1.16;
+  letter-spacing:-.03em; font-weight:710; margin:0 0 9px;
+}
+.mshell .pc-sub{font-size:.9375rem; line-height:1.45; margin:0; color:var(--muted)}
+.mshell .pc-oc .pc-eni,.mshell .pc-oc:not([data-seg=general]) .pc-eni{
+  display:block; font-size:.6875rem; line-height:1.3; font-variant-numeric:tabular-nums;
+  color:var(--muted); margin:0;
+}
+.mshell .pc-eni b{font-weight:400; letter-spacing:0; color:inherit}
+.mshell .pc-state{gap:14px; margin-top:14px}
+.mshell .pc-state .chip{min-height:0}
+.mshell .pc-segs,.mshell .inspector-card .pc-segs{
+  position:static; top:auto; padding:0; margin:0; background:none; border:0;
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+.mshell .pc-seg-n{font-size:0.6875rem}
+.mshell .pc-list,.mshell .pc-rows{padding:0; border:0; overflow:hidden}
+.mshell .pc-group{gap:9px}
+.mshell .pc-group h3{
+  padding:0 14px; margin:10px 0 0; font-size:.8125rem; line-height:1.4; font-weight:500;
+  letter-spacing:.012em; color:var(--muted);
+}
+.mshell .pc-row{padding:16px; min-height:78px; gap:12px; background:none}
+.mshell .pc-row-main>b{font-size:.9375rem; font-weight:600; line-height:1.35}
+.mshell .pc-row-main>span{font-size:0.8125rem; line-height:1.45; margin-top:4px; color:var(--muted)}
+.mshell .pc-chev{width:6px; height:6px; border-width:1.5px; opacity:.6}
+.mshell .pc-dock:not(.pc-editbar){
+  position:static; inset:auto; max-width:none; width:100%; padding:0; margin:0; background:none;
+  border:0; box-shadow:none; backdrop-filter:none;
+}
+.mshell .pc-dock .btn{min-height:48px; font-size:.9375rem; font-weight:600; border-radius:22px}
+.mshell .pc-blank{border:0; border-radius:22px; background:var(--surface); color:var(--muted); padding:32px 20px}
+.mshell .pp{gap:14px}
+.mshell .pp-grid{grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px}
+.mshell .pp-tile{aspect-ratio:auto; overflow:hidden; padding-bottom:26px; border-radius:12px}
+.mshell .pp-open{aspect-ratio:1; height:auto}
+.mshell .pp-open img{aspect-ratio:1; height:auto}
+.mshell .pp-cap{
+  top:auto; left:8px; bottom:6px; right:8px; padding:0; background:none;
+  -webkit-backdrop-filter:none; backdrop-filter:none; border-radius:0; max-width:calc(100% - 16px);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:.6875rem; font-weight:400; color:var(--text);
+}
+.mshell .pp-sec-h{margin:0 14px; font-size:.8125rem; font-weight:500; color:var(--muted)}
+.mshell .pp-bar{padding:0 14px}
+.mshell .pp-count{font-size:.8125rem; font-weight:500; color:var(--muted)}
+.mshell .pp-target{
+  display:grid; gap:0; min-width:0; margin:0; padding:0 12px 4px;
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--r-panel);
+}
+.mshell .pp-target-cap{padding:0 5px; font-size:.8125rem; font-weight:600; color:var(--muted)}
+.mshell .pp-chip{
+  display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr) 8px; align-items:center;
+  gap:10px; min-width:0; width:100%; min-height:46px; padding:8px 2px;
+  border:0; border-radius:0; background:transparent; color:var(--text); white-space:normal;
+}
+.mshell .pp-chip + .pp-chip{border-top:1px solid var(--line)}
+.mshell .pp-chip:focus-visible,.mshell .up-summary:focus-visible{outline:var(--focus-ring); outline-offset:-2px}
+.mshell .up-disclosure{display:block; margin-bottom:12px; overflow:hidden}
+.mshell .up-summary{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  min-height:48px; padding:8px 14px; color:var(--amber-700); cursor:pointer; list-style:none;
+}
+.mshell .up-disclosure .up-actions{width:100%; padding:0 12px 8px; gap:8px; justify-content:space-between}
+.mshell .up-disclosure .up-all,.mshell .up-disclosure [data-up-assign]{min-height:44px}
+.mshell .pp-link{min-height:44px; font-size:.8125rem; color:var(--accent)}
+.mshell .pc-evidence{
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; background:var(--line);
+  border-radius:22px; overflow:hidden;
+}
+.mshell .pc-evidence-card{
+  display:flex; flex-direction:column; align-items:center; gap:9px; min-width:0; border:0;
+  border-radius:0; background:var(--surface); padding:18px 9px; text-align:center;
+  box-shadow:inset 0 3px 0 var(--tone-blue);
+}
+.mshell .pc-evidence-card svg{width:23px; height:23px; color:var(--accent)}
+.mshell .pc-evidence-card strong{font-size:1.0625rem; font-weight:600; color:var(--text)}
+.mshell .pc-evidence-card span{font-size:.6875rem; color:var(--muted)}
+.mshell .pc-map{
+  min-height:48px; border:0; background:var(--surface); color:var(--accent); border-radius:22px;
+  display:flex; width:100%; justify-content:center; align-items:center; text-decoration:none;
+}
+.mshell .pc-file-icon{
+  width:36px; height:42px; flex-shrink:0; display:grid; place-items:center;
+  background:var(--accent-soft); color:var(--accent); border-radius:9px;
+}
+.mshell .pc-file-icon svg{width:24px; height:26px}
+.mshell .pc-notes-page{display:flex; flex-direction:column; gap:14px}
+.mshell .pc-note-filters{display:flex; gap:5px; padding:0}
+.mshell .pc-note-filters button{
+  min-height:44px; padding:0 12px; border:0; color:var(--muted); background:none; font-size:.8125rem;
+  font-weight:600;
+}
+.mshell .pc-note-filters button.on{color:var(--text); background:var(--surface); box-shadow:0 1px 3px rgb(0 0 0 / 5%)}
+.mshell .pc-note-list{
+  border-radius:22px; background:transparent; box-shadow:none; border:0; display:flex;
+  flex-direction:column; gap:10px; overflow:visible;
+}
+.mshell .pc-note-card+.pc-note-card{border-top:1px solid var(--line)}
+.mshell .pc-note-owner{font-size:0.8125rem; font-weight:600; color:var(--muted); margin-bottom:10px}
+.mshell .pc-note-card .note-thread,.mshell .pc-note-card .note-row{
+  padding:0; background:none; border:0; box-shadow:none;
+}
+.mshell .pc-note-card .note-body{display:flex; flex-direction:column; min-width:0; gap:4px}
+.mshell .pc-note-card .note-meta{font-size:.6875rem; color:var(--muted)}
+.mshell .pc-note-card .note-view{font-size:.9375rem; line-height:1.55; color:var(--text)}
+.mshell .pc-note-card .note-input{
+  padding:0; border:0; border-radius:0; background:none; box-shadow:none; resize:none;
+  font-size:.9375rem; line-height:1.55; color:var(--text); width:100%; min-height:44px; max-height:none;
+  overflow:hidden;
+}
+.mshell .pc-note-card .note-pop{display:none}
+.mshell .pc-note-card .note-reply-btn{min-height:44px; font-size:.8125rem; font-weight:500; color:var(--accent)}
+.mshell .pc-note-compose>summary{
+  list-style:none; display:flex; align-items:center; justify-content:center; min-height:48px;
+  background:var(--blue-600); color:#fff; border-radius:22px;
+}
+.mshell .pc-note-compose>summary::-webkit-details-marker{display:none}
+.mshell .pc-note-compose .insp-note-form{padding:14px 0 0}
+.mshell .pc-note-compose textarea{
+  background:var(--surface); border:1px solid var(--line); border-radius:12px; font-size:1.0625rem;
+}
+.mshell .pc-list .pc-kv:nth-child(2){display:block}
+.mshell .pc-list .pc-kv:nth-child(2) dd{display:block; margin-top:5px; text-align:left; line-height:1.45}
+body[data-module] .mshell .pc-map.btn{
+  background:var(--surface); color:var(--accent); text-decoration:none; min-height:48px;
+}
+body[data-module] .mshell .pc-form .card{
+  border:0; border-radius:22px; overflow:hidden; background:var(--surface);
+  box-shadow:inset 0 0 0 1px var(--glass-border), inset 0 1px 0 rgb(255 255 255 / 10%), 0 4px 16px var(--sh-soft);
+}
+body[data-module] .mshell .pc-form .card-head{
+  background:none; border:0; border-bottom:1px solid var(--line); padding:16px; color:var(--text);
+  min-height:44px;
+}
+body[data-module] .mshell .pc-form .card-head h3{
+  font-size:.9375rem; font-weight:600; letter-spacing:0; color:var(--text);
+}
+body[data-module] .mshell .pc-form .card-idx{display:none}
+body[data-module] .mshell .pc-form .card-pad{padding:16px}
+body[data-module] .mshell .pc-form .field>.lbl{
+  font-size:.8125rem; font-weight:500; text-transform:none; letter-spacing:0; color:var(--muted);
+  line-height:1.4; margin-bottom:7px;
+}
+body[data-module] .mshell .pc-form :is(.input,.select,.textarea,.ms-control,.ipick-value){
+  font-size:1.0625rem; font-weight:400; min-height:44px; border-radius:12px; border:1px solid var(--line);
+  background:var(--bg); color:var(--text); box-shadow:none;
+}
+body[data-module] .mshell .pc-form :is(input,select,textarea):disabled{
+  background:var(--surface-2); color:var(--muted); opacity:1;
+}
+body[data-module] .mshell .pc-form .field{min-width:0}
+body[data-module] .mshell .pc-form .grid{gap:16px}
+.mshell .pc-editbar .btn{font-size:.9375rem; font-weight:600}
+.mshell .pc-note-delete{
+  display:inline-grid; place-items:center; min-width:44px; min-height:44px; border:0; background:none;
+  color:var(--muted); font-size:1.0625rem; line-height:1; border-radius:12px;
+}
+.mshell .pc-note-delete:active{background:var(--surface-2); color:var(--text)}
+body[data-module] .mshell .pc-form .psel-value{
+  font-size:1.0625rem; font-weight:400; min-height:44px; border:1px solid var(--line); border-radius:12px;
+  background:var(--bg); color:var(--text); box-shadow:none;
+}
+body[data-module] .mshell .pc-form .psel-value:disabled{background:var(--surface-2); color:var(--muted); opacity:1}
+:root[data-theme=dark] .mshell .pc-state .chip-violet{color:#caa8fb}
+:root[data-theme=dark] .mshell .pc-state .chip-green{color:#73c599}
+:root[data-theme=dark] .mshell .pc-state .chip-amber{color:#e4ae59}
+body[data-module] .mshell .pc-form .card .card-head{background:transparent; color:var(--text)}
+body[data-module] .mshell .pc-form .card .card-head h3{color:var(--text); font-size:.9375rem; font-weight:600}
+body[data-module] .mshell .pc-form .field>label{
+  font-size:.8125rem; font-weight:500; text-transform:none; letter-spacing:0; color:var(--muted);
+  line-height:1.4; min-height:0; margin-bottom:7px;
+}
+body[data-module] .mshell .pc-form :is(.input,.textarea,.psel-value,.ipick-value){background:var(--surface-2)}
+.mshell :is(.pc-list,.pc-rows){border-left:3px solid var(--tone-blue)}
+body[data-module] .mshell .pc-form .card::before{display:block}
+.mshell .pc-evidence-card:nth-child(2){box-shadow:inset 0 3px 0 var(--tone-teal)}
+.mshell .pc-evidence-card:nth-child(3){box-shadow:inset 0 3px 0 var(--tone-amber)}
+body[data-module] .mshell .pc-form .card.t-blue{--mobile-section:var(--tone-blue)}
+body[data-module] .mshell .pc-form .card.t-teal{--mobile-section:var(--tone-teal)}
+body[data-module] .mshell .pc-form .card.t-amber{--mobile-section:var(--tone-amber)}
+body[data-module] .mshell .pc-form .card.t-slate{--mobile-section:var(--tone-slate)}
+body[data-module] .mshell .pc-form .card[class*="t-"] .card-head{
+  background:color-mix(in srgb,var(--mobile-section) 12%,transparent);
+}
+body[data-module] .mshell .pc-form .card[class*="t-"] .card-head h3{color:var(--mobile-section)}
+.mreader-head,body[data-page=docs] .viewer .mreader-pages{display:none}
+@media (max-width:767px){
+  .mshell .mreader-head{
+    display:flex; align-items:center; gap:10px; flex:none;
+    padding:calc(8px + env(safe-area-inset-top)) 12px 8px; background:transparent;
+  }
+  .mshell .mreader-head strong{
+    flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:1.0625rem;
+  }
+}
+.mshell .pc-note-card{padding:14px; border:1px solid var(--glass-border); border-left:3px solid var(--tone-amber)}
+@media (max-width:767px){
+  .mshell .mreader-tabs{
+    display:flex; flex:none; padding:4px; margin:0 12px 12px; border-radius:22px;
+    border:1px solid var(--glass-border); background:var(--surface);
+  }
+  .mshell .mreader-tabs button{
+    flex:1; min-height:44px; border:0; border-radius:22px; background:transparent; color:var(--muted);
+    font-weight:600;
+  }
+  .mshell .mreader-tabs [aria-selected=true]{background:var(--accent-soft); color:var(--accent)}
+}
+body[data-module] .mshell .note-del{
+  opacity:1; color:var(--ink-faint); min-width:44px; margin-top:0; align-items:center;
+  justify-content:center;
+}
+.mshell .insp-note-form{padding:0 16px 16px}
+.mshell .insp-note-form>label{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+.mshell .insp-doc-actions{margin:0 0 12px}
+.mshell .insp-doc-actions .btn{width:100%}
+body[data-page=notes] .mshell .nt-empty{font-size:.9375rem; color:var(--muted)}
+body[data-page=users] .mshell .us-pos-filter{font-size:.8125rem}
+body[data-page=users] .mshell .us-pos{margin-bottom:10px}
+body[data-page=dictionaries] .mshell .dc-step-head{color:var(--muted); font-size:0.8125rem}
+body[data-page=users] .mshell .us-pos-help{font-size:.8125rem; color:var(--muted); margin:0 0 16px}
+body[data-page=photos] .mshell .reg-facets-tab{margin:0}
+.mshell .insp-work .search-field{display:none}
+.mshell .insp-work .record-card{
+  margin-bottom:10px; border-radius:22px; border:1px solid var(--glass-border);
+  border-left:3px solid var(--card-rail,var(--tone-blue)); background:var(--surface); padding:14px;
+  gap:10px;
+}
+.mshell .insp-work .record-card+.record-card::before{display:none}
+.mshell .insp-work a.record-card{display:block; text-decoration:none; color:var(--ink); padding:12px 14px}
+.mshell .insp-work .record-content{min-width:0}
+.mshell .insp-work .record-top{
+  display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px;
+}
+.mshell .insp-work .record-kind{
+  display:flex; align-items:center; gap:5px; font-size:.6875rem; min-width:0; color:var(--muted);
+}
+.mshell .insp-work .record-icon{
+  display:inline-flex; align-items:center; flex:none; width:20px; height:20px; padding:0; margin:0;
+}
+.mshell .insp-work .record-icon svg{width:20px; height:20px}
+.mshell .insp-work .status{font-size:0.6875rem; max-width:46%; flex:none}
+.mshell .insp-work .record-title{font-size:1.0625rem; line-height:1.3; margin:0 0 12px; color:var(--ink); font-weight:600}
+.mshell .insp-work .record-summary{
+  display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;
+}
+.mshell .insp-work .record-eni{font-size:0.6875rem; color:var(--muted); margin:0}
+.mshell .insp-work .record-footer{
+  display:flex; gap:8px; margin:0 0 0 auto; flex-wrap:nowrap; color:var(--muted); font-size:.6875rem;
+}
+.mshell .insp-work .metric{display:inline-flex; align-items:center; gap:3px}
+.mshell .insp-work .metric svg{width:13px; height:13px}
+.mshell .insp-work [data-count]{margin-left:6px}
+.mshell .inspector-card .pc-sum{
+  padding:14px; border:1px solid var(--glass-border); border-left:3px solid var(--violet-600);
+  border-radius:22px; background:var(--surface); margin:0 0 12px;
+}
+.mshell .inspector-card .pc-title{font-size:1.0625rem; line-height:1.3; margin:8px 0}
+.mshell .inspector-card .pc-sub{font-size:.8125rem; margin:0 0 10px}
+.mshell .inspector-card .pc-kicker,.mshell .inspector-card .pc-eni{font-size:.6875rem}
+.mshell .inspector-card[data-seg=general] .pc-dock:not(.pc-editbar){
+  position:sticky; bottom:calc(88px + env(safe-area-inset-bottom)); z-index:15; margin-top:14px;
+}
+.mshell .inspector-card .pc-dock .pc-primary{border-radius:999px; min-height:48px}
+body[data-page="docs"] .mshell .dtbl-foot .btn{min-width:44px}
+body[data-page="docs"] .mshell .dd-file-open{min-height:44px; display:flex; align-items:center}
+body[data-page="docs"] .mshell .dd-eni-link{min-width:44px; min-height:44px; display:inline-flex; align-items:center}
+body[data-page=docs] .mshell .docs-toolbar{
+  align-items:center; justify-content:space-between; flex-wrap:nowrap; min-width:0; gap:8px;
+}
+body[data-page=docs] .mshell .docs-tools{margin-left:0; flex:0 0 44px; min-width:0; gap:0}
+body[data-page=docs] .mshell .docs-card{
+  display:grid; grid-template-columns:40px minmax(0,1fr); grid-template-rows:auto auto auto;
+  row-gap:2px; height:96px; min-height:96px; margin:0; grid-template-columns:36px minmax(0,1fr);
+  padding:11px 14px 21px; column-gap:10px;
+}
+body[data-page=docs] .mshell .docs-card-icon{
+  grid-column:1; grid-row:1/4; align-self:center; display:grid; place-items:center; width:36px;
+  height:42px; background:var(--accent-soft); color:var(--accent); border-radius:9px;
+}
+body[data-page=docs] .mshell .docs-card-icon svg{width:24px; height:28px}
+body[data-page=docs] .mshell .docs-card-top{grid-column:2; grid-row:2; gap:6px}
+body[data-page=docs] .mshell .docs-card-top .chip{min-height:18px}
+body[data-page=docs] .mshell .docs-card-name{
+  grid-column:2; grid-row:1; font-size:.9375rem; font-weight:600; line-height:1.35;
+}
+body[data-page=docs] .mshell .docs-card-foot{grid-column:2; grid-row:3; gap:8px; min-width:0}
+body[data-page=docs] .mshell .docs-card-foot .mono{
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+body[data-page=docs] .mshell .docs-search{background:var(--surface-5); border:0; border-radius:12px}
+body[data-page=docs] .mshell .docs-list{display:grid; grid-template-columns:1fr auto; gap:12px}
+body[data-page=docs] .mshell .docs-topline{grid-column:1/-1}
+body[data-page=docs] .mshell .docs-bar{grid-column:1; grid-row:2; margin:0; min-width:0}
+body[data-page=docs] .mshell .docs-list>.reg-main{display:contents}
+body[data-page=docs] .mshell .reg-facets-tab{grid-column:2; grid-row:2; margin:0}
+body[data-page=docs] .mshell .docs-list>.reg-main>.reg-body{grid-column:1/-1}
+body[data-page=docs] .mshell .docs-tools [data-docs-create]{
+  width:44px; height:44px; padding:0; border-radius:50%; position:relative; place-items:center;
+  font-size:0; line-height:0; gap:0; min-height:44px;
+}
+body[data-page=docs] .mshell .docs-tools [data-docs-create]::after{
+  content:'+'; font-weight:300; position:absolute; inset:0; display:grid; place-items:center;
+  font-size:28px; line-height:1;
+}
+body[data-page=docs] .mshell .docs-count{font-size:.8125rem; min-width:0; flex:1; flex-wrap:wrap}
+body[data-page=docs] .mshell .docs-card::after{
+  content:''; position:absolute; left:64px; right:0; bottom:0; height:1px; background:var(--line);
+}
+body[data-page=docs] .mshell .docs-card-top,body[data-page=docs] .mshell .docs-card-foot{
+  font-size:.6875rem; color:var(--muted); line-height:1.3;
+}
+body[data-page=docs] .mshell .docs-table{overflow:hidden}
+body[data-page=docs] .mshell .docs-tools [data-docs-view]{display:none}
+body[data-page=docs] .mshell .docs-topline.search-row,
+body[data-page=photos] .mshell .pho-topline.search-row{
+  flex-direction:row; align-items:center; gap:9px; margin:0; min-width:0;
+}
+body[data-page=docs] .mshell .docs-topline .search-field,
+body[data-page=photos] .mshell .pho-topline .search-field{
+  flex:1; min-width:0; padding:0 12px; background:var(--surface-2); border:0; border-radius:12px;
+}
+body[data-page=docs] .mshell .docs-topline .filter-button,
+body[data-page=photos] .mshell .pho-topline .filter-button{
+  display:grid; place-items:center; flex:0 0 44px; min-width:44px; min-height:44px; width:44px;
+  height:44px; padding:0; background:var(--surface); border:0; border-radius:12px; color:var(--accent);
+}
+body[data-page=docs] .mshell .docs-topline.search-row,
+body[data-page=photos] .mshell .pho-topline.search-row,body[data-page=notes] .mshell .nt-tools .nt-q{display:none}
+body[data-page=docs] .mshell .docs-tools [data-cols-dd]{display:none}
+@media (max-width:767px){
+  .mshell:has(.docs-detail)>.mtop,.mshell:has(.docs-detail)>.mtabbar{display:none}
+  .mshell:has(.docs-detail)>.content{padding:0; min-height:100dvh}
+  body[data-page=docs] .mshell .docs-detail{
+    position:fixed; inset:0; height:100dvh; display:flex; flex-direction:column; overflow:hidden;
+    background:var(--bg); z-index:150; padding:0;
+  }
+  body[data-page=docs] .mshell .docs-detail .dd-head,
+  body[data-page=docs] .mshell .docs-detail .dd-tabs,
+  body[data-page=docs] .mshell .docs-detail .dd-side,
+  body[data-page=docs] .mshell .docs-detail .dd-reg-wrap,
+  body[data-page=docs] .mshell .docs-detail .dd-vsplit{display:none}
+  body[data-page=docs] .mshell .docs-detail .dd-body{display:flex; flex:1; min-height:0; gap:0; overflow:hidden}
+  body[data-page=docs] .mshell .docs-detail .dd-main{
+    display:flex; flex:1; min-width:0; min-height:0; border:0; border-radius:0; padding:0;
+  }
+  .mshell .docs-detail .viewer{
+    position:relative; display:flex; flex-direction:column; flex:1; min-width:0; min-height:0;
+    height:100%; border:0; border-radius:0;
+  }
+  .mshell .docs-detail .viewer .vbody{flex:1; min-height:0; overflow:hidden}
+  .mshell .docs-detail .viewer .vstage{flex:1; min-width:0; overflow:auto; padding-bottom:90px}
+  .mshell .docs-detail .viewer .vrail{display:none}
+  .mshell .docs-detail .viewer.reader-pages-open .vrail{
+    display:block; position:absolute; top:0; bottom:80px; left:0; width:110px; z-index:10;
+    background:var(--panel); overflow:auto;
+  }
+  .mshell .docs-detail .vtoolbar{
+    position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); left:50%;
+    transform:translateX(-50%); z-index:12; display:flex; flex-wrap:nowrap; width:max-content;
+    max-width:calc(100% - 24px); gap:4px; padding:4px 8px; border:1px solid var(--glass-border);
+    border-radius:22px; background:var(--glass-strong); backdrop-filter:blur(18px);
+  }
+  .mshell .docs-detail .vtoolbar .tool-group:not(:first-child){display:none}
+  .mshell .docs-detail .vtoolbar .tool-btn{width:44px; height:44px; min-width:44px}
+  body[data-page=docs] .mshell .docs-detail .vtoolbar .mreader-pages{display:block}
+  .mshell .docs-detail .page-input{font-size:1.0625rem; max-width:44px}
+  .mshell .docs-detail:has(.pdv):not(.reader-info-open) .mreader-head{display:none}
+  body[data-page=docs] .mshell .docs-detail.reader-info-open{overflow:auto}
+  body[data-page=docs] .mshell .docs-detail.reader-info-open .dd-head [data-docs-back]{display:none}
+  body[data-page=docs] .mshell .docs-detail.reader-info-open .dd-tabs{margin:0 12px; display:none}
+  body[data-page=docs] .mshell .docs-detail.reader-info-open .dd-side{display:block; width:100%; padding:0 14px 20px}
+  body[data-page=docs] .mshell .docs-detail.reader-info-open .dd-body{display:block; overflow:visible; flex:none}
+  body[data-page=docs] .mshell .docs-detail.reader-info-open .dd-main{display:none}
+}
+body[data-page=docs] .mshell .docs-tools [data-docs-create],
+body[data-page=photos] .mshell [data-pho-sort]{display:none}
+@media (max-width:767px){
+  body[data-page=docs] .mshell .docs-detail.reader-info-open .dd-head{
+    flex-wrap:wrap; padding:0 14px 12px; display:grid;
+    grid-template-columns:minmax(0,1fr) repeat(3,44px); align-items:center; gap:8px;
+  }
+  .mshell .docs-detail .dd-head .dd-icon,.mshell .docs-detail .dd-head h2{display:none}
+  .mshell .docs-detail .dd-head .dd-title{flex:1 0 100%; min-width:0}
+  .mshell .docs-detail .dd-meta-row{margin:10px 0; gap:10px}
+  .mshell .docs-detail .dd-head .btn{
+    display:grid; place-items:center; width:44px; height:44px; min-height:44px; padding:0;
+    border:1px solid var(--glass-border); border-radius:50%; background:var(--surface);
+    color:var(--accent); background:color-mix(in srgb,var(--panel) 36%,transparent);
+    -webkit-backdrop-filter:blur(12px) saturate(160%); backdrop-filter:blur(12px) saturate(160%);
+    box-shadow:inset 0 1px 0 rgb(255 255 255 / 20%),0 3px 12px var(--sh-soft);
+  }
+  .mshell .docs-detail .dd-head .btn-danger{color:var(--danger,#ec7777)}
+  .mshell .docs-detail .dd-action-icon{display:block; font-size:22px; line-height:1}
+  .mshell .docs-detail .dd-action-label{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .mshell .docs-detail .dd-sec{
+    margin:0 0 10px; border:1px solid var(--glass-border); border-left:3px solid var(--tone-blue);
+    border-radius:22px; background:var(--surface); overflow:hidden;
+  }
+  .mshell .docs-detail .dd-sec:nth-child(2){border-left-color:var(--tone-teal)}
+  .mshell .docs-detail .dd-sec:nth-child(3){border-left-color:var(--violet-600)}
+  .mshell .docs-detail .dd-sec:nth-child(4){border-left-color:var(--tone-amber)}
+  .mshell .docs-detail .dd-sec-head{
+    min-height:52px; padding:12px 14px; display:flex; align-items:center; gap:10px; font-size:.9375rem;
+  }
+  .mshell .docs-detail .dd-sec-count{margin-left:auto}
+  .mshell .docs-detail .dd-head .dd-title,.mshell .docs-detail .dd-head .dd-title-row{display:contents}
+  .mshell .docs-detail .dd-head .dd-nav{
+    grid-column:1; grid-row:1; margin:0; width:100%; min-width:0; justify-content:space-between;
+    padding:2px;
+  }
+  .mshell .docs-detail .dd-head .dd-nav-btn{width:32px; min-width:32px; padding:0; height:44px}
+  .mshell .docs-detail .dd-head [data-docs-edit]{grid-column:2; grid-row:1}
+  .mshell .docs-detail .dd-head [data-docs-download]{grid-column:3; grid-row:1}
+  .mshell .docs-detail .dd-head [data-docs-delete]{grid-column:4; grid-row:1}
+  .mshell .docs-detail .dd-head .dd-meta-row{grid-column:1/-1; grid-row:2; margin:4px 0 0}
+}
+body[data-page="photos"] .mshell.mshell .pho-viewport{flex:none; min-height:0; overflow:visible}
+.mshell .pho-search,.mshell .pho-select{min-height:44px}
+body[data-page=photos] .mshell .pho{display:grid; grid-template-columns:1fr auto; gap:12px}
+body[data-page=photos] .mshell .pho-topline{grid-column:1/-1}
+body[data-page=photos] .mshell .pho>.reg-bar{grid-column:1; grid-row:2; margin:0; min-width:0}
+body[data-page=photos] .mshell .pho>.reg-main{display:contents}
+body[data-page=photos] .mshell .reg-facets-tab{grid-column:2; grid-row:2}
+body[data-page=photos] .mshell .pho>.reg-main>.reg-body{grid-column:1/-1}
+body[data-page=photos] .mshell .pho-search{min-height:44px; background:var(--surface-5); border:0; border-radius:12px}
+body[data-page=photos] .mshell .pho-table-box{border:0; box-shadow:none; border-radius:22px}
+body[data-page=photos] .mshell .pho-viewport{border:0; box-shadow:none; border-radius:22px; background:none}
+body[data-page=photos] .mshell .pho-select{
+  font-size:1.0625rem; min-height:44px; background:var(--surface); border-color:var(--line);
+  border-radius:12px;
+}
+body[data-page=photos] .mshell .pho-bar{gap:10px; padding:0}
+body[data-page=photos] .mshell .pho-tools{margin-left:0; flex:1; justify-content:flex-end}
+body[data-page=photos] .mshell .pho-tools .pho-select{
+  max-width:100%; font-size:.8125rem; background:var(--surface); border:0; min-height:44px;
+}
+body[data-page=photos] .mshell .stack-tile{
+  border-radius:22px; background:var(--surface); border:1px solid var(--glass-border);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 10%);
+}
+body[data-page="users"] .mshell .us-screen{padding:4px 0}
+body[data-page="users"] .mshell .us-thead,body[data-page="users"] .mshell .us-filters [data-cols-dd]{display:none}
+body[data-page="users"] .mshell .us-list{border:0; background:none; overflow:visible}
+body[data-page="users"] .mshell .us-list-body{min-width:0; overflow:visible; background:var(--bg)}
+body[data-page="users"] .mshell .us-group{
+  white-space:normal; font-size:.6875rem; font-weight:500; background:var(--bg); padding:14px 4px 8px;
+}
+body[data-page="users"] .mshell .us-tr{
+  display:flex; flex-direction:column; align-items:stretch; gap:6px; height:auto; margin-bottom:10px;
+  background:var(--panel); border:0; border-radius:22px; padding:14px 16px; min-height:90px;
+}
+body[data-page="users"] .mshell .us-td{
+  width:auto!important; min-width:0!important; flex:none!important; border:0; padding:0;
+  white-space:normal; overflow:visible;
+}
+body[data-page="users"] .mshell [data-user-cell="name"]{line-height:1.35; font-size:1.0625rem; font-weight:500}
+body[data-page="users"] .mshell [data-user-cell="post"]{display:none}
+body[data-page="users"] .mshell [data-user-cell="login"]{color:var(--muted); font-size:13px}
+body[data-page="users"] .mshell [data-user-cell="roles"]{display:flex; flex-wrap:wrap; gap:4px; margin-top:4px}
+body[data-page="users"] .mshell [data-user-cell="seen"]{color:var(--muted); font-size:0.8125rem; margin-top:6px}
+body[data-page="users"] .mshell [data-user-cell="seen"]::before{content:attr(data-label) ': '}
+body[data-page="users"] .mshell .us-tr.on{border-color:var(--m-edge); background:var(--m-selected)}
+body[data-page="users"] .mshell .us-screen:not([data-selected]) .us-pane{display:none}
+body[data-page="users"] .mshell .us-screen[data-selected] .us-col,
+body[data-page="users"] .mshell .us-screen[data-selected]>.us-slices{display:none}
+body[data-page="users"] .mshell .us-screen[data-selected] .us-pane{margin-top:0}
+body[data-page="users"] .mshell .us-close{min-width:44px}
+body[data-page=users] .mshell .us-slices{flex-wrap:nowrap; overflow:auto; scrollbar-width:none; padding-bottom:4px}
+body[data-page=users] .mshell .us-slices>*{flex-shrink:0}
+body[data-page=users] .mshell [data-user-cell=roles] .chip{font-size:0.8125rem}
+body[data-page=users] .mshell .us-positions>.card{border:0}
+body[data-page=users] .mshell .us-positions .card-head{display:none}
+body[data-page=users] .mshell .us-pos-filter{padding:0 0 16px; border:0}
+body[data-page=users] .mshell .us-pos{
+  display:block; border:0; background:var(--panel); border-radius:22px; padding:0; overflow:hidden;
+}
+body[data-page=users] .mshell .us-pos-name{
+  display:flex; flex-direction:column; align-items:flex-start; position:relative; min-width:0;
+  max-width:none; padding:16px 40px 16px 16px; gap:4px; cursor:pointer; list-style:none;
+}
+body[data-page=users] .mshell .us-pos-name::-webkit-details-marker{display:none}
+body[data-page=users] .mshell .us-pos-name::after{
+  content:'›'; position:absolute; right:18px; top:20px; color:var(--muted); font-size:1.375rem;
+}
+body[data-page=users] .mshell .us-pos[open]>.us-pos-name::after{transform:rotate(90deg)}
+body[data-page=users] .mshell .us-pos-name b{font-size:1.0625rem; font-weight:500}
+body[data-page=users] .mshell .us-pos-name i{font-size:0.8125rem; font-style:normal; color:var(--muted)}
+body[data-page=users] .mshell .us-pos-roles{
+  display:flex; flex-direction:column; min-width:0; padding:0 16px 12px; gap:0;
+}
+body[data-page=users] .mshell .us-pos-roles .us-role{
+  display:flex; align-items:center; min-height:48px; max-width:100%; width:100%; padding:8px 0;
+  border:0; border-top:1px solid var(--line); background:none; gap:12px;
+}
+body[data-page=users] .mshell .us-pos-roles .chip{
+  white-space:normal; max-width:calc(100% - 38px); font-size:0.9375rem; background:none; color:var(--ink);
+  padding:0;
+}
+body[data-page=users] .mshell .us-role-group{display:contents}
+body[data-page=users] .mshell .us-role-sep{display:none}
+body[data-page=users] .mshell .us-pos-roles input{width:24px; height:24px; min-width:24px; min-height:24px}
+body[data-page=users] .mshell .us-pos-help summary{
+  min-height:44px; display:flex; align-items:center; color:var(--blue-700); cursor:pointer;
+  list-style:none;
+}
+body[data-page=users] .mshell .us-pos-help summary::after{content:'ⓘ'; margin-left:8px}
+body[data-page=users] .mshell .us-pos-help p{margin:0 0 12px}
+body[data-page="notes"] .mshell .nt-foot .btn,body[data-page="notes"] .mshell .dtbl-foot .btn{min-width:44px}
+body[data-page=notes] .mshell .nt-filters .btn{
+  flex:1; border:0; background:transparent; color:var(--ink-body); font-size:0.8125rem; font-weight:600;
+  padding:0 8px; min-height:44px; border-radius:8px;
+}
+body[data-page=notes] .mshell .nt-filters .btn.on{
+  background:var(--panel); color:var(--ink); box-shadow:0 1px 3px #00000012; border-radius:9px;
+}
+body[data-page=notes] .mshell .nt-empty{
+  border:0; background:var(--panel); padding:24px 20px; border-radius:22px; gap:10px;
+}
+body[data-page=notes] .mshell .nt-list{gap:14px}
+body[data-page=notes] .mshell .nt-row{
+  display:grid; grid-template-columns:24px minmax(0,1fr); gap:10px; padding:18px 16px;
+  border-color:var(--line); align-items:start;
+}
+body[data-page=notes] .mshell .nt-side{
+  grid-column:2; grid-row:1; flex-direction:row; justify-content:space-between; max-width:none; gap:8px;
+  font-size:.6875rem;
+}
+body[data-page=notes] .mshell .nt-main{grid-column:2; grid-row:2}
+body[data-page=notes] .mshell .nt-row>input,body[data-page=notes] .mshell .nt-lock{
+  grid-column:1; grid-row:2; align-self:start; margin-top:3px;
+}
+body[data-page=notes] .mshell .nt-text{font-size:.9375rem; line-height:1.55}
+body[data-page=notes] .mshell .nt-filters{padding:3px; gap:2px; border-radius:12px; background:var(--surface-2)}
+body[data-page=notes] .mshell .nt{
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-content:start; height:auto;
+}
+body[data-page=notes] .mshell .nt-head,body[data-page=notes] .mshell .nt-tools{display:contents}
+body[data-page=notes] .mshell .nt-q{order:0; grid-column:1/-1; width:100%; min-width:0; margin:0}
+body[data-page=notes] .mshell .nt-scope{
+  order:1; grid-column:1/-1; justify-self:start; padding:0; gap:5px; background:none;
+}
+body[data-page=notes] .mshell .nt-scope .btn{padding:0 12px; color:var(--muted); background:none; box-shadow:none}
+body[data-page=notes] .mshell .nt-scope .btn.on{background:var(--surface); color:var(--text)}
+body[data-page=notes] .mshell .nt-filters:not(.nt-scope){order:2; grid-column:1/-1; justify-self:stretch; display:flex}
+body[data-page=notes] .mshell .nt-total{
+  order:3; grid-column:1; margin:0; padding-left:14px; align-self:center; font-size:.8125rem;
+}
+body[data-page=notes] .mshell :is(.nt-list,.nt-empty){order:4; grid-column:1/-1}
+body[data-page=notes] .mshell .nt-foot{order:5; grid-column:1/-1}
+body[data-page=notes] .mshell .nt:not(:has(.nt-list)) .nt-foot{display:none}
+body[data-page=notes] .mshell .nt-empty .btn{background:none; padding:0; color:var(--accent)}
+body[data-page=notes] .mshell .nt-tools>.qfield{order:0; grid-column:1/-1; min-width:0; max-width:none; width:100%}
+body[data-page=notes] .mshell .nt-tools>.qfield .nt-q{width:100%; min-width:0; max-width:none}
+.mshell .pc-note-card,.mshell .pc-list,.mshell .pc-rows,
+.mshell .pp-tile{border-radius:22px; background:var(--surface); box-shadow:inset 0 0 0 1px var(--glass-border)}
+body[data-page=notes] .mshell .nt-filters,body[data-page=notes] .mshell .nt-tools>.qfield{display:none}
+.mshell .nt-mobile-filters{display:flex; gap:8px; grid-column:1/-1; order:1; margin-bottom:2px}
+.mshell .nt-mobile-filters button{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; height:44px;
+  padding:0 14px; border-radius:999px; border:1px solid var(--glass-border);
+  background:color-mix(in srgb,var(--panel) 36%,transparent);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 20%),0 3px 12px var(--sh-soft); backdrop-filter:blur(12px);
+  color:var(--accent); font-size:.8125rem; font-weight:600; white-space:nowrap;
+}
+.mshell .nt-mobile-filters button:last-child{flex:1}
+.mshell .nt-mobile-filters svg{display:block; flex:none; align-self:center}
+.mshell .nt-choice-check{margin-left:auto; color:var(--accent)}
+body[data-page="institutions"] .mshell .ipanel-tab{min-height:44px}
+body[data-page=dictionaries] .mshell .dc{padding:0}
+body[data-page=dictionaries] .mshell .dc-head{flex-wrap:wrap}
+body[data-page=dictionaries] .mshell .dc-q-box{flex:1 0 100%; width:100%; min-width:0}
+body[data-page=dictionaries] .mshell .dc-q-box input{
+  min-height:44px; background:var(--surface-5); border:0; border-radius:12px; font-size:1.0625rem;
+}
+body[data-page=dictionaries] .mshell .dc-step{box-shadow:none; border:0; border-radius:22px}
+body[data-page=dictionaries] .mshell .dc-step-head{background:var(--surface-4); font-weight:500}
+body[data-page=dictionaries] .mshell .tpane{min-height:0; height:auto; max-height:none}
+body[data-page=institutions] .mshell .imain:has(>.iempty):not(:has(>.ihead)){display:none}
+@media (prefers-reduced-motion:reduce){
+  .msheet{animation:none}
+  .msheet-back{animation:none}
+  @media (max-width:767px){
+    .modal{animation:none}
+  }
+  .mshell :is(.record-card,.sheet,.mtab,.tab){animation:none; transition:opacity var(--dur-fast) linear}
+  .mshell .mtab:active,.mshell .micon:active,.mshell .pc-seg:active,.mshell .mtab:active .mtab-ico{transform:none}
+  .mshell .mglow-switch::before{transition:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  .mshell .mtabbar{background:var(--panel); -webkit-backdrop-filter:none; backdrop-filter:none}
+  .mshell,:root[data-theme="dark"] .mshell{--surface:var(--panel)}
+  .mshell .msheet{background:var(--panel); -webkit-backdrop-filter:none; backdrop-filter:none}
+  .mshell .mtop{-webkit-backdrop-filter:none; backdrop-filter:none}
+  .mshell::before{opacity:0}
+  .mshell .micon{background:var(--panel); -webkit-backdrop-filter:none; backdrop-filter:none}
+  .mshell .bnav.mtabbar{-webkit-backdrop-filter:none; backdrop-filter:none}
+  .mshell .bnav.mtabbar,:root[data-theme=dark] .mshell .bnav.mtabbar{background:var(--panel)}
+  body[data-page=oc-menu] .mshell .reg-line.record-card::before,
+  body[data-page=docs] .mshell .docs-card::before{background:var(--panel)}
+  .mshell .nt-mobile-filters button{background:var(--panel); backdrop-filter:none}
+  @media (max-width:767px){
+    .mshell .docs-detail .dd-head .btn{background:var(--panel); backdrop-filter:none}
+  }
+}
+@media (prefers-contrast:more){
+  .mshell .card,.mshell .pc-list,.mshell .pc-rows,.mshell .mtabbar{outline:1px solid var(--ink-faint)}
+  .mshell .mtabbar{background:var(--panel)}
+  .mshell{--muted:#55555e}
+  :root[data-theme="dark"] .mshell{--muted:#c3c3ca}
+  .mshell,:root[data-theme="dark"] .mshell{--surface:var(--panel)}
+  .mshell .msheet{background:var(--panel); -webkit-backdrop-filter:none; backdrop-filter:none}
+  .mshell .mtop{-webkit-backdrop-filter:none; backdrop-filter:none}
+  .mshell::before{opacity:0}
+  .mshell .micon{background:var(--panel); -webkit-backdrop-filter:none; backdrop-filter:none}
+  .mshell .bnav.mtabbar{-webkit-backdrop-filter:none; backdrop-filter:none}
+  .mshell .bnav.mtabbar,:root[data-theme=dark] .mshell .bnav.mtabbar{background:var(--panel)}
+  body[data-page=oc-menu] .mshell .reg-line.record-card::before,
+  body[data-page=docs] .mshell .docs-card::before{background:var(--panel)}
+  .mshell .nt-mobile-filters button{background:var(--panel); backdrop-filter:none}
+}
+@supports not (backdrop-filter:blur(1px)){
+  .msheet,.mshell .glass-bar{background:var(--panel)}
+}
+.mshell .msearch-actions{display:flex;gap:8px}
+.mshell .msearch-actions .btn{flex:1}
+.mshell .pc-specs{margin:8px 0;display:grid;gap:5px;font-size:0.9375rem}
+.mshell .pc-specs div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px}
+.mshell .pc-specs dt{color:var(--muted)}
+.mshell .pc-specs dd{margin:0;overflow-wrap:anywhere}
+.mshell .pc-fig dd button,.mshell .dc2-name{font:inherit;color:inherit;background:transparent;border:0;text-align:start}
+.mshell .dc2-name,.mshell .pc-fig dd button{padding:0}
+.mshell .pc-fig dd button{color:var(--accent);min-width:44px;min-height:32px}
+.mshell .pc-form-sections{display:block;width:100%;min-height:44px;margin:8px 0;text-align:start;padding-inline:14px}
+.mshell :is(.pc-form,.mv-oc) .card-head h3{scroll-margin-block-start:calc(var(--mtop-h,56px) + 16px)}
+body[data-page=notes] .mshell .nt-head:has(.nt-mobile-filters)>.nt-filters{display:none}
+.mshell .pc-note-compose{margin-block:10px}
+.mshell .insp-work .record-summary .record-footer{flex:1 0 100%;margin:2px 0 0;flex-wrap:wrap;column-gap:12px}

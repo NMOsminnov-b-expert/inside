@@ -1,6 +1,8 @@
 import { stepOf, isBranch, flowOf } from './flow.js';
 import { localIso } from '../fmt.js';
 import { bindEarly } from './early.js';
+import { bindLifecycle } from '../../kit/kernel/lifecycleBar.js';
+import { equipSectionGroup } from '../../kit/kernel/ocSections.js';
 import { setRecStatus } from '../statusStamp.js';
 
 // Шкала статусов (разметка — kernel/status/flow.view.js).
@@ -16,15 +18,7 @@ import { setRecStatus } from '../statusStamp.js';
 export function bindFlow(ctx, o) {
   const s = ctx.scope;
 
-  s.$$(`[data-${o.key}-toggle]`).forEach((b) => b.onclick = () => {
-    ctx.ui[o.collapsed] = !ctx.ui[o.collapsed];
-    // Без перерисовки: обе формы шкалы уже на экране, решает класс.
-    const flow = s.$(`[data-${o.key}-flow]`);
-    if (flow) flow.classList.toggle('is-collapsed', !!ctx.ui[o.collapsed]);
-    const other = s.$(`[data-${o.key}-flow] ${ctx.ui[o.collapsed] ? '.st-mini' : '.st-full'} [data-${o.key}-toggle]`);
-    if (other) other.focus();
-    if (s.syncStickyHead) s.syncStickyHead();
-  });
+  bindLifecycle(s.root);
 
   s.$$(`[data-${o.key}-go]`).forEach((b) => b.onclick = async () => {
     const to = b.dataset[`${o.key}Go`];
@@ -67,4 +61,5 @@ export function bindStatusFlow(ctx, { more = null } = {}) {
     after: () => ctx.render(),
   });
   bindEarly(ctx);
+  equipSectionGroup(ctx.scope.root);
 }

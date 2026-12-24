@@ -65,8 +65,8 @@ export function oiStageChips(oi) {
 
 // Шкала статуса объекта имущества.
 export function oiFlowHTML(oi, ui) {
-  return `<div class="ctx-oi-flow">${flowHTML(stageOf(oi), {
-    flow: OI_FLOW, key: 'oistage', title: 'Статус объекта имущества', collapsed: ui && ui.oiStageCollapsed,
+  return `<div class="card-nav plate-row plate-row-end st-item-lc">${flowHTML(stageOf(oi), {
+    flow: OI_FLOW, key: 'oistage', title: 'Статус объекта имущества',
   })}</div>`;
 }
 

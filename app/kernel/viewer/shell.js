@@ -1,4 +1,6 @@
 import { VS, scopesOf, orderedTabs, touchRecent, pickCompareMate, cmpLeftDoc, syncPageSel } from './state.js';
+import { esc } from '../dom.js';
+import { chromeButtonHTML, viewerChrome } from '../../kit/kernel/viewerChrome.js';
 import { renderDocMode } from './doc.js';
 import { renderPhotoMode } from './photo.js';
 import { renderCompareMode } from './compare.js';
@@ -99,38 +101,26 @@ export function viewerHTML(ctx) {
   // Кнопка-гамбургер открывает сайдбар выбора (см. sidebar.js): оттуда
   // доступен любой документ записи ОЦ и любое фото, а не только уже открытое.
   const burger = can('sidebar') ? `<button class="vburger ${ctx.ui.viewerSidebar ? 'on' : ''}" data-vsb-toggle
-    title="Выбрать документ или фото" aria-label="Выбрать документ или фото"><span></span><span></span><span></span></button>` : '';
+    title="Выбрать документ или фото" aria-label="Выбрать документ или фото"><span></span><span></span></button>` : '';
 
   const mode = (key, label) => `<button class="vmode-btn ${vctx.mode === key ? 'active' : ''}"
     data-vmode="${key}" aria-pressed="${vctx.mode === key}">${label}</button>`;
 
-  const railOff = ctx.ui.railCollapsed === true;
-  const railBtn = parts.rail
-    ? `<button class="tool-btn ${railOff ? '' : 'on'}" data-vrail-toggle aria-pressed="${!railOff}"
-      title="${railOff ? 'Показать миниатюры' : 'Скрыть миниатюры'}">${ICON_RAIL}</button>`
-    : '';
+  const close = ctx.isPage || ctx.isPopout ? '' : '<button type="button" class="tool-btn vclose" data-vclose title="Закрыть просмотрщик" aria-label="Закрыть просмотрщик">×</button>';
+  const modes = can('photo') || can('compare') ? `${can('photo') ? mode('photo', `Фото · ${vctx.photoCount}`) : ''}${mode('doc', 'Документы')}${can('compare') ? mode('compare', 'Сравнение') : ''}` : '';
+  const act = (attr, label, on, icon) => `<button type="button" class="tool-btn ${on ? 'on' : ''}" ${attr} title="${label}" aria-label="${label}">${icon}</button>`;
+  const actions = `<div class="tool-group">${parts.actions || ''}
+      ${ctx.isPopout ? act('data-vpop-back', 'Вернуть в карточку', false, ICON_POPIN) : `${can('dock') ? act('data-vdock', dock ? 'Вернуть под шапку (F)' : 'Во всю высоту (F)', dock, dock ? ICON_DOCK_EXIT : ICON_DOCK) : ''}
+      ${act('data-vfull', full ? 'Вернуть (Esc)' : 'На весь экран (Shift+F)', full, full ? ICON_FULL_EXIT : ICON_FULL)}
+      ${can('popout') ? act('data-vpopout', 'Отдельное окно', false, ICON_POPOUT) : ''}`}
+      ${act('data-vhelp', 'Горячие клавиши (?)', false, '?')}</div>`;
+  const toolbar = `<div class="vtoolbar">${parts.tools || ''}${actions}</div>`;
+  // Разметка шапки — E-state; по стеклянным плашкам её раскладывает kit/kernel/viewerChrome.js
+  const bar = ctx.isPage ? `<div class="vdoc-heading"><span class="vtitle">${esc(vctx.d ? vctx.d.name || vctx.d.type : 'Документ')}</span></div>${toolbar}`
+    : `<div class="vhead"><div class="vmode">${burger}${modes}<span class="vtitle"></span>${chromeButtonHTML()}${close}</div>${parts.tabsBar || ''}${toolbar}</div>`;
 
-  const bar = `<div class="vbar">
-    <div class="tool-group vbar-modes">${burger}
-      ${can('photo') || can('compare') ? `<div class="vmodes">${can('photo') ? mode('photo', `Фото · ${vctx.photoCount}`) : ''}${mode('doc', 'Документы')}${can('compare') ? mode('compare', 'Сравнение') : ''}</div>` : ''}
-    </div>
-    ${parts.tools || ''}
-    <div class="tool-group right">
-      ${parts.right || ''}
-      <button class="tool-btn" data-vhelp title="Горячие клавиши (?)" aria-label="Горячие клавиши">?</button>
-      ${railBtn}
-      ${ctx.isPopout ? `<button class="tool-btn" data-vpop-back title="Вернуть просмотрщик в карточку">${ICON_POPIN}</button>` : `
-      ${can('dock') ? `<button class="tool-btn ${dock ? 'on' : ''}" data-vdock aria-pressed="${dock}"
-        title="${dock ? 'Вернуть под шапку (F)' : 'Раскрыть во всю высоту: документ слева, карточка справа (F)'}">${dock ? ICON_DOCK_EXIT : ICON_DOCK}</button>` : ''}
-      <button class="tool-btn" data-vfull aria-pressed="${full}"
-        title="${full ? 'Вернуть (Esc)' : 'На весь экран поверх карточки (Shift+F)'}">${full ? ICON_FULL_EXIT : ICON_FULL}</button>
-      ${can('popout') ? `<button class="tool-btn" data-vpopout title="Открыть в отдельном окне — например, на втором мониторе">${ICON_POPOUT}</button>` : ''}
-      ${ctx.isPage ? '' : `<button class="tool-btn" data-vclose title="Закрыть просмотрщик" aria-label="Закрыть просмотрщик">×</button>`}`}
-    </div>
-  </div>`;
-
-  return `<div class="viewer ${full ? 'is-full' : ''}" ${full ? 'role="dialog" aria-modal="true" aria-label="Просмотр во весь экран"' : ''}>
-    ${bar}${parts.tabsBar || ''}${parts.body}${can('sidebar') ? viewerSidebarHTML(ctx, vctx.mode) : ''}
+  return `<div class="viewer ${full ? 'is-full' : ''}" data-chrome="${viewerChrome()}" ${full ? 'role="dialog" aria-modal="true" aria-label="Просмотр во весь экран"' : ''}>
+    ${bar}${parts.body}${can('sidebar') ? viewerSidebarHTML(ctx, vctx.mode) : ''}
     ${dock && !full ? '<div class="vdock-grip" data-vdock-grip title="Потяните, чтобы изменить ширину документа"></div>' : ''}</div>`;
 }
 

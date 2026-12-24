@@ -14,6 +14,7 @@
 // наведение, выбор; ограничение строк в ячейке и «+N»). Статистика — uPlot
 // (app/vendor/uplot, ленивый import при первом показе): линии по дням, ось
 // от нуля, значения точки под курсором — в легенде.
+import { dateFieldHTML } from '../../kit/kernel/dateField.js';
 import { esc } from '../../kernel/dom.js';
 import { plural } from '../../kernel/fmt.js';
 import { activityKind } from '../../kernel/inspections.js';
@@ -134,9 +135,9 @@ export function periodBar(period, action = '<button class="btn btn-ghost btn-sm"
     <div class="ipc-sper">
       <div class="ip-seg ipc-seg3" role="group" aria-label="Период">${PERIOD_UNITS.map(([k, l]) => `<button type="button" data-ip-sunit="${k}" aria-pressed="${period.unit === k}">${l}</button>`).join('')}</div>
       ${custom ? `<div class="ip-repexp" role="group" aria-label="Период с — по">
-          <input class="input" type="date" data-ip-prange="from" value="${esc(period.from)}" aria-label="Период с">
+          ${dateFieldHTML({ value: period.from, attrs: 'data-ip-prange="from"', label: 'Период с', calendar: true })}
           <span>—</span>
-          <input class="input" type="date" data-ip-prange="to" value="${esc(period.to)}" aria-label="Период по"></div>`
+          ${dateFieldHTML({ value: period.to, attrs: 'data-ip-prange="to"', label: 'Период по', calendar: true })}</div>`
         : `<div class="ip-daynav" role="group" aria-label="Период">
         <button class="btn btn-ghost btn-sm" data-ip-sstep="1" aria-label="Предыдущий период">‹</button>
         <span class="ip-repmonth">${esc(period.label)}</span>
@@ -315,8 +316,8 @@ export async function mountStats(scope, ensureStyle, { names, person, period }) 
   spots.forEach((el) => ro.observe(el));
 }
 
-const fmtTime = (iso) => new Date(iso).toTimeString().slice(0, 5);
-function dayTitle(day) {
+export const fmtTime = (iso) => new Date(iso).toTimeString().slice(0, 5);
+export function dayTitle(day) {
   const today = todayIso();
   const y = new Date(); y.setDate(y.getDate() - 1);
   const yIso = dayOf(y.toISOString());
@@ -325,7 +326,7 @@ function dayTitle(day) {
   return `${wd(day)}, ${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
 }
 
-function eventText(e) {
+export function eventText(e) {
   const base = EVENT_LABELS[e.kind] || e.kind;
   if (e.kind === 'photos') return `${base}: ${e.count}`;
   // Приёмка ЦОД (вкладка «Результаты осмотра»): причина возврата, принятый ОИ,
@@ -339,7 +340,7 @@ function eventText(e) {
 
 // История — по дням, новые сверху; строка выбирает назначение в панели.
 // Строка журнала открывает назначение; событие досрочного направления (без назначения) — объект.
-const rowKey = (e) => e.assignId || `${e.typeId}|${e.ocId}`;
+export const rowKey = (e) => e.assignId || `${e.typeId}|${e.ocId}`;
 
 export function historyHTML(all, f, current, limit) {
   const rows = historyRows(all, f);
@@ -362,3 +363,5 @@ export function historyHTML(all, f, current, limit) {
   </div></div>`;
   return { html, total: rows.length, shownN: shown.length, keys: shown.map((r) => rowKey(r.e)) };
 }
+
+export { historyRows };

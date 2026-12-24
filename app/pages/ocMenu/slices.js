@@ -19,7 +19,7 @@ import { scanWaitObjects } from '../../kernel/scanQueue.js';
 export const SLICE_GROUPS = [
   { key: 'my', label: 'Моя работа', tone: 'blue' },
   { key: 'att', label: 'Требуют внимания', tone: 'amber' },
-  { key: 'resp', label: 'Не назначены ответственные', tone: 'red' },
+  { key: 'resp', label: 'Не назначены ответственные', tone: 'rose' },
   { key: 'ml', label: 'Распознавание ML', tone: 'violet' },
 ];
 export function sliceDefs(tab) {
@@ -114,18 +114,15 @@ export function slicesHTML(state, version) {
   const defs = sliceDefs(state.tab).filter((d) => d.group !== 'my' || allowed.includes(d.key));
   const busy = defs.filter((d) => d.group === 'my' && counts[d.key]).length;
   const cur = defs.find((d) => d.key === state.sliceKey);
-  const row = (d) => `<button type="button" class="reg-sl-row ${state.sliceKey === d.key ? 'on' : ''} ${counts[d.key] ? '' : 'zero'}"
-      data-slice="${esc(d.key)}" title="${esc(d.label)}: ${esc(d.hint)}" aria-pressed="${state.sliceKey === d.key}">
-      <span class="ell">${esc(d.label)}</span><b>${counts[d.key].toLocaleString('ru')}</b></button>`;
+  const row = (d) => `<button type="button" class="reg-slice ${state.sliceKey === d.key ? 'active' : ''} ${counts[d.key] ? '' : 'is-zero'}"
+      data-slice="${esc(d.key)}" title="${esc(d.hint)}" aria-pressed="${state.sliceKey === d.key}"><span>${esc(d.label)}</span><b>${counts[d.key].toLocaleString('ru')}</b></button>`;
   const groups = SLICE_GROUPS.map((g) => ({ g, list: defs.filter((d) => d.group === g.key) })).filter((x) => x.list.length);
-  return `<div class="dd reg-slices-dd">
-    <button class="btn btn-ghost reg-slices-btn ${cur ? 'on' : ''}" data-dd-toggle aria-haspopup="true" title="${cur ? `Срез: ${esc(cur.label)}` : 'Именованные отборы: моя работа, требуют внимания, без ответственных, ML'}">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"></path></svg>
-      Срезы${busy ? ` <span class="reg-slices-n">${busy}</span>` : ''} <span aria-hidden="true">▾</span></button>
-    <div class="dd-menu reg-slices-menu" role="menu" aria-label="Срезы">
-      ${groups.map(({ g, list }) => `<section class="reg-sl-g reg-sl-${g.tone}" aria-label="${esc(g.label)}">
-        <h3>${esc(g.label)}</h3>${list.map(row).join('')}</section>`).join('')}
-    </div>
+  return `${cur ? `<button class="reg-slice-on" data-tone="${(SLICE_GROUPS.find((g) => g.key === cur.group) || {}).tone || 'blue'}" data-slice="${esc(cur.key)}" title="Сбросить"><i aria-hidden="true"></i>${esc(cur.label)}<span aria-hidden="true">×</span></button>` : ''}
+  <div class="dd reg-bar-dd" data-bar-dd="slices">
+    <button class="btn btn-ghost btn-sm reg-bar-btn" data-dd-toggle aria-haspopup="true"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 4h12M4.5 8h7M7 12h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Срезы</span>${busy ? `<b class="reg-bar-badge">${busy}</b>` : ''}<span class="reg-bar-caret" aria-hidden="true">▾</span></button>
+    <div class="dd-menu reg-bar-menu reg-bar-menu-slices"><div class="slc-panel">
+      ${groups.map(({ g, list }) => `<section class="slc-sec" data-tone="${g.tone}"><h4>${esc(g.label)}</h4>${list.map(row).join('')}</section>`).join('')}
+    </div></div>
   </div>`;
 }
 

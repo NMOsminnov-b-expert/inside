@@ -41,6 +41,8 @@ import { isDocHolderOi } from '../../kernel/scanQueue.js';
 import { loadTask, ownOis, photoCatsOf, addPhoto, removePhoto, movePhoto, foundOi, addFoundOi, removeFoundOi, foundCat, addFoundCar, setFoundCar, saveFoundCar, foundCarEmpty } from '../inspection/tasks.js';
 import { myObjects, docsOf, findObject, fillGeo, onGeoDone, isoDay, inventoryOf, titleOf, tsLine, INV_TYPE } from './data.js';
 import { notesOf, markRead } from './feed.js';
+import { icon, CHEV, topHTML, backTopHTML, stripHTML, tabBarHTML, shutterHTML, sheetHTML, sheetItems, headHTML, groupHTML, tileHTML, numTileHTML,
+  rowHTML, pairHTML, actRowHTML, ringHTML, nodeHTML, nowStepHTML, letterHTML, segsHTML, countsHTML, emptyHTML, splitAddress } from '../../kit/phone.js';
 import { pwaSections, pwaDefaults, OBJ_KIND } from './params.js';
 import { instrIndex, instrDoc, instrUrl, sectionsOf, searchInstr, allDocs, instrForItem, instrForPlace } from './instructions.js';
 
@@ -61,8 +63,6 @@ const byKind = (list, f) => {
   const ks = KINDS.filter((x) => kindSel(f).includes(x.key));
   return ks.length ? list.filter((o) => ks.some((k) => k.test(o))) : list;
 };
-// Заголовок «Выездов»: один тип — его имя, несколько или ни одного — «Мне осмотреть».
-const kindTitle = (f) => { const ks = kindSel(f); return ks.length === 1 ? KINDS.find((x) => x.key === ks[0]).label : 'Мне осмотреть'; };
 
 // Состояние словом — как в приложении (EstateUi.kt, estateState).
 function stateOf(o) {
@@ -91,10 +91,6 @@ export function routeHref(p, ua = typeof navigator !== 'undefined' ? navigator.u
   if (/iPhone|iPad|iPod/i.test(ua)) return `maps://?daddr=${pt ? at : a}`;
   return `https://www.google.com/maps/dir/?api=1&destination=${pt ? at : a}`;
 }
-const routeBtn = (p, primary = false) => {
-  const u = routeHref(p);
-  return u ? `<a class="om-btn om-route${primary ? ' om-btn-primary' : ''}" href="${esc(u)}"${u.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${ico('route', 18)}Маршрут</a>` : '';
-};
 
 // --- значки (контур 24×24, как у стенда) --------------------------------------------------------
 const I = {
@@ -130,48 +126,45 @@ const I = {
 };
 const ico = (k, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k] || ''}</svg>`;
 // Значок — по типу ОЦ, как в приложении (EstateUi.kt, typeIcon): участок — слои карты.
-const kindIco = (o) => ico(o.entity === 'vehicle' ? 'vehicle' : o.entity === 'inventory' ? 'inv' : o.typeId === 'land-plot' ? 'layers' : 'real', 18);
+const kindName = (o) => (o.entity === 'vehicle' ? 'vehicle' : o.entity === 'inventory' ? 'mech' : o.typeId === 'land-plot' ? 'land' : 'estate');
+const kindTone = (o) => ({ vehicle: 'violet', mech: 'amber', land: 'green' }[kindName(o)] || 'blue');
 
 // --- части экранов ------------------------------------------------------------------------------
-const chip = (o) => { const s = stateOf(o); return `<span class="om-chip om-t-${s.tone}">${esc(s.word)}</span>`; };
-const top = (title, right = '') => `<header class="om-top"><h1 class="om-h1">${esc(title)}</h1><div class="om-top-r">${right}</div></header>`;
-const back = (to, label) => `<a class="om-back" href="${esc(to)}">${ico('back', 18)}<span>${esc(label)}</span></a>`;
-// «Назад» с разделов, которые открываются и с главной, и из «Выездов», и из меню (входящие, отчёт дня, планы, запросы
-// документов, статистика), — на тот список, с которого пришли, с его отбором (пользователь 20.11.2026: «во входящих нет
-// кнопки вернуться»; «почему если зайти в запросы документов и выйти, вернусь во вкладку меню хотя я заходил через мои
-// объекты»). Открыт по прямой ссылке — на свой список по умолчанию.
-const LIST_LABELS = { today: 'Мои объекты', trips: 'Выезды', menu: 'Меню' };
-const listBack = (from, dflt) => { const to = from && LIST_LABELS[from.v] ? from : { v: dflt }; return back(href(to), LIST_LABELS[to.v]); };
-const bell = (n) => `<a class="om-icon" href="${href({ v: 'notes' })}" aria-label="Входящие${n ? ': новых ' + n : ''}" title="Входящие">${ico('bell')}${n ? `<b class="om-badge">${n > 99 ? '99+' : n}</b>` : ''}</a>`;
+const chip = (o) => { const st = stateOf(o); return `<button type="button" class="pc-stpill" data-tone="${st.tone}" tabindex="-1"><i aria-hidden="true"></i>${esc(st.word)}</button>`; };
+// Шапка раздела с полосой «Выезды · Календарь · Ещё» — общая у списков; render() выносит её над содержимым.
+const head = (html) => `<!--head-->${html}<!--/head-->`;
+const STRIP = [['trips', 'Выезды', href({ v: 'trips' })], ['plans', 'Календарь', href({ v: 'plans' })]];
+const STRIP_MORE = [...STRIP, ['cad', 'Запросы документов', href({ v: 'cad' })], ['report', 'Отчёт дня', href({ v: 'report' })], ['stats', 'Статистика', href({ v: 'stats' })]];
+const listTop = (title, at, unread) => head(`${topHTML({ title, more: true, inbox: href({ v: 'notes' }), unread })}${stripHTML(STRIP, at, !STRIP.some(([k]) => k === at))}`);
+const back = (to, label, right = '') => backTopHTML({ to, label, right });
 
-// Типы — переключатели: касание добавляет тип к выбранным или снимает его; «Все» снимает выбор.
-function kindChips(list, f, v, keep = {}) {
-  const sel = kindSel(f);
-  const all = `<a class="om-seg${!sel.length ? ' on' : ''}" href="${href({ v, ...keep })}" aria-current="${!sel.length}">Все <b>${list.length}</b></a>`;
-  return `<nav class="om-segs om-segs-line om-kinds" aria-label="Тип объектов">${all}${KINDS.map((k) => {
-    const n = byKind(list, k.key).length;
-    const on = sel.includes(k.key);
-    const next = on ? sel.filter((x) => x !== k.key) : [...sel, k.key];
-    return `<a class="om-seg${on ? ' on' : ''}${n ? '' : ' none'}" href="${href({ v, f: next.join('|'), ...keep })}" aria-pressed="${on}">${on ? ico('check', 16) : ''}${esc(k.label)} <b>${n}</b></a>`;
-  }).join('')}</nav>`;
+
+
+
+
+
+
+// Строка выезда: улица, город и вид, учреждение, отметки; справа день.
+const weekday = (iso) => ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'][new Date(iso + 'T00:00:00').getDay()];
+const tripDate = (iso) => (iso ? `${shortDate(iso)}, ${weekday(iso)}` : 'День не выбран');
+// Улица — заголовком, город — подписью; у техники заголовок — марка и номер, адрес — подписью.
+function tripText(o) {
+  if (o.entity === 'real') { const a = splitAddress(o.title); return { title: a.street || o.title, where: [a.place, o.typeLabel].filter(Boolean).join(' · ') }; }
+  return { title: o.ts || o.title, where: [o.ts && o.ts !== o.title ? o.title : '', o.typeLabel].filter(Boolean).join(' · ') };
 }
-
-// Строка выезда: учреждение — всегда, если есть; адреса нет (ТС, место стоянки которого неизвестно) — так и написано
-// (пользователь 20.11.2026: «почему здесь нет адреса и учреждения» — у ТС без адреса учреждение пряталось).
+const objHref = (o, x = {}) => (o.car ? href({ v: 'car', id: o.id, car: o.car.id }) : href({ v: 'obj', id: o.id, ...x }));
 function objRow(o) {
+  const st = stateOf(o);
   const ask = o.state !== 'done' && !o.car ? askCount(o) : 0;
-  const meta = [o.early ? '<b class="om-site-n om-t-amber">Досрочно</b>' : '', o.eni ? esc(fmtEni(o.eni) || o.eni) : '', o.docs.length ? `${ico('docs', 14)} Документы · ${o.docs.length}` : '',
-    ask ? `<b class="om-site-n om-t-violet">Запросить документы · ${ask}</b>` : '',
-    o.plannedAt && o.state !== 'done' ? `на ${esc(shortDate(o.plannedAt))}` : '', o.deadline && o.state !== 'done' ? `срок ${esc(shortDate(o.deadline))}` : '']
-    .filter(Boolean).map((x) => `<span>${x}</span>`).join('');
-  return `<a class="om-card om-obj om-t-${stateOf(o).tone}" href="${o.car ? href({ v: 'car', id: o.id, car: o.car.id }) : href({ v: 'obj', id: o.id })}">
-    <span class="om-obj-head"><span class="om-obj-kind">${kindIco(o)}${esc(o.typeLabel)}</span>${chip(o)}</span>
-    <b class="om-obj-title">${esc(o.title)}</b>
-    ${o.ts && o.ts !== o.title ? `<span class="om-obj-ts">${esc(o.ts)}</span>` : ''}
-    ${o.address ? '' : '<span class="om-obj-inst om-obj-noaddr">Адрес не указан</span>'}
-    ${o.institution ? `<span class="om-obj-inst">${esc(o.institution)}</span>` : ''}
-    ${meta ? `<span class="om-obj-meta">${meta}</span>` : ''}
-  </a>`;
+  const live = o.state !== 'done' && !o.removed;
+  const f = tripText(o);
+  const marks = [o.early ? '<span class="iv-rank" data-priority="p2">Досрочно</span>' : '',
+    st.word === 'Назначено' ? '' : `<span class="iv-st" style="--c:var(--tone-${st.tone})">${esc(st.word)}</span>`,
+    o.deadline && live ? `<span class="${o.deadline < isoDay() ? 'iv-late' : ''}">срок ${esc(shortDate(o.deadline))}</span>` : '',
+    ask ? `<span class="iv-st" style="--c:var(--tone-violet)">Запросить документы: ${ask}</span>` : ''].join('');
+  return `<a class="ps-r ps-trip iv-visit" href="${objHref(o)}" data-priority="normal">
+    <span class="ps-tx"><b>${esc(f.title)}</b><small>${esc(f.where)}</small>${o.institution ? `<small>${esc(o.institution)}</small>` : ''}${marks ? `<small class="iv-marks">${marks}</small>` : ''}</span>
+    <span class="ps-day">${esc(tripDate(o.plannedAt))}</span>${CHEV}</a>`;
 }
 
 // --- экраны -------------------------------------------------------------------------------------
@@ -189,41 +182,66 @@ const chipDay = (iso) => { const d = new Date(iso + 'T00:00:00'); return `${['в
 function planRow(o, sub = '', take = null) {
   const subs = [sub, o.moveReq ? 'запрошен перенос на ' + shortDate(o.moveReq.date) : ''].filter(Boolean).join(' · ');
   const open = take && take.open === o.id;
-  return `<div class="om-planrow${open ? ' open' : ''}">
-    <a class="om-row" href="${href({ v: 'obj', id: o.id })}"><span class="om-row-tx"><b>${esc(o.title)}</b>${subs ? `<small>${esc(subs)}</small>` : ''}</span>${take ? '' : ico('chev', 18)}</a>
-    ${take ? `<button type="button" class="om-btn om-take-btn" data-take="${esc(o.id)}" aria-expanded="${open}">Взять на день</button>` : ''}
+  const late = o.plannedAt && o.plannedAt < isoDay();
+  const row = rowHTML({ tile: tileHTML(kindName(o), late ? 'rose' : kindTone(o)), title: tripText(o).title, subs: [subs], href: href({ v: 'obj', id: o.id })});
+  if (!take) return row;
+  return `${row}<div class="om-take-line"><button type="button" class="btn om-take-btn" data-take="${esc(o.id)}" aria-expanded="${open}">Взять на день</button></div>
     ${open ? `<form class="om-take" data-take-form="${esc(o.id)}">
-      <div class="om-segs om-segs-line" role="radiogroup" aria-label="День">${Array.from({ length: PLAN_DAYS }, (_, i) => addDays(take.today, i)).map((d) => `<label class="om-seg om-opt-r${d === take.day ? ' on' : ''}"><input type="radio" name="day" value="${d}"${d === take.day ? ' checked' : ''} hidden>${chipDay(d)}</label>`).join('')}</div>
-      <p class="om-muted">${esc(dayHead(take.day, take.today))}</p>
-      <button class="om-btn om-btn-primary" type="submit">Взять</button>
-    </form>` : ''}
-  </div>`;
+      <div class="iv-chips om-line" role="radiogroup" aria-label="День">${Array.from({ length: PLAN_DAYS }, (_, i) => addDays(take.today, i)).map((d) => `<label class="dc-chip" aria-pressed="${d === take.day}"><input type="radio" name="day" value="${d}"${d === take.day ? ' checked' : ''} hidden>${chipDay(d)}</label>`).join('')}</div>
+      <button class="btn btn-primary iv-wide" type="submit">Взять на ${esc(chipDay(take.day))}</button>
+    </form>` : ''}`;
 }
-function viewPlans(all, ui) {
+function viewPlans(all, ui, q, unread) {
   const person = session.state.person;
   const today = isoDay();
   const live = all.filter((o) => o.state !== 'done' && !o.removed);
   const overdue = live.filter((o) => o.plannedAt && o.plannedAt < today);
   const noDate = live.filter((o) => !o.plannedAt);
   const take = { open: ui.take, day: ui.takeDay || today, today };
-  const days = Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, i)).map((d) => {
+  const info = (d) => {
     const plan = planOf(person, d);
     const ab = absenceOn(person, d);
     // Нерабочий — по графику человека (находка аудита 17.11.2026: выходными считались суббота и воскресенье).
     const w = workdayOf(person, d);
     return { d, items: live.filter((o) => o.plannedAt === d), region: plan ? [plan.region, plan.district, plan.institutions].filter(Boolean).join(' · ') : '',
       absence: ab ? [absenceLabel(ab.kind), ab.note].filter(Boolean).join(' — ') : '', off: ab ? offBySchedule(person, d) : !w.ok };
-  });
-  return `${listBack(ui.listFrom, 'menu')}
-    <h1 class="om-title om-title-sm">Планы</h1>
-    ${overdue.length ? `<h2 class="om-cap om-sec">Не сделано раньше · ${overdue.length}</h2><div class="om-group">${overdue.map((o) => planRow(o, 'с ' + shortDate(o.plannedAt))).join('')}</div>` : ''}
-    <div class="om-days">${days.map((x) => `<section class="om-card om-day${x.off && !x.items.length ? ' off' : ''}" data-day="${x.d}">
-      <div class="om-day-h"><b>${esc(dayHead(x.d, today))}</b>${x.off ? '<span class="om-muted">Нерабочий</span>' : ''}</div>
-      ${x.region ? `<p class="om-muted">${esc(x.region)}</p>` : ''}
-      ${x.absence ? `<span class="om-chip om-t-amber">${esc(x.absence)}</span>` : ''}
-      ${x.items.map((o) => planRow(o)).join('')}
-    </section>`).join('')}</div>
-    ${noDate.length ? `<h2 class="om-cap om-sec" id="om-nodate">Без даты · ${noDate.length}</h2><div class="om-group">${noDate.map((o) => planRow(o, o.deadline ? 'срок ' + shortDate(o.deadline) : '', take)).join('')}</div>` : ''}`;
+  };
+  const mode = ['grid', 'list'].includes(q.m) ? q.m : 'week';
+  const last = addDays(today, PLAN_DAYS - 1);
+  const at = q.d >= today && q.d <= last ? q.d : today;
+  const monday = (iso) => addDays(iso, -((new Date(iso + 'T00:00:00').getDay() + 6) % 7));
+  const from = mode === 'grid' ? monday(today) : monday(at);
+  const cells = Array.from({ length: mode === 'grid' ? 35 : 7 }, (_, i) => addDays(from, i)).filter((d) => mode !== 'grid' || d <= addDays(monday(last), 6));
+  const to = (d) => href({ v: 'plans', m: mode === 'week' ? '' : mode, d });
+  const dayNo = (iso) => Number(iso.slice(8, 10));
+  const cell = (d) => {
+    const x = info(d);
+    const dots = [d < today && x.items.length ? 'rose' : '', d >= today && x.items.length ? 'blue' : '', x.region ? 'amber' : ''].filter(Boolean);
+    const inner = `<b>${dayNo(d)}</b><span aria-hidden="true">${dots.map((t) => `<i style="--c:var(--tone-${t})"></i>`).join('')}</span>`;
+    return d < today || d > last ? `<button type="button" disabled>${inner}</button>`
+      : `<button type="button" data-ps-go="${to(d)}" aria-pressed="${d === at}"${d === today ? ' aria-current="date"' : ''} aria-label="${esc(dayHead(d, today))}: выездов ${x.items.length}">${inner}</button>`;
+  };
+  const shift = (n) => { const d = addDays(monday(at), n * 7); const t = d < today ? today : d; return n < 0 && monday(at) <= today ? '' : t > last ? '' : t; };
+  const pager = (n, label, turn) => { const t = shift(n); return t && mode === 'week' ? `<a class="btn btn-ghost" href="${to(t)}" aria-label="${label}">${turn}</a>` : `<button type="button" class="btn btn-ghost" aria-label="${label}" disabled>${turn}</button>`; };
+  const end = cells[cells.length - 1] > last ? last : cells[cells.length - 1];
+  const start = cells[0] < today ? today : cells[0];
+  const span = start.slice(5, 7) === end.slice(5, 7) ? `${dayNo(start)}–${dayNo(end)} ${MONTHS[+end.slice(5, 7) - 1].slice(0, 3)}.` : `${dayNo(start)} ${MONTHS[+start.slice(5, 7) - 1].slice(0, 3)}. – ${dayNo(end)} ${MONTHS[+end.slice(5, 7) - 1].slice(0, 3)}.`;
+  const day = (d) => {
+    const x = info(d);
+    return `<h3 class="ps-h">${esc(dayHead(d, today))}${x.off ? '<b>нерабочий</b>' : x.items.length ? `<b>${x.items.length}</b>` : ''}</h3>
+      <div class="ps-gl" data-day="${d}">${x.region ? `<div class="ps-r om-region"><span class="ps-tx"><small>${esc(x.region)}</small></span></div>` : ''}
+      ${x.absence ? `<div class="ps-r"><span class="ps-tx"><b class="iv-amber">${esc(x.absence)}</b></span></div>` : ''}
+      ${x.items.map((o) => planRow(o)).join('') || (x.absence ? '' : '<div class="ps-r"><span class="ps-tx"><b>Выездов нет</b></span></div>')}</div>`;
+  };
+  const board = `<div class="phc-board"><div class="phc-head">${pager(-1, 'Предыдущая неделя', icon('back', 18))}<strong aria-live="polite">${esc(span)}</strong>${pager(1, 'Следующая неделя', icon('chev', 18))}<a class="btn btn-ghost" href="${to(today)}">Сегодня</a></div>
+    <div class="phc-grid">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((x) => `<small aria-hidden="true">${x}</small>`).join('')}${cells.map(cell).join('')}</div>
+    <div class="iv-key"><span><i style="--c:var(--tone-blue)"></i>Назначено</span><span><i style="--c:var(--tone-amber)"></i>План района</span></div></div>`;
+  const list = Array.from({ length: PLAN_DAYS }, (_, i) => addDays(today, i)).filter((d) => { const x = info(d); return x.items.length || x.region || x.absence; });
+  return `${listTop('Календарь', 'plans', unread)}<section class="iv-page iv-phone-plan">
+    <div class="insp-segs phc-modes" role="group" aria-label="Календарь">${[['', 'Неделя'], ['grid', '28 дней'], ['list', 'Расписание']].map(([k, l]) => `<a class="insp-seg${(q.m || '') === k ? ' on' : ''}" role="button" aria-pressed="${(q.m || '') === k}" href="${href({ v: 'plans', m: k, d: q.d })}">${l}</a>`).join('')}</div>
+    ${mode === 'list' ? list.map(day).join('') || emptyHTML('На 28 дней выездов нет') : board + day(at)}
+    ${overdue.length ? `${headHTML('Не сделано раньше', overdue.length)}<div class="ps-gl">${overdue.map((o) => planRow(o, ['с ' + shortDate(o.plannedAt), o.deadline ? 'срок ' + shortDate(o.deadline) : ''].filter(Boolean).join(' · '))).join('')}</div>` : ''}
+    ${noDate.length ? `<h3 class="ps-h" id="om-nodate">Без даты<b>${noDate.length}</b></h3><div class="ps-gl">${noDate.map((o) => planRow(o, o.deadline ? 'срок ' + shortDate(o.deadline) : '', take)).join('')}</div>` : ''}</section>`;
 }
 
 // --- инструкции по осмотрам (как в приложении «Осмотр»: InstructionsScreen.kt) --------------------------------
@@ -237,30 +255,29 @@ function blockHTML(id, b, i) {
   const at = `id="om-ib-${i}"`;
   if (b.k === 'h') return b.lvl === 1 ? '' : `<h2 class="om-ih" ${at}>${runsHTML(b.runs)}</h2>`;
   if (b.k === 'li') return `<p class="om-ili" ${at} style="--lvl:${Math.max(0, (b.lvl || 1) - 1)}"><span class="om-ili-m">${esc(b.m || '•')}</span><span>${runsHTML(b.runs)}</span></p>`;
-  if (b.k === 'img') return `<div class="om-iimgs" ${at}>${(b.items || []).map((im) => imgHTML(id, im)).join('')}${(b.cap || []).length ? `<p class="om-muted">${runsHTML(b.cap)}</p>` : ''}</div>`;
+  if (b.k === 'img') return `<div class="om-iimgs" ${at}>${(b.items || []).map((im) => imgHTML(id, im)).join('')}${(b.cap || []).length ? `<p class="ps-note">${runsHTML(b.cap)}</p>` : ''}</div>`;
   return `<p class="om-ip" ${at}>${runsHTML(b.runs)}</p>`;
 }
-const instrRow = (e, sub = '', to = null) => `<a class="om-row" href="${to || href({ v: 'instr', id: e.id })}"><span class="om-row-ico om-t-teal">${ico('book')}</span><span class="om-row-tx"><span>${esc(e.title)}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${ico('chev', 18)}</a>`;
+const instrRow = (e, sub = '', to = null) => rowHTML({ tile: tileHTML('book', 'violet'), title: e.title, subs: [sub], href: to || href({ v: 'instr', id: e.id }) });
 function viewInstr(q, rerender) {
   const list = instrIndex(rerender);
-  const head = (title, to = href({ v: 'menu' }), label = 'Меню') => `${back(to, label)}<h1 class="om-title om-title-sm">${esc(title)}</h1>`;
-  if (list === null) return `${head('Инструкции')}<div class="om-card om-empty">Загрузка…</div>`;
-  if (list === false) return `${head('Инструкции')}<div class="om-card om-empty">Инструкций на этом устройстве нет<span class="om-dev" title="Инструкции — документы компании, в git не кладутся. Положить: python tools/osmotr/instructions.py">i</span></div>`;
+  const named = (title, to = href({ v: 'menu' }), label = 'Меню') => `${back(to, label)}<h1 class="ps-big">${esc(title)}</h1>`;
+  if (list === null) return `${named('Инструкции')}${emptyHTML('Загрузка…')}`;
+  if (list === false) return `${named('Инструкции')}${emptyHTML('Инструкций на этом устройстве нет', '<small>документы компании в git не кладутся: python tools/osmotr/instructions.py</small>')}`;
   if (q.id) {
     const e = list.find((x) => x.id === q.id);
     const d = e ? instrDoc(e.id, rerender) : false;
     const to = href({ v: 'instr', q: q.q || '' });
-    if (d === null) return `${head(e.title, to, 'Инструкции')}<div class="om-card om-empty">Загрузка…</div>`;
-    if (!d) return `${head('Инструкция', to, 'Инструкции')}<div class="om-card om-empty">Инструкции нет</div>`;
+    if (d === null) return `${named(e.title, to, 'Инструкции')}${emptyHTML('Загрузка…')}`;
+    if (!d) return `${named('Инструкция', to, 'Инструкции')}${emptyHTML('Инструкции нет')}`;
     const secs = sectionsOf(d);
     return `${back(to, 'Инструкции')}
-      <p class="om-kicker">${esc(e.group)}</p>
-      <h1 class="om-title om-title-sm">${esc(d.title)}</h1>
-      ${secs.length ? `<nav class="om-segs om-segs-line om-itoc" aria-label="Разделы инструкции">${secs.map((x) => `<button type="button" class="om-seg" data-instr-go="${x.block}">${esc(x.title)}</button>`).join('')}</nav>` : ''}
-      <article class="om-card om-instr">
+      <h1 class="ps-big">${esc(d.title)}</h1><p class="ps-sub">${esc(e.group)}</p>
+      ${secs.length ? `<nav class="iv-chips om-line" aria-label="Разделы инструкции">${secs.map((x) => `<button type="button" class="dc-chip" data-instr-go="${x.block}">${esc(x.title)}</button>`).join('')}</nav>` : ''}
+      <article class="ps-gl om-instr">
         ${d.memo ? `<div class="om-iimgs">${imgHTML(e.id, d.memo)}</div>` : ''}
         ${(d.pages || []).map((pg) => `<div class="om-iimgs">${imgHTML(e.id, pg)}</div>`).join('')}
-        ${d.pdf ? `<a class="om-btn" href="${esc(instrUrl(e.id, d.pdf))}" target="_blank" rel="noopener" download>${ico('docs', 18)}Файл для организации · ${esc(d.pdf)}</a>` : ''}
+        ${d.pdf ? `<a class="btn" href="${esc(instrUrl(e.id, d.pdf))}" target="_blank" rel="noopener" download>${icon('doc')}Файл для организации · ${esc(d.pdf)}</a>` : ''}
         ${(d.blocks || []).map((b, i) => blockHTML(e.id, b, i)).join('')}
       </article>`;
   }
@@ -268,18 +285,18 @@ function viewInstr(q, rerender) {
   let body;
   if (needle) {
     const all = allDocs(rerender);
-    if (all === null) body = '<div class="om-card om-empty">Поиск…</div>';
+    if (all === null) body = emptyHTML('Поиск…');
     else {
       const hits = searchInstr(all, needle);
-      body = hits.length ? `<p class="om-muted om-found-n">Найдено: ${hits.length}</p><div class="om-group">${hits.slice(0, 60).map((h) => instrRow(h.doc, [h.section, h.snippet].filter(Boolean).join(' · '), href({ v: 'instr', id: h.doc.id, q: needle, b: h.block >= 0 ? h.block : '' }))).join('')}</div>`
-        : '<div class="om-card om-empty">Ничего не найдено</div>';
+      body = hits.length ? `<p class="ps-note">Найдено: ${hits.length}</p><div class="ps-gl">${hits.slice(0, 60).map((h) => instrRow(h.doc, [h.section, h.snippet].filter(Boolean).join(' · '), href({ v: 'instr', id: h.doc.id, q: needle, b: h.block >= 0 ? h.block : '' }))).join('')}</div>`
+        : emptyHTML('Ничего не найдено');
     }
   } else {
     const groups = [...new Set(list.map((x) => x.group))];
-    body = groups.map((g) => `<h2 class="om-cap om-sec">${esc(g)}</h2><div class="om-group">${list.filter((x) => x.group === g).map((x) => instrRow(x)).join('')}</div>`).join('');
+    body = groups.map((g) => `${headHTML(g)}<div class="ps-gl">${list.filter((x) => x.group === g).map((x) => instrRow(x)).join('')}</div>`).join('');
   }
-  return `${head('Инструкции')}
-    <label class="om-search">${ico('search', 18)}<input id="om-instr-q" data-invq type="search" value="${esc(needle)}" placeholder="Поиск по инструкциям" aria-label="Поиск по тексту всех инструкций"></label>
+  return `${named('Инструкции')}
+    <label class="mlx-search om-find">${icon('search', 17)}<input id="om-instr-q" data-invq type="search" value="${esc(needle)}" placeholder="Поиск по инструкциям" aria-label="Поиск по тексту всех инструкций"></label>
     ${body}`;
 }
 // Ссылка на инструкцию к месту (ОИ, позиция описи): ids — подходящие, первая — главная.
@@ -287,18 +304,10 @@ function instrHint(ids) {
   const list = instrIndex();
   if (!list || !ids.length) return '';
   const found = ids.map((id) => list.find((x) => x.id === id)).filter(Boolean);
-  if (!found.length) return '';
-  return `<p class="om-instr-hint">${ico('book', 16)}Инструкция: ${found.map((x) => `<a href="${href({ v: 'instr', id: x.id })}">${esc(x.title)}</a>`).join(', ')}</p>`;
+  return found.length ? groupHTML(found.map((x) => rowHTML({ tile: tileHTML('book', 'violet'), title: 'Как осматривать', subs: [x.title], href: href({ v: 'instr', id: x.id }) })).join('')) : '';
 }
 
-// Строка «Отчёт дня»: что сдано за сегодня.
-function dayRow() {
-  const person = session.state.person;
-  const m = reportOf(person, isoDay(), 'morning');
-  const e = reportOf(person, isoDay(), 'evening');
-  const st = e ? 'сдан' : m ? 'день начат — вечерний не сдан' : 'день не начат';
-  return `<a class="om-row" href="${href({ v: 'report' })}"><span class="om-row-ico${e ? ' om-t-green' : ''}">${ico('task')}</span><span class="om-row-tx"><span>Отчёт дня</span><small>${st}</small></span>${ico('chev', 18)}</a>`;
-}
+
 
 // --- статистика осмотрщика ---------------------------------------------------------------------
 // Пользователь 18.11.2026: «добавь статистику в мои задачи» — строка в «Моих задачах», касание открывает экран.
@@ -327,26 +336,35 @@ function statPeriod(q) {
   const d = addDays(today, -offset);
   return { unit, offset, from: d, to: d, upto: d, label: dayHead(d, today), current: offset === 0 };
 }
-function viewStats(q, from) {
+const dayNav = (label, prev, next, what) => `<div class="iv-daynav"><a class="micon" href="${prev}" aria-label="Предыдущий ${what}">${icon('chev', 16)}</a><b aria-live="polite">${esc(label)}</b>${next
+  ? `<a class="micon" href="${next}" aria-label="Следующий ${what}">${icon('chev', 16)}</a>` : `<button type="button" class="micon" aria-label="Следующий ${what}" disabled>${icon('chev', 16)}</button>`}</div>`;
+function barsHTML(person, p) {
+  if (p.unit === 'day') return '';
+  const days = [];
+  for (let d = p.from; d <= p.upto; d = addDays(d, 1)) days.push(d);
+  if (days.length < 2) return '';
+  const n = Math.min(7, days.length);
+  const pts = [...new Set(Array.from({ length: n }, (_, i) => days[Math.round((i * (days.length - 1)) / (n - 1))]))]
+    .map((d) => [d, myStats(person, { ...p, to: d, upto: d }).objects || 0]);
+  const max = Math.max(1, ...pts.map(([, v]) => v));
+  const no = (d) => (p.unit === 'quarter' ? shortDate(d) : String(Number(d.slice(8, 10))));
+  const span = p.from.slice(0, 7) === p.upto.slice(0, 7) ? `${Number(p.from.slice(8, 10))}–${Number(p.upto.slice(8, 10))} ${MONTHS[+p.upto.slice(5, 7) - 1]}` : `${shortDate(p.from)}–${shortDate(p.upto)}`;
+  return `<div class="iv-volume"><div class="iv-volume-head"><b>Объектов</b><span>Σ · ${span}</span></div><div class="iv-bars">${pts.map(([d, v], i) => `<button type="button" tabindex="-1" aria-label="по ${shortDate(d)} · объектов ${v}"${i === pts.length - 1 ? ' aria-current="true"' : ''}><b>${v}</b><i style="height:${Math.round((v / max) * 72)}px"></i><span>${no(d)}</span></button>`).join('')}</div></div>`;
+}
+function viewStats(q, unread) {
   const p = statPeriod(q);
   const me = myStats(session.state.person, p);
-  const step = (o, label, aria) => (o < 0 ? `<span class="om-btn om-btn-sm om-off" aria-hidden="true">${label}</span>`
-    : `<a class="om-btn om-btn-sm" href="${href({ v: 'stats', u: p.unit, o: o || '' })}" aria-label="${aria}">${label}</a>`);
-  return `${listBack(from, 'today')}
-    <h1 class="om-title om-title-sm">Статистика</h1>
-    <nav class="om-segs" aria-label="Период">${STAT_UNITS.map(([k, l]) => `<a class="om-seg${p.unit === k ? ' on' : ''}" href="${href({ v: 'stats', u: k })}" aria-current="${p.unit === k}">${l}</a>`).join('')}</nav>
-    <div class="om-daynav">${step(p.offset + 1, '‹', 'Предыдущий период')}<b>${esc(p.label)}</b>${step(p.offset - 1, '›', 'Следующий период')}</div>
-    ${p.current && p.unit !== 'day' ? '<p class="om-muted">Текущий период — по сегодня</p>' : ''}
-    <h2 class="om-cap om-sec">Осмотрено по счетам, ед.</h2>
-    <div class="om-group">${(() => { const acc = accountsFor(session.state.person, p); return ACCOUNTS.map(([k, label]) => `<div class="om-row om-stat om-acc"><span class="om-row-tx"><span>${esc(label)}</span><small>${k}</small></span><b class="om-n">${acc[k]}</b></div>`).join(''); })()}</div>
-    ${STAT_GROUPS.map(([title, rows]) => `<h2 class="om-cap om-sec">${esc(title)}</h2>
-    <div class="om-group">${rows.filter(([k]) => !(p.unit === 'day' && DAY_SKIP.includes(k))).map(([k, label, fmt]) => `<div class="om-row om-stat"><span class="om-row-tx">${esc(label)}</span><b class="om-n">${fmtMetric(me[k], fmt)}</b></div>`).join('')}</div>`).join('')}`;
+  const to = (o) => href({ v: 'stats', u: p.unit, o: o || '' });
+  const acc = accountsFor(session.state.person, p);
+  return `${listTop('Статистика', 'stats', unread)}<section class="iv-page">
+    ${segsHTML(STAT_UNITS.map(([k, l]) => [k, l, href({ v: 'stats', u: k })]), p.unit, 'Период')}
+    ${dayNav(p.label, to(p.offset + 1), p.offset ? to(p.offset - 1) : '', 'период')}
+    ${p.current && p.unit !== 'day' ? '<p class="ps-sub iv-sub">Текущий период — по сегодня</p>' : ''}
+    ${barsHTML(session.state.person, p)}
+    ${STAT_GROUPS.map(([title, rows], i) => `${i ? headHTML(title) : ''}<div class="ps-gl flat">${rows.filter(([k]) => !(p.unit === 'day' && DAY_SKIP.includes(k))).map(([k, label, fmt]) => `<div class="ps-r"><span class="ps-l">${esc(label)}</span><span class="ps-v iv-num">${fmtMetric(me[k], fmt)}</span></div>`).join('')}</div>`).join('')}
+    ${headHTML('Осмотрено по счетам, ед.')}<div class="ps-gl flat">${ACCOUNTS.map(([k, label]) => `<div class="ps-r"><span class="ps-tx"><b>${esc(label)}</b><small>${k}</small></span><span class="ps-v iv-num">${acc[k]}</span></div>`).join('')}</div></section>`;
 }
-// Строка «Статистика» в «Моих задачах»: итог текущего месяца.
-function statsRow() {
-  const me = myStats(session.state.person, periodOf('month', 0));
-  return `<a class="om-row" href="${href({ v: 'stats' })}"><span class="om-row-ico om-t-teal">${ico('stats')}</span><span class="om-row-tx"><span>Статистика</span><small>за месяц: объектов ${me.objects}, ОИ ${me.oi}</small></span>${ico('chev', 18)}</a>`;
-}
+
 
 // Главная осмотрщика — «Мои объекты» (пользователь 18.11.2026: вкладку «Сегодня» переименовать в «Мои объекты»,
 // заголовок — «Объекты к осмотру», дата под ним остаётся; вместо плитки «осмотреть сегодня» и «Следующий» —
@@ -354,39 +372,62 @@ function statsRow() {
 // назначенные, но не начатые, — в «Выездах». Строки «Все мои объекты» в «Моих задачах» нет — это вкладка «Выезды» → «Все»
 // (пользователь 20.11.2026: «зачем оно тут если ниже есть вкладка выезд»).
 const inWork = (o) => !o.removed && o.state !== 'done' && (o.state === 'progress' || (o.returned || []).length > 0);
+const initials = () => String(session.state.person || '').split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase();
+function heroHTML(o) {
+  const st = stateOf(o);
+  const f = tripText(o);
+  const back2 = (o.returned || [])[0];
+  const tone = back2 ? 'amber' : o.state === 'progress' ? 'teal' : 'blue';
+  const when = back2 ? 'Вернули на доосмотр' : o.state === 'progress' ? 'Выезд в работе' : o.plannedAt === isoDay() ? 'Выезд сегодня' : 'Следующий выезд';
+  const note = (back2 && back2.reason) || o.note;
+  const route = routeHref(o);
+  return `<div class="mk-hero" style="--visit-tone:var(--tone-${tone})" data-state="${esc(st.word)}">
+    <a class="mk-hero-open" href="${objHref(o)}"><small><span class="iv-hero-state">${when}</span>${o.plannedAt ? esc(tripDate(o.plannedAt)) : ''}${CHEV}</small><b>${esc(f.title)}</b>
+      ${o.eni ? `<span class="mk-hero-id">${esc(fmtEni(o.eni) || o.eni)}</span>` : ''}
+      <span class="mk-hero-sub">${esc([f.where, o.institution, o.deadline ? 'срок ' + shortDate(o.deadline) : ''].filter(Boolean).join(' · '))}</span>
+      ${note ? `<span class="iv-hero-note">${esc(note)}</span>` : ''}</a>
+    <div class="mk-hero-acts">${route ? `<a class="btn" href="${esc(route)}"${route.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${icon('route')}Маршрут</a>` : ''}
+      ${o.car || !(o.ois || []).length ? '' : `<a class="btn btn-primary" href="${objHref(o, { tab: 'photo' })}">${icon('camera')}Снять</a>`}</div></div>`;
+}
 function viewToday(all, q, unread) {
-  // Отбор по типам — только там, где видны сами объекты (16.11.2026), на главной его нет.
-  const list = all;
+  const person = session.state.person;
   const today = isoDay();
-  const open = list.filter((o) => o.state !== 'done' && !o.removed);
-  const work = open.filter(inWork);
+  const open = all.filter((o) => o.state !== 'done' && !o.removed);
   const back2 = open.filter((o) => (o.returned || []).length);
   const late = open.filter((o) => o.plannedAt && o.plannedAt < today);
-  const noDateN = open.filter((o) => !o.plannedAt).length;
+  const day = open.filter((o) => o.plannedAt === today);
+  const hero = back2[0] || open.find((o) => o.state === 'progress') || day[0] || late[0] || [...open].sort((a, b) => String(a.plannedAt || '9').localeCompare(String(b.plannedAt || '9')))[0];
+  const work = open.filter((o) => inWork(o) && o !== hero && o.plannedAt !== today);
+  const ahead = day.filter((o) => o !== hero);
+  const morning = reportOf(person, today, 'morning');
+  const evening = reportOf(person, today, 'evening');
+  const cad = waitingCad(person);
+  const noDate = open.filter((o) => !o.plannedAt).length;
   const d = new Date();
-  // Имя — если оно есть полностью («Осминнов Никита»); одни инициалы в приветствие не ставятся.
-  const name = (String(session.state.person || '').split(/\s+/).slice(1).find((w) => w.length > 2 && !w.endsWith('.'))) || '';
-  const urgent = [
-    back2.length ? `<a class="om-row" href="${href({ v: 'trips', s: 'back' })}"><span class="om-row-ico om-t-amber">${ico('alert')}</span><span class="om-row-tx">На доосмотр</span><b class="om-n om-t-amber">${back2.length}</b>${ico('chev', 18)}</a>` : '',
-    late.length ? `<a class="om-row" href="${href({ v: 'trips', s: 'late' })}"><span class="om-row-ico om-t-rose">${ico('alert')}</span><span class="om-row-tx">Просрочено</span><b class="om-n om-t-rose">${late.length}</b>${ico('chev', 18)}</a>` : '',
+  const step = (node, state, title, sub, to) => `<a class="ps-r${state === 'ok' ? ' past' : ''}" href="${to}">${nodeHTML(node, state)}<span class="ps-tx"><b>${esc(title)}</b>${sub ? `<small class="${sub.cls || ''}">${esc(sub.text || sub)}</small>` : ''}</span>${CHEV}</a>`;
+  const report = href({ v: 'report' });
+  const pin = [
+    back2.length ? rowHTML({ tile: tileHTML('alert', 'amber'), title: 'На доосмотр', value: back2.length, tone: 'amber', href: href({ v: 'trips', s: 'back' }) }) : '',
+    late.length ? rowHTML({ tile: tileHTML('clock', 'rose'), title: 'Просрочено', value: late.length, tone: 'rose', href: href({ v: 'trips', s: 'late' }) }) : '',
+    rowHTML({ tile: tileHTML('doc', 'violet'), title: 'Запросы документов', subs: [cad ? 'ждут вашего ответа' : ''], value: cad || '', href: href({ v: 'cad' }) }),
+    noDate ? rowHTML({ tile: tileHTML('cal', 'slate'), title: 'Без даты', subs: ['взять на день'], value: noDate, href: href({ v: 'plans', at: 'nodate' }) }) : '',
   ].join('');
-  return `${top('Объекты к осмотру', bell(unread))}
-    <p class="om-hello">${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${name ? ` · добрый день, ${esc(name)}` : ''}</p>
-    <h2 class="om-cap om-sec">В работе · ${work.length}</h2>
-    <div class="om-list">${work.length ? work.map(objRow).join('') : '<div class="om-card om-empty">Начатых осмотров нет</div>'}</div>
-    ${urgent ? `<h2 class="om-cap om-sec">Срочно</h2><div class="om-group">${urgent}</div>` : ''}
-    <h2 class="om-cap om-sec">Мои задачи</h2>
-    <div class="om-group">
-      ${dayRow()}
-      ${statsRow()}
-      ${waitingCad(session.state.person) ? `<a class="om-row" href="${href({ v: 'cad' })}"><span class="om-row-ico om-t-violet">${ico('docs')}</span><span class="om-row-tx">Запросы документов</span><b class="om-n om-t-violet">${waitingCad(session.state.person)}</b>${ico('chev', 18)}</a>` : ''}
-      ${noDateN ? `<a class="om-row" href="${href({ v: 'plans', at: 'nodate' })}"><span class="om-row-ico">${ico('today')}</span><span class="om-row-tx"><span>Без даты</span><small>взять на день</small></span><b class="om-n">${noDateN}</b>${ico('chev', 18)}</a>` : ''}
-    </div>`;
+  return `${head(topHTML({ title: 'Обзор', avatar: initials(), inbox: href({ v: 'notes' }), unread }))}<section class="mwork iv-overview">
+    <p class="mtoday-date">${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}<a class="iv-open-calendar" href="${href({ v: 'plans' })}">${icon('cal')}Календарь</a></p>
+    <div class="ps-line">
+      ${step(icon('report'), morning ? 'ok' : '', 'Утро', morning ? '' : { text: 'день не начат', cls: 'iv-amber' }, report)}
+      ${hero ? nowStepHTML('1', heroHTML(hero)) : ''}
+      ${ahead.map((o, i) => step(String(i + 2), '', tripText(o).title, tripText(o).where, objHref(o))).join('')}
+      ${step(icon('clock'), evening ? 'ok' : '', 'Вечер', morning && !evening ? { text: 'отчёт не сдан', cls: 'iv-amber' } : '', report)}
+    </div>
+    ${countsHTML([['Сегодня', day.length, href({ v: 'trips', q: 'сегодня' })], ['Активные', open.length, href({ v: 'trips' })], ['Сданы', all.filter((o) => o.state === 'done').length, href({ v: 'trips', s: 'done' })]])}
+    ${work.length ? `${headHTML('В работе', work.length)}<div class="ps-gl">${work.map(objRow).join('')}</div>` : ''}
+    ${headHTML('На сегодня')}<div class="ps-gl">${pin}</div></section>`;
 }
 
 const TRIP_TABS = [
-  { key: 'open', label: 'К осмотру', test: (o) => o.state !== 'done' && !o.removed },
-  { key: 'done', label: 'Осмотрено', test: (o) => o.state === 'done' },
+  { key: 'open', label: 'Активные', test: (o) => o.state !== 'done' && !o.removed },
+  { key: 'done', label: 'Сданы', test: (o) => o.state === 'done' },
   { key: 'all', label: 'Все', test: () => true },
 ];
 const EXTRA = { back: { label: 'На доосмотр', test: (o) => (o.returned || []).length && o.state !== 'done' },
@@ -414,10 +455,10 @@ function orgFilters(all, q, ui, shownN) {
   const kinds = kindSel(q.f);
   const kinded = byKind(all, q.f);
   const pool = byOrg(all, sel);
-  const open = ui.tripFilters;
   const heads = [...new Set(all.map(headOf))].sort((a, b) => (a === NO_HEAD) - (b === NO_HEAD) || a.localeCompare(b, 'ru'));
   const nOf = (key) => kinded.filter((o) => orgOf(o) === key).length;
-  const box = (key, label) => `<label class="om-fopt"><input type="checkbox" data-org value="${esc(key)}"${sel.includes(key) ? ' checked' : ''}><span>${esc(label)}</span><b class="om-n">${nOf(key)}</b></label>`;
+  const opt = (attr, key, label, on, n) => `<label class="reg-facet-opt"><input type="checkbox" ${attr} value="${esc(key)}"${on ? ' checked' : ''}><span>${esc(label)}</span><b class="reg-facet-n">${n}</b></label>`;
+  const box = (key, label) => opt('data-org', key, label, sel.includes(key), nOf(key));
   const group = (h) => {
     const mine = all.filter((o) => headOf(o) === h);
     const pods = [...new Set(mine.map((o) => o.podved).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
@@ -426,32 +467,25 @@ function orgFilters(all, q, ui, shownN) {
     const keys = [...(mine.some((o) => !o.podved) ? [h] : []), ...pods.map((x) => h + ' · ' + x)];
     const on = keys.filter((k) => sel.includes(k)).length;
     const opened = ui.heads.has(h) ? ui.heads.get(h) : on > 0;
-    const total = keys.reduce((n, k) => n + nOf(k), 0);
-    return `<div class="om-fgrp${opened ? ' open' : ''}">
-      <button type="button" class="om-fhead" data-head-toggle="${esc(h)}" aria-expanded="${opened}">${ico('chev', 16)}<span>${esc(h)}</span>${on ? `<b class="om-fon">${on}</b>` : ''}<b class="om-n">${total}</b></button>
-      ${opened ? `<div class="om-fbody">${keys.map((k) => box(k, k === h ? 'Само учреждение' : k.slice(h.length + 3))).join('')}</div>` : ''}
-    </div>`;
+    return `<div class="om-fgrp${opened ? ' open' : ''}"><button type="button" class="om-fhead" data-head-toggle="${esc(h)}" aria-expanded="${opened}">${icon('down', 16)}<span>${esc(h)}</span><b class="reg-facet-n">${on ? `${on} из ` : ''}${keys.length}</b></button>
+      ${opened ? `<div class="om-fbody">${keys.map((k) => box(k, k === h ? 'Само учреждение' : k.slice(h.length + 3))).join('')}</div>` : ''}</div>`;
   };
-  // Счётчик на кнопке — всё отмеченное в панели: типы и подведомственные.
   const nOn = sel.length + kinds.length;
-  const btn = `<button type="button" class="om-icon om-filter-btn${open ? ' on' : ''}" data-trip-filters aria-expanded="${open}" aria-controls="om-trip-filters" aria-label="Фильтры${nOn ? ': выбрано ' + nOn : ''}" title="Фильтры">${ico('filter', 20)}${nOn ? `<b class="om-badge">${nOn}</b>` : ''}</button>`;
-  // Число у типа — под выбранными подведомственными, у подведомственной — под выбранными типами.
-  const kindBox = (k) => `<label class="om-fopt"><input type="checkbox" data-kind value="${k.key}"${kinds.includes(k.key) ? ' checked' : ''}><span>${esc(k.label)}</span><b class="om-n">${byKind(pool, k.key).length}</b></label>`;
+  const btn = `<button class="btn iv-refine${nOn ? ' on' : ''}" type="button" data-trip-filters aria-label="Фильтры${nOn ? ': выбрано ' + nOn : ''}" aria-expanded="${!!ui.tripFilters}">${icon('filter', 20)}${nOn ? `<span>${nOn}</span>` : ''}</button>`;
   const reset = href({ v: 'trips', s: q.s, q: q.q || undefined });
-  const panel = open ? `<div class="om-card om-fpanel" id="om-trip-filters">
-      <h2 class="om-cap">Тип имущества</h2>
-      <div class="om-fgrps">${KINDS.map(kindBox).join('')}</div>
-      <h2 class="om-cap">Учреждения и подведомственные</h2>
-      <div class="om-fgrps">${heads.map(group).join('')}</div>
-      <div class="om-ffoot"><button type="button" class="om-btn om-btn-primary" data-trip-filters>Показать ${shownN}</button>${nOn ? `<a class="om-btn" href="${reset}">Сбросить</a>` : ''}</div>
-    </div>` : '';
+  const zone = (n, title, body, tone = 'blue') => `<section class="ft-zone ft-zone-${tone}"><div class="ft-zone-head"><span class="ft-zone-index">${n}</span><b>${title}</b></div><div class="ft-zone-body">${body}</div></section>`;
+  const panel = ui.tripFilters ? `<div class="msheet-back" data-ps-back><div class="msheet om-fsheet" role="dialog" aria-modal="true" aria-label="Фильтры" id="om-trip-filters">
+      <div class="msheet-heading"><h2>Фильтры</h2>${nOn ? `<a class="btn om-reset" href="${reset}">Сбросить</a>` : ''}<button type="button" class="msheet-close micon" data-trip-filters aria-label="Закрыть">${icon('x', 22)}</button></div>
+      <div class="msheet-body">${zone(1, 'Вид имущества', KINDS.map((k) => opt('data-kind', k.key, k.label, kinds.includes(k.key), byKind(pool, k.key).length)).join(''))}
+        ${zone(2, 'Учреждения', heads.map(group).join(''), 'teal')}</div>
+      <div class="om-fapply"><button type="button" class="btn btn-primary iv-wide" data-trip-filters>Показать: ${shownN}</button></div></div></div>` : '';
   // Выбранное — плашками с крестиком. Одно и то же имя подведомственной бывает у разных учреждений — тогда с учреждением.
   const podCount = {};
   all.forEach((o) => { if (o.podved) (podCount[o.podved] = podCount[o.podved] || new Set()).add(headOf(o)); });
   const short = (k) => { const o = all.find((x) => orgOf(x) === k); if (!o || !o.podved) return k; return podCount[o.podved].size > 1 ? k : o.podved; };
-  const applied = sel.length ? `<div class="om-applied" aria-label="Выбранные подведомственные">
-      ${sel.map((k) => `<button type="button" class="om-fchip" data-org-off="${esc(k)}" title="${esc(k)} — снять"><span>${esc(short(k))}</span>${ico('x', 14)}</button>`).join('')}
-      <a class="om-fclear" href="${reset}">Сбросить всё</a></div>` : '';
+  const applied = nOn ? `<div class="iv-chips om-applied" aria-label="Выбранные фильтры">
+      ${kinds.map((k) => `<a class="dc-chip" aria-pressed="true" href="${href({ ...q, v: 'trips', f: kinds.filter((x) => x !== k).join('|') })}">${esc(KINDS.find((x) => x.key === k).label)}${icon('x', 14)}</a>`).join('')}
+      ${sel.map((k) => `<button type="button" class="dc-chip" aria-pressed="true" data-org-off="${esc(k)}" title="${esc(k)} — снять"><span>${esc(short(k))}</span>${icon('x', 14)}</button>`).join('')}</div>` : '';
   return { btn, panel, applied, sel };
 }
 
@@ -500,108 +534,123 @@ function viewTrips(all, q, unread, ui) {
   const extra = EXTRA[s];
   const shown = list.filter(extra ? extra.test : (TRIP_TABS.find((t) => t.key === s) || TRIP_TABS[0]).test);
   const hf = orgFilters(all, q, ui, shown.length);
+  ui.overlay = hf.panel;
   const keep = { q: q.q || undefined };
   // В открытой вкладке ничего не найдено, а в другой есть — ссылкой на неё.
   const elsewhere = words.length && !shown.length ? TRIP_TABS.filter((t) => t.key !== s && list.some(t.test)) : [];
-  const empty = words.length
-    ? `<div class="om-card om-empty">Ничего не найдено${elsewhere.length ? ` в этой вкладке · есть: ${elsewhere.map((t) => `<a href="${href({ v: 'trips', f: q.f, s: t.key, i: q.i, ...keep })}">${esc(t.label)} ${list.filter(t.test).length}</a>`).join(', ')}` : ''}</div>`
-    : '<div class="om-card om-empty">Здесь пусто</div>';
-  return `${top(kindTitle(q.f), hf.btn + bell(unread))}
-    <form class="om-search om-trip-search" data-search role="search">
-      ${ico('search', 18)}<input type="search" name="q" value="${esc(q.q || '')}" placeholder="Адрес, ЕНИ, госномер, дата" aria-label="Поиск по выездам: адрес, ЕНИ, учреждение, марка, госномер, VIN или дата выезда" autocomplete="off">
-    </form>
-    ${kindChips(pool, q.f, 'trips', { s: q.s, i: q.i, ...keep })}
-    ${hf.panel}
+  const today = isoDay();
+  const rest = new Set(shown);
+  const take = (test) => { const r = [...rest].filter(test); r.forEach((o) => rest.delete(o)); return r; };
+  const byDate = (a, b) => String(a.plannedAt || '9').localeCompare(String(b.plannedAt || '9'));
+  const live = (o) => o.state !== 'done' && !o.removed;
+  const groups = [
+    ['На доосмотр', take((o) => live(o) && (o.returned || []).length)],
+    ['Просрочено', take((o) => live(o) && o.plannedAt && o.plannedAt < today)],
+    ['Сегодня', take((o) => live(o) && o.plannedAt === today)],
+    ['Не закончены', take((o) => live(o) && o.state === 'progress')],
+    ['Позже', take((o) => live(o) && o.plannedAt)],
+    ['Без даты', take(live)],
+    ['Сданы', [...rest]],
+  ].filter(([, l]) => l.length);
+  const search = ui.search || q.q;
+  return `${listTop('Выезды', 'trips', unread)}<section class="insp-work iv-trips">
+    ${search ? `<form class="mlx-search om-find" data-search role="search">${icon('search', 17)}<input type="search" name="q" value="${esc(q.q || '')}" enterkeyhint="search" placeholder="Адрес, ЕНИ, госномер, дата" aria-label="Поиск по выездам: адрес, ЕНИ, учреждение, марка, госномер, VIN или дата выезда" autocomplete="off"></form>` : ''}
+    <div class="iv-line"><div>${segsHTML(TRIP_TABS.map((t) => [t.key, t.label, href({ v: 'trips', f: q.f, s: t.key, i: q.i, ...keep }), list.filter(t.test).length]), s, 'Состояние')}</div>${hf.btn}</div>
     ${hf.applied}
-    <nav class="om-tabs3" aria-label="Состояние">${TRIP_TABS.map((t) => `<a class="om-tab3${s === t.key ? ' on' : ''}" href="${href({ v: 'trips', f: q.f, s: t.key, i: q.i, ...keep })}" aria-current="${s === t.key}">${esc(t.label)} <b>${list.filter(t.test).length}</b></a>`).join('')}</nav>
-    ${extra ? `<p class="om-filter">${esc(extra.label)} · ${shown.length} <a href="${href({ v: 'trips', f: q.f, i: q.i, ...keep })}">Показать все к осмотру</a></p>` : ''}
-    ${words.length && shown.length ? `<p class="om-filter om-found-q">${tq.day ? `Выезд на ${esc(dayLabel(tq.day))} · ` : ''}Найдено: ${shown.length} · <a href="${href({ ...q, v: 'trips', q: '' })}">Очистить поиск</a></p>` : ''}
-    <div class="om-list">${shown.length ? shown.map(objRow).join('') : empty}</div>`;
+    ${extra ? `<p class="ps-note">${esc(extra.label)}: ${shown.length} · <a href="${href({ v: 'trips', f: q.f, i: q.i, ...keep })}">показать все активные</a></p>` : ''}
+    ${words.length && shown.length ? `<p class="ps-note">${tq.day ? `Выезд на ${esc(dayLabel(tq.day))} · ` : ''}Найдено: ${shown.length} · <a href="${href({ ...q, v: 'trips', q: '' })}">очистить поиск</a></p>` : ''}
+    ${groups.map(([l, items]) => `${headHTML(l, items.length)}<div class="ps-gl">${items.sort(byDate).map(objRow).join('')}</div>`).join('')
+      || emptyHTML(words.length ? 'Ничего не найдено' : 'Выездов нет', elsewhere.length ? `<small>Есть в другой вкладке: ${elsewhere.map((t) => `<a href="${href({ v: 'trips', f: q.f, s: t.key, i: q.i, ...keep })}">${esc(t.label)} ${list.filter(t.test).length}</a>`).join(', ')}</small>` : '')}</section>`;
 }
 
 function viewMenu(all, unread) {
   const p = session.state.person || '';
-  const ini = p.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase();
-  const row = (to, icon, text, n = '', tone = '') => `<a class="om-row" href="${to}"><span class="om-row-ico${tone ? ' om-t-' + tone : ''}">${ico(icon)}</span><span class="om-row-tx">${esc(text)}</span>${n !== '' ? `<b class="om-n">${n}</b>` : ''}${ico('chev', 18)}</a>`;
-  return `${top('Меню')}
-    <div class="om-group">
-      <div class="om-row om-me"><span class="om-ava">${esc(ini)}</span><span class="om-row-tx"><b>${esc(p)}</b><small>${esc(roleLabel(session.state.role) || '')}</small></span></div>
-      ${row(href({ v: 'notes' }), 'bell', 'Входящие', unread || '')}
-      ${row(href({ v: 'report' }), 'task', 'Отчёт дня')}
-      ${row(href({ v: 'plans' }), 'today', 'Планы')}
-      ${row(href({ v: 'cad' }), 'docs', 'Запросы документов', waitingCad(p) || '')}
-    </div>
-    <h2 class="om-cap om-sec">К осмотру</h2>
-    <div class="om-group">${KINDS.map((k) => row(href({ v: 'trips', f: k.key }), k.key, k.label, byKind(all, k.key).filter((o) => o.state !== 'done' && !o.removed).length, { real: 'blue', vehicle: 'violet', inv: 'amber' }[k.key])).join('')}</div>
-    <h2 class="om-cap om-sec">Справка</h2>
-    <div class="om-group">${row(href({ v: 'instr' }), 'book', 'Инструкции')}</div>`;
+  let i = 0;
+  const chev = '<svg class="mlx-chev" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m1 1 6 6-6 6"/></svg>';
+  const row = (to, name, label, tone, n = '') => `<a class="mlx-row" href="${esc(to)}" style="--i:${i += 1}"><span class="mlx-icon sm" data-tone="${tone}">${icon(name)}</span><span class="mlx-row-label">${esc(label)}</span>${n ? `<span class="mlx-count">${n > 99 ? '99+' : n}</span>` : ''}${chev}</a>`;
+  const group = (title, tone, rows) => `<section class="mlx-group"><h3 class="mlx-h">${title}</h3><div class="mlx-panel mlx-list" data-tone="${tone}">${rows.join('')}</div></section>`;
+  const left = (k) => byKind(all, k).filter((o) => o.state !== 'done' && !o.removed).length;
+  return `<div class="mlx" aria-label="Основные разделы"><div class="mlx-back"></div><div class="mlx-body"><header class="mlx-head"><h2>Меню</h2></header>
+    <form class="mlx-search" role="search" data-search>${icon('search', 17)}<input type="search" name="q" enterkeyhint="search" placeholder="Адрес, ЕНИ, госномер, дата" aria-label="Поиск по выездам" autocomplete="off"></form>
+    <div class="mlx-panel mlx-list"><button type="button" class="mlx-row mlx-me" data-ps-sheet="more" style="--i:0"><span class="mlx-avatar" aria-hidden="true">${esc(initials())}</span><span class="mlx-me-txt"><b>${esc(p)}</b><small>${esc(roleLabel('insp'))}</small></span>${chev}</button>
+      ${row(href({ v: 'notes' }), 'bell', 'Входящие', 'blue', unread)}</div>
+    ${group('Имущество', 'blue', [row(href({ v: 'trips', f: 'real' }), 'home', 'Недвижимое', 'blue', left('real')), row(href({ v: 'trips', f: 'vehicle' }), 'vehicle', 'Транспорт', 'indigo', left('vehicle')), row(href({ v: 'trips', f: 'inv' }), 'mech', 'Оборудование', 'orange', left('inv'))])}
+    ${group('Работа', 'green', [row(href({ v: 'report' }), 'report', 'Отчёт дня', 'green'), row(href({ v: 'cad' }), 'doc', 'Запросы документов', 'amber', waitingCad(p)), row(href({ v: 'stats' }), 'stats', 'Статистика', 'blue'), row(href({ v: 'instr' }), 'book', 'Инструкции', 'indigo')])}
+    <div class="mlx-version">E-state · макет</div></div></div>`;
 }
+// «Заметки» — раздел системы; в макете осмотров своих заметок по карточкам нет.
+const viewRemarks = (unread) => `${head(topHTML({ title: 'Заметки', more: true, inbox: href({ v: 'notes' }), unread }))}<section class="mwork">${emptyHTML('Невыполненных заметок нет', '<small>всё разобрано</small>')}</section>`;
 
-function viewNotes(items, from) {
-  return `${listBack(from, 'today')}
-    ${top('Входящие')}
-    <div class="om-list">${items.length ? items.map((n) => `<a class="om-card om-note${n.unread ? ' new' : ''}" href="${n.objectId ? href({ v: 'obj', id: n.objectId }) : href({ v: 'notes' })}">
-      <span class="om-note-head"><b>${esc(n.label)}</b><time>${esc(shortDate(String(n.at).slice(0, 10)))}</time></span>
-      <span>${esc(n.text)}</span></a>`).join('') : '<div class="om-card om-empty">Уведомлений за две недели нет</div>'}</div>`;
+function viewNotes(items) {
+  return `${back(href({ v: 'menu' }), 'Меню')}<h1 class="ps-big">Входящие</h1>
+    ${items.length ? groupHTML(items.map((n) => `<a class="ps-r om-note${n.unread ? ' new' : ''}" href="${n.objectId ? href({ v: 'obj', id: n.objectId }) : href({ v: 'notes' })}"><span class="ps-tx"><b>${esc(n.label)}</b><small>${esc(n.text)}</small></span><span class="ps-day">${esc(shortDate(String(n.at).slice(0, 10)))}</span></a>`).join('')) : emptyHTML('Уведомлений за две недели нет')}`;
 }
 
 // Объект: шапка, назначение, место (карта, маршрут, контакт), документы для выезда, состав.
+const cardTabs = (items, at, label) => tabBarHTML(items, at, { card: true, label });
+const MORE_TAB = { key: 'more', label: 'Ещё', icon: 'more', sheet: 'card' };
+const pc = (body, seg, kind = 'oc') => `<div class="pc pc-${kind} inspector-card" data-pc="${kind}" data-seg="${seg}">${body}</div>`;
+// Доля осмотра объекта: заполненные поля всех ОИ.
+function objProgress(o) {
+  return [...(o.ois || []).map((x) => x.id), ...compOi(o).map((f) => f.id)].map((id) => { const c = oiCtx(o, id); return c ? progressOf(c) : null; }).filter(Boolean)
+    .reduce((a, p) => ({ total: a.total + p.total, filled: a.filled + p.filled }), { total: 0, filled: 0 });
+}
 function viewObj(o, q, ui) {
-  if (!o) return `${back(href({ v: 'trips' }), 'Выезды')}<div class="om-card om-empty">Объект не назначен или снят</div>`;
-  const tab = q.tab === 'docs' ? 'docs' : 'task';
+  if (!o) return `${back(href({ v: 'trips' }), 'Выезды')}${emptyHTML('Объект не назначен или снят')}`;
+  const tab = ['docs', 'photo'].includes(q.tab) ? q.tab : 'task';
   const rec = loadTask(o.typeId, o.ocId) || {};
-  const head = `${back(href({ v: 'trips', f: q.f }), 'Выезды')}
-    <p class="om-kicker">${esc(o.typeLabel)}</p>
-    <h1 class="om-title">${esc(o.title)}</h1>
-    ${o.ts && o.ts !== o.title ? `<p class="om-obj-ts om-obj-ts-lg">${esc(o.ts)}</p>` : ''}
-    <div class="om-idrow">${o.eni ? `<button type="button" class="om-eni" data-copy="${esc(o.eni)}" title="Скопировать ЕНИ">${esc(fmtEni(o.eni) || o.eni)} ${ico('copy', 14)}</button>` : ''}${chip(o)}</div>`;
-  const body = tab === 'docs' ? docsBlock(o) : taskBlock(o, rec, ui);
-  const tabs = [['task', 'task', 'Задача'], ['docs', 'docs', 'Документы']];
-  return `${head}${body}
-    <nav class="om-bnav om-objtabs" aria-label="Разделы объекта">${tabs.map(([k, icon, label]) => `<a class="om-btab${tab === k ? ' on' : ''}" href="${href({ v: 'obj', id: o.id, tab: k === 'task' ? '' : k, f: q.f })}" aria-current="${tab === k}">${ico(icon, 22)}<span>${label}${k === 'docs' && o.docs.length ? ` <b>${o.docs.length}</b>` : ''}</span></a>`).join('')}</nav>`;
+  const f = tripText(o);
+  const to = (k) => href({ v: 'obj', id: o.id, tab: k, f: q.f });
+  const shots = (resultsOf(o.typeId, o.ocId).photos || []).filter((p) => !p.deleted && p.dataUrl).length;
+  const photo = photoState(o, q);
+  ui.tabs = cardTabs([{ key: 'task', label: 'Задача', icon: 'task', href: to('') },
+    ...((o.ois || []).length ? [{ key: 'photo', label: 'Фото', icon: 'photo', href: to('photo'), html: tab === 'photo' && photo.can ? shutterHTML(photo.input('capture="environment"')) : '' }] : []),
+    { key: 'docs', label: 'Документы', icon: 'doc', href: to('docs') }, MORE_TAB], tab, 'Разделы объекта');
+  if (tab === 'docs') return pc(`${back(to(''), 'Задача')}<h1 class="ps-big">Документы</h1><p class="ps-sub">${esc(o.title)}</p><div class="pc-pane"><div class="pc-task iv-doc-tools">${scanBlock(o, '', ui)}${askBlock(o)}${docsBlock(o)}</div></div>`, 'docs');
+  if (tab === 'photo') return pc(`${back(to(''), 'Задача')}<h1 class="ps-big">Фото</h1><p class="ps-sub">${shots} фото · ${esc(o.title)}</p><div class="pc-pane">${photoGrid(o, photo.items)}</div>${photo.dock((x) => href({ ...q, ...x }))}`, 'photo');
+  const p = objProgress(o);
+  const part = p.total ? p.filled / p.total : 0;
+  return pc(`${back(href({ v: 'trips', f: q.f }), 'Выезды')}
+    <header class="pc-sum pc-hero pc-hero2"><div class="pc-kicker">${esc(o.typeLabel)}</div>
+      <div class="pc-titlerow"><h2 class="pc-title">${esc(f.title)}</h2>${p.total ? `<span class="ps-stage pc-stage" role="img" aria-label="Заполнено ${p.filled} из ${p.total}" style="--ring:var(--tone-${stateOf(o).tone})">${ringHTML(p.filled, p.total)}<b>${Math.round(part * 100)}%</b></span>` : ''}</div>
+      <div class="pc-idrow pc-ref">${o.eni ? `<button type="button" class="pc-eni-line" data-copy="${esc(o.eni)}" title="Скопировать ЕНИ">${esc(fmtEni(o.eni) || o.eni)}${icon('copy', 14)}</button>` : ''}<span>${esc(o.entity === 'real' ? splitAddress(o.title).place : o.address || '')}</span></div>
+      <div class="pc-idrow">${chip(o)}</div></header>
+    <div class="pc-pane"><div class="pc-task">${taskBlock(o, rec, ui)}</div></div>`, 'general');
 }
 
 // Оператор ЦОД карточки ОЦ — в сведениях выезда, под «Назначил»: ФИО, телефон и почта из профиля сотрудника, касание —
 // звонок или письмо (пользователь 19.11.2026: «В карточках ОЦ должны быть ФИО и контактная информация оператора ЦОД»;
 // 20.11.2026: «контакты сотрудника цод сюда вынеси, а контакты учреждений на место верни»).
-const codFact = (c) => (c ? `<div class="om-cod"><small>Оператор ЦОД</small><b>${esc(c.name)}</b>
-  ${c.phone ? `<a class="om-cod-ct" href="tel:${esc(telOf(c.phone))}">${ico('phone', 16)}${esc(c.phone)}</a>` : ''}
-  ${c.email ? `<a class="om-cod-ct" href="mailto:${esc(c.email)}">${ico('mail', 16)}${esc(c.email)}</a>` : ''}</div>` : '');
 
 // Карточки «Документы для выезда» на вкладке «Задача» нет — документы открываются вкладкой «Документы» внизу экрана
 // (пользователь 20.11.2026: «вот это зачем тут если оно ниже дублируется»).
 function taskBlock(o, rec, ui = {}) {
-  const facts = [
-    o.address && o.institution ? ['Учреждение', o.institution] : null,
-    o.early ? ['Направление', 'Досрочно'] : null,
-    ...(o.facts || []).map((f) => [f.label, f.value]),
-    o.plannedAt ? ['Выезд', shortDate(o.plannedAt)] : null,
-    o.deadline ? ['Срок', shortDate(o.deadline)] : null,
-    o.by ? ['Назначил', o.by] : null,
-  ].filter(Boolean);
+  const ro = o.state === 'done' || o.removed;
   const returned = (o.returned || []).map((r) => `<p class="om-warn"><b>На доосмотр</b>${r.reason ? ' — ' + esc(r.reason) : ''}</p>`).join('');
   const facade = facadeOf(o);
+  const route = routeHref(o);
+  const shots = (resultsOf(o.typeId, o.ocId).photos || []).filter((p) => !p.deleted && p.dataUrl).length;
+  const comp = compBlock(o, facade, ui);
+  const place = (rec.geo && rec.geo.extent) || o.lat != null;
+  const facts = [o.early ? pairHTML('Направление', 'Досрочно') : '', o.plannedAt ? pairHTML('Выезд', tripDate(o.plannedAt)) : pairHTML('Выезд', 'день не выбран'), o.deadline ? pairHTML('Срок', shortDate(o.deadline)) : '',
+    ...(o.facts || []).map((f) => pairHTML(f.label, f.value, String(f.value).length > 24))].filter(Boolean);
   return `${returned}
-    ${facts.length || o.note || o.cod ? `<section class="om-card om-facts">${facts.map(([l, v]) => `<div><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join('')}
-      ${codFact(o.cod)}
-      ${o.note ? `<div><small>Задание</small><b class="om-pre">${esc(o.note)}</b></div>` : ''}</section>` : ''}
-    <section class="om-card om-place">
-      ${o.address && o.address !== o.title ? `<p class="om-place-addr">${esc(o.address)}</p>` : ''}
-      ${(rec.geo && rec.geo.extent) || o.lat != null || o.eni
+    ${headHTML(ro ? 'Состав' : 'Осталось снять')}
+    <div class="ps-line">${comp.rows}
+      ${(o.ois || []).length ? `<a class="ps-r" href="${href({ v: 'obj', id: o.id, tab: 'photo' })}">${nodeHTML(icon('camera'), shots ? 'ok' : '')}<span class="ps-tx"><b>Фото</b><small>фасад и общий вид с улицы</small></span><span class="ps-v">${shots || ''}</span>${CHEV}</a>` : ''}
+      ${ro ? '' : `<button type="button" class="ps-r" data-finish-ask>${nodeHTML(icon('flag'))}<span class="ps-tx"><b>Сдать осмотр</b></span>${CHEV}</button>`}</div>
+    ${comp.form}
+    ${finishAsk(o, ui)}
+    ${(o.inventories || []).length ? `${headHTML('Описи', o.inventories.length)}<div class="ps-gl">${o.inventories.map((x) => invRow(o, x)).join('')}</div>` : ''}
+    ${headHTML('Выезд')}<div class="ps-gl flat pc-task-kv" data-iv-state="${esc(stateOf(o).word)}">${facts.join('')}${o.note ? pairHTML('Задание', o.note, true) : ''}
+      ${route ? `<a class="ps-r pc-route" href="${esc(route)}"${route.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span class="ps-tx"><b>Маршрут</b></span>${CHEV}</a>` : ''}</div>
+    ${o.typeId === INV_TYPE ? '' : `${headHTML('Участок')}<div class="ps-gl om-place">${place || o.eni
     // Есть ЕНИ — место под карту сразу: участок подтягивается по ЕНИ позже, экран не сдвигается.
-    ? `<div class="om-map" data-map>${(rec.geo && rec.geo.extent) || o.lat != null ? '' : '<span class="om-map-wait">Участок подтягивается по ЕНИ…</span>'}</div>`
-    // Поездка по описи без объекта (data.js taskRec) — места нет по смыслу, строка о нём не нужна.
-    : o.typeId === INV_TYPE ? '' : '<p class="om-muted">Места на карте нет: у объекта нет ЕНИ участка и координат.</p>'}
-      ${parcelBlock(o)}
-      <div class="om-place-act">${routeBtn(o, true)}</div>
-      ${contactsBlock(o, ui)}
-    </section>
+    ? `<div class="om-map" data-map>${place ? '' : '<span class="om-map-wait">Участок подтягивается по ЕНИ…</span>'}</div>` : '<div class="ps-r"><span class="ps-tx"><b>Места на карте нет</b><small>у объекта нет ЕНИ участка и координат</small></span></div>'}${parcelBlock(o)}</div>`}
+    ${contactsBlock(o, ui)}
     ${askBlock(o)}
-    ${scanBlock(o, '', ui)}
-    ${compBlock(o, facade, ui)}
-    ${foundBlock(o)}
-    ${carsBlock(o)}
-    ${(o.inventories || []).length ? `<section class="om-card om-comp"><h2 class="om-card-h">Описи</h2>${o.inventories.map((x) => invRow(o, x)).join('')}</section>` : ''}
+    ${foundBlock(o, ui)}
+    ${o.institution ? `<details class="ps-gl pc-objf"><summary class="ps-r"><span class="ps-tx"><b>Объект</b></span>${CHEV}</summary>${o.head ? pairHTML('Учреждение', o.institution, true) : pairHTML('Учреждение', o.institution, true)}${o.address && o.address !== o.title ? pairHTML('Адрес', o.address, true) : ''}</details>` : ''}
     ${finishBlock(o, ui)}`;
 }
 
@@ -634,15 +683,14 @@ function askBlock(o) {
   if (!list.length) return '';
   const ro = o.state === 'done' || o.removed;
   const wait = list.filter(({ x }) => !cadGot(x) && x.result !== 'missing').length;
-  return `<section class="om-card om-comp om-site om-t-violet" id="om-site"><h2 class="om-card-h">Запросить документы${wait ? ` <b class="om-badge-n">${wait}</b>` : ''}</h2>
-    ${list.map(({ r, x }) => {
+  return `<section id="om-site">${headHTML('Запросить документы', wait || '')}<div class="ps-gl">${list.map(({ r, x }) => {
     const got = cadGot(x);
-    const state = got ? ['Получен на месте', 'green'] : x.review && x.review.state === 'returned' ? ['Возвращён ЦОД', 'amber'] : x.result ? [cadResultLabel(x.result), 'amber'] : ['Ждёт', 'blue'];
-    return `<div class="om-site-row" data-ask-row="${esc(x.id)}"><div class="om-oi"><span class="om-sq om-t-violet">${ico('docs', 18)}</span>
-      <span class="om-row-tx"><b>${esc(x.doc || 'Документ')}</b>${x.eni ? `<small>${esc(fmtEni(x.eni) || x.eni)}</small>` : ''}${x.answer && !got ? `<small class="om-site-note">${esc(x.answer)}</small>` : ''}</span>
-      <span class="om-chip om-t-${state[1]}">${esc(state[0])}</span></div>
-      ${got || ro ? '' : `<label class="om-btn om-site-btn">${ico('camera', 18)}Получен — скан или фото<input type="file" accept="image/*,application/pdf" capture="environment" hidden data-ask-file="${esc(r.id)}|${esc(x.id)}"></label>`}</div>`;
-  }).join('')}</section>`;
+    const state = got ? ['Получен на месте', 'green'] : x.review && x.review.state === 'returned' ? ['Возвращён ЦОД', 'amber'] : x.result ? [cadResultLabel(x.result), 'amber'] : ['Ждёт ответа', 'blue'];
+    const can = !got && !ro;
+    const inner = `${tileHTML('doc', 'violet')}<span class="ps-tx"><b>${esc(x.doc || 'Документ')}</b>${x.eni ? `<small class="ps-id">${esc(fmtEni(x.eni) || x.eni)}</small>` : ''}${x.answer && !got ? `<small>${esc(x.answer)}</small>` : ''}<small class="iv-${state[1]}">${esc(state[0])}</small></span>`;
+    return can ? `<label class="ps-r iv-doc" data-ask-row="${esc(x.id)}">${inner}<span class="om-snap">${icon('camera', 20)}</span><input type="file" accept="image/*,application/pdf" capture="environment" class="om-file-in" aria-label="Получен — скан или фото: ${esc(x.doc || 'документ')}" data-ask-file="${esc(r.id)}|${esc(x.id)}"></label>`
+      : `<div class="ps-r iv-doc" data-ask-row="${esc(x.id)}">${inner}</div>`;
+  }).join('')}</div>${ro ? '' : '<p class="ps-note">Нашли документ — нажмите на строку и снимите его</p>'}</section>`;
 }
 
 // --- «Документы на месте»: скан, который осмотрщик сделал сам, без запроса ------------------------------------------
@@ -663,29 +711,29 @@ function scanState(sc) {
   if (r.state === 'rejected') return ['Отклонён ЦОД', 'red', r.reason || ''];
   return ['Ждёт ЦОД', 'blue', ''];
 }
-function scanBlock(o, oiId = '', ui = {}) {
-  if (!o || o.entity === 'inventory') return '';
+function scanBlock(o, oiId = '', ui = {}, tail = '') {
+  if (!o || o.entity === 'inventory') return tail ? groupHTML(tail) : '';
   const ro = o.state === 'done' || !!o.removed;
   const label = (id) => { const x = id ? (o.ois || []).find((y) => y.id === id) : null; return x ? oiName(x) : ''; };
   const list = (resultsOf(o.typeId, o.ocId).scans || []).filter((sc) => !sc.inv && !sc.deletedByInspector && (!oiId || sc.oiId === oiId));
-  if (ro && !list.length) return '';
+  if (ro && !list.length && !tail) return '';
   const me = session.state.person;
-  return `<section class="om-card om-comp om-site om-scans om-t-blue" id="om-scans" aria-label="Документы на месте"><h2 class="om-card-h">Документы на месте${list.length ? ` <b class="om-badge-n">${list.length}</b>` : ''}</h2>
-    ${list.map((sc) => {
+  const rows = list.map((sc) => {
     const [st, tone, why] = scanState(sc);
-    const wait = st === 'Ждёт ЦОД';
-    const mine = (sc.by || '') === me && wait && !ro;
+    const mine = (sc.by || '') === me && st === 'Ждёт ЦОД' && !ro;
     const sub = [`${sc.pages.length} стр.`, [sc.by, whenOf(sc.at)].filter(Boolean).join(', '), !oiId ? label(sc.oiId) : ''].filter(Boolean).join(' · ');
     const del = ui.scanDel === sc.id;
-    return `<div class="om-site-row" data-scan-row="${esc(sc.id)}"><div class="om-oi"><span class="om-sq om-t-blue">${ico('docs', 18)}</span>
-      <span class="om-row-tx">${mine ? `<input class="om-input om-scan-t" data-scan-title="${esc(sc.id)}" value="${esc(sc.title === 'Документ с осмотра' ? '' : sc.title || '')}" placeholder="Документ с осмотра" maxlength="120" aria-label="Название документа">`
-    : `<b>${esc(sc.title || 'Документ с осмотра')}</b>`}<small>${esc(sub)}</small>${why ? `<small class="om-site-note">${esc(why)}</small>` : ''}</span>
-      <span class="om-chip om-t-${tone}">${esc(st)}</span></div>
-      ${sc.retake && !ro ? `<label class="om-btn om-site-btn">${ico('camera', 18)}Переснять<input type="file" accept="image/*,application/pdf" capture="environment" multiple hidden data-scan-retake="${esc(sc.id)}"></label>` : ''}
-      ${mine ? (del ? `<div class="om-shoot-act om-scan-del"><button type="button" class="om-btn om-btn-danger" data-scan-del-yes="${esc(sc.id)}">Убрать скан</button><button type="button" class="om-btn" data-scan-del-no>Оставить</button></div>`
-    : `<button type="button" class="om-btn om-site-btn om-scan-delbtn" data-scan-del="${esc(sc.id)}">${ico('trash', 18)}Убрать</button>`) : ''}</div>`;
-  }).join('')}
-    ${ro ? '' : `<label class="om-btn om-site-btn om-scan-add">${ico('camera', 18)}Отсканировать документ<input type="file" accept="image/*,application/pdf" capture="environment" multiple hidden data-scan-add="${esc(oiId)}"></label>`}</section>`;
+    return `<div class="ps-r iv-doc" data-scan-row="${esc(sc.id)}">${tileHTML('doc', 'blue')}
+      <span class="ps-tx">${mine ? `<input class="om-inline" data-scan-title="${esc(sc.id)}" value="${esc(sc.title === 'Документ с осмотра' ? '' : sc.title || '')}" placeholder="Документ с осмотра" maxlength="120" aria-label="Название документа">`
+    : `<b>${esc(sc.title || 'Документ с осмотра')}</b>`}<small>${esc(sub)}</small>${why ? `<small>${esc(why)}</small>` : ''}<small class="iv-${tone === 'red' ? 'rose' : tone}">${esc(st)}</small></span>
+      ${sc.retake && !ro ? `<label class="om-snap" aria-label="Переснять">${icon('camera', 20)}<input type="file" accept="image/*,application/pdf" capture="environment" multiple class="om-file-in" aria-label="Переснять: ${esc(sc.title || 'документ')}" data-scan-retake="${esc(sc.id)}"></label>` : ''}
+      ${mine && !del ? `<button type="button" class="om-snap" data-scan-del="${esc(sc.id)}" aria-label="Убрать скан">${icon('trash', 20)}</button>` : ''}</div>
+      ${mine && del ? `<div class="om-acts"><button type="button" class="btn om-danger" data-scan-del-yes="${esc(sc.id)}">Убрать скан</button><button type="button" class="btn" data-scan-del-no>Оставить</button></div>` : ''}`;
+  }).join('');
+  const shot = `<input type="file" accept="image/*,application/pdf" capture="environment" multiple class="om-file-in" aria-label="Отсканировать документ" data-scan-add="${esc(oiId)}">`;
+  if (!tail && !oiId) return `<section id="om-scans" aria-label="Документы на месте">${ro ? '' : `<label class="btn btn-primary">${icon('camera')}Отсканировать документ${shot}</label>`}${rows ? `${headHTML('Документы на месте', list.length)}<div class="ps-gl">${rows}</div>` : ''}</section>`;
+  return `<section id="om-scans" aria-label="Документы на месте">${headHTML(tail ? 'Нашли на месте' : 'Документы на месте', list.length || '')}<div class="ps-gl">${rows}
+    ${ro ? '' : actRowHTML({ name: 'camera', title: 'Отсканировать документ', input: `<input type="file" accept="image/*,application/pdf" capture="environment" multiple class="om-file-in" aria-label="Отсканировать документ" data-scan-add="${esc(oiId)}">` })}${tail}</div></section>`;
 }
 
 // Контакты на месте: из учреждения и объекта (заранее) и добавленные осмотрщиком на месте (как в приложении
@@ -695,34 +743,35 @@ function scanBlock(o, oiId = '', ui = {}) {
 // временем; в контакты учреждения или объекта их переносит тот, кто разбирает осмотр.
 const telOf = (ph) => String(ph || '').replace(/[^\d+]/g, '');
 function contactLine(c, del = '') {
-  return `<div class="om-contact"><span class="om-row-tx"><b>${esc(c.name || 'Контакт')}</b>${c.role || c.from ? `<small>${esc([c.role, c.from].filter(Boolean).join(' · '))}</small>` : ''}${c.note ? `<small>${esc(c.note)}</small>` : ''}</span>
-    ${c.email ? `<a class="om-icon om-icon-sm" href="mailto:${esc(c.email)}" aria-label="Письмо: ${esc(c.email)}" title="${esc(c.email)}">${ico('mail', 18)}</a>` : ''}
-    ${c.phone ? `<a class="om-icon om-icon-sm" href="tel:${esc(telOf(c.phone))}" aria-label="Позвонить: ${esc(c.phone)}" title="${esc(c.phone)}">${ico('phone', 18)}</a>` : ''}
-    ${del ? `<button type="button" class="om-icon om-icon-sm" data-ct-del="${esc(del)}" aria-label="Убрать контакт ${esc(c.name || c.phone)}" title="Убрать">${ico('trash', 18)}</button>` : ''}</div>`;
+  return `<div class="ps-r"><span class="ps-tx"><b>${esc(c.name || 'Контакт')}</b>${c.role || c.from ? `<small>${esc([c.role, c.from].filter(Boolean).join(' · '))}</small>` : ''}${c.note ? `<small>${esc(c.note)}</small>` : ''}</span>
+    <span class="iv-ics">${c.email ? `<a class="iv-ic" href="mailto:${esc(c.email)}" aria-label="Письмо: ${esc(c.email)}" title="${esc(c.email)}">${icon('mail')}</a>` : ''}
+    ${c.phone ? `<a class="iv-ic" href="tel:${esc(telOf(c.phone))}" aria-label="Позвонить: ${esc(c.phone)}" title="${esc(c.phone)}">${icon('phone')}</a>` : ''}
+    ${del ? `<button type="button" class="iv-ic" data-ct-del="${esc(del)}" aria-label="Убрать контакт ${esc(c.name || c.phone)}" title="Убрать">${icon('trash')}</button>` : ''}</span></div>`;
 }
 const myContacts = (o) => (resultsOf(o.typeId, o.ocId).contacts || []).filter((c) => !c.deleted);
+const inField = (id, label, attrs, req = false) => `<div class="iv-field"><label for="${id}">${esc(label)}${req ? ' <span class="iv-req">*</span>' : ''}</label><div class="iv-in"><input id="${id}" ${attrs}></div></div>`;
 function contactsBlock(o, ui = {}) {
   const pre = o.contacts || [];
   const mine = myContacts(o);
   const ro = !!o.removed || (o.state === 'done' && !(o.returned || []).length);
   const pick = typeof navigator !== 'undefined' && navigator.contacts && navigator.contacts.select;
-  return `<div class="om-contacts"><span class="om-cap">Контакты</span>
+  const people = [o.by ? contactLine({ name: o.by, role: 'назначил · регионал' }) : '', o.cod ? contactLine({ ...o.cod, role: 'оператор ЦОД' }) : ''].join('');
+  return `${headHTML('Люди')}<div class="ps-gl">${people}
     ${pre.slice(0, 4).map((c) => contactLine(c)).join('')}
-    ${pre.length > 4 ? `<details class="om-ct-more"><summary>Ещё ${pre.length - 4}</summary>${pre.slice(4).map((c) => contactLine(c)).join('')}</details>` : ''}
-    ${mine.length ? `<span class="om-cap om-cap-sub">Добавлены на месте</span>${mine.map((c) => contactLine(c, ro ? '' : c.id)).join('')}` : ''}
-    ${!pre.length && !mine.length ? '<p class="om-muted">Контактов нет</p>' : ''}
-    ${ro ? '' : `<details class="om-ct-add"${ui.contactOpen ? ' open' : ''}><summary>Добавить контакт</summary>
-      <form class="om-ct-form" data-ct-add novalidate>
-        ${pick ? '<button type="button" class="om-btn" data-ct-pick>Из телефонной книги</button>' : ''}
-        <label class="om-flabel" for="om-ct-name">ФИО</label><input class="om-input" id="om-ct-name" name="name" autocomplete="off" maxlength="120">
-        <label class="om-flabel" for="om-ct-role">Должность</label><input class="om-input" id="om-ct-role" name="role" autocomplete="off" maxlength="120">
-        <label class="om-flabel" for="om-ct-phone">Телефон</label><input class="om-input" id="om-ct-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" maxlength="40">
-        <label class="om-flabel" for="om-ct-email">Почта</label><input class="om-input" id="om-ct-email" name="email" type="email" autocomplete="off" maxlength="120">
-        <label class="om-flabel" for="om-ct-note">Заметка</label><input class="om-input" id="om-ct-note" name="note" autocomplete="off" maxlength="200">
-        <p class="om-hint om-hint-diff" data-ct-err hidden></p>
-        <button class="om-btn om-btn-primary" type="submit">Сохранить контакт</button>
-      </form></details>`}
-  </div>`;
+    ${pre.length > 4 ? `<details class="om-more"><summary class="ps-r"><span class="ps-tx"><b>Ещё ${pre.length - 4}</b></span>${CHEV}</summary>${pre.slice(4).map((c) => contactLine(c)).join('')}</details>` : ''}
+    ${mine.map((c) => contactLine({ ...c, role: [c.role, 'добавлен на месте'].filter(Boolean).join(' · ') }, ro ? '' : c.id)).join('')}
+    ${!people && !pre.length && !mine.length && ro ? '<div class="ps-r"><span class="ps-tx"><b>Контактов нет</b></span></div>' : ''}
+    ${ro ? '' : `<details class="om-more om-ct-add"${ui.contactOpen ? ' open' : ''}><summary class="ps-r iv-act"><span class="ps-sq" aria-hidden="true">${icon('plus')}</span><span class="ps-tx"><b>Добавить контакт</b></span></summary>
+      <form data-ct-add novalidate>
+        ${pick ? '<div class="om-acts"><button type="button" class="btn" data-ct-pick>Из телефонной книги</button></div>' : ''}
+        ${inField('om-ct-name', 'ФИО', 'name="name" autocomplete="off" maxlength="120"')}
+        ${inField('om-ct-role', 'Должность', 'name="role" autocomplete="off" maxlength="120"')}
+        ${inField('om-ct-phone', 'Телефон', 'name="phone" type="tel" inputmode="tel" autocomplete="off" maxlength="40"')}
+        ${inField('om-ct-email', 'Почта', 'name="email" type="email" autocomplete="off" maxlength="120"')}
+        ${inField('om-ct-note', 'Заметка', 'name="note" autocomplete="off" maxlength="200"')}
+        <p class="om-warn" data-ct-err hidden></p>
+        <div class="om-acts"><button class="btn btn-primary" type="submit">Сохранить контакт</button></div>
+      </form></details>`}</div>`;
 }
 
 // Сведения участка по Кадастру — свёрнутым блоком: строка на месте сразу, сведения
@@ -731,8 +780,8 @@ function parcelBlock(o) {
   // Строки — { label, value } (kernel/cadastreTip.js, parcelRows), пустые уже отброшены.
   const rows = (o.parcel || []).filter((r) => r && r.value);
   if (!rows.length && !o.eni) return '';
-  return `<details class="om-parcel"><summary>Участок по Кадастру${rows.length ? '' : ' <small>сведений пока нет</small>'}</summary>
-    ${rows.length ? `<dl class="om-dl">${rows.map((r) => `<dt>${esc(r.label)}</dt><dd>${esc(r.value)}</dd>`).join('')}</dl>` : ''}</details>`;
+  return `<details class="om-parcel om-more"><summary class="ps-r"><span class="ps-tx"><b>Участок по Кадастру</b>${rows.length ? '' : '<small>сведений пока нет</small>'}</span>${CHEV}</summary>
+    ${rows.map((r) => pairHTML(r.label, r.value, String(r.value).length > 24)).join('')}</details>`;
 }
 
 // Подпись ОИ без повтора («Квартира · Квартира» — вид и наименование совпали);
@@ -741,8 +790,10 @@ const oiName = (x0) => [...new Set(String(x0.label || '').split(' · '))].join('
 function oiHead(x0, size = '') {
   const label = oiName(x0);
   const m = /^Литера\s+(\S+)/.exec(label);
+  const kind = x0.kind === 'land' ? 'land' : x0.kind === 'vehicle' ? 'vehicle' : 'estate';
+  const cls = size ? 'pc-lhero-lb' : 'ps-lb';
   return {
-    sq: m ? `<span class="om-sq om-t-blue ${size}">${esc(m[1])}</span>` : `<span class="om-sq om-t-teal ${size}">${ico(x0.kind === 'land' ? 'layers' : x0.kind === 'vehicle' ? 'vehicle' : 'real', 18)}</span>`,
+    sq: m ? letterHTML(m[1], cls) : `<span class="${cls}" data-item-color="${kind === 'land' ? 'land' : kind === 'vehicle' ? 'vehicle' : 'other'}">${icon(kind, size ? 28 : 18)}</span>`,
     name: m ? (label.replace(/^Литера\s+\S+\s*·?\s*/, '') || label) : label,
     letter: m ? m[1] : '',
     sub: [x0.oiType && !label.startsWith(x0.oiType) ? x0.oiType : '', x0.eni ? fmtEni(x0.eni) || x0.eni : ''].filter(Boolean).join(' · '),
@@ -754,10 +805,10 @@ function oiRow(o, x, photo) {
   const h = oiHead(x);
   const ctx = oiCtx(o, x.id);
   const p = ctx ? progressOf(ctx) : null;
-  const sub = [h.sub, x.review === 'returned' ? 'на доосмотр' + (x.reason ? ': ' + x.reason : '') : ''].filter(Boolean).join(' · ');
-  const prog = p && p.total ? `<small class="om-prog${p.requiredLeft ? ' om-prog-req' : ''}">${progressText(p)}</small>` : '';
-  return `<a class="om-oi om-oi-link" href="${href({ v: 'oi', id: o.id, oi: x.id })}">${h.sq}<span class="om-row-tx"><b>${esc(h.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${prog}</span>
-    ${photo ? `<img class="om-facade" src="${esc(photo.dataUrl)}" alt="Фасад с прошлого осмотра" title="Фасад с прошлого осмотра${photo.at ? ', ' + esc(String(photo.at).slice(0, 10)) : ''}" loading="lazy">` : ''}${ico('chev', 18)}</a>`;
+  const facts = [ctx && ctx.photos ? `${ctx.photos} фото` : '<i>нет фото</i>', p && p.total ? `заполнено ${p.filled} из ${p.total}` : '', p && p.requiredLeft ? `<i>обязательных: ${p.requiredLeft}</i>` : ''].filter(Boolean).join(' · ');
+  const ring = p && p.total ? ringHTML(p.filled, p.total, p.requiredLeft ? 'amber' : p.filled === p.total ? 'green' : 'blue') : '';
+  return `<a class="ps-r" data-pc-oi="${esc(x.id)}" href="${href({ v: 'oi', id: o.id, oi: x.id })}">${h.sq}<span class="ps-tx"><b>${esc(h.name)}</b><small>${facts}</small>${h.sub ? `<small>${esc(h.sub)}</small>` : ''}${x.review === 'returned' ? `<small class="iv-amber">на доосмотр${x.reason ? ': ' + esc(x.reason) : ''}</small>` : ''}</span>
+    ${photo ? `<img class="om-facade" src="${esc(photo.dataUrl)}" alt="Фасад с прошлого осмотра" title="Фасад с прошлого осмотра${photo.at ? ', ' + esc(String(photo.at).slice(0, 10)) : ''}" loading="lazy">` : ring}${CHEV}</a>`;
 }
 
 // --- осмотр ОИ: разделы и поля -------------------------------------------------------------------------
@@ -842,46 +893,53 @@ const shown = (v) => (Array.isArray(v) ? v.filter(Boolean).join(', ') : String(v
 // разделами («В комментарии не обязательно проваливаться»). Все разделы — одинаковыми нумерованными строками,
 // и из одного поля тоже (пользователь 16.11.2026 о полях вперемешку со строками: «В литерах каша. Надо бы это
 // причесать»); значение раздела — подписью строки. Подпись поля — над полем: длинные значения не обрезаются.
-function viewOi(o, q, opened, savedAt, ui = {}) {
+function viewOi(o, q, savedAt, ui = {}) {
   const ctx = o && oiCtx(o, q.oi);
-  if (!ctx) return `${back(o ? href({ v: 'obj', id: o.id }) : href({ v: 'trips' }), o ? o.title : 'Выезды')}<div class="om-card om-empty">Объект имущества не назначен</div>`;
-  const h = oiHead(ctx.row, 'om-sq-lg');
+  if (!ctx) return `${back(o ? href({ v: 'obj', id: o.id }) : href({ v: 'trips' }), o ? o.title : 'Выезды')}${emptyHTML('Объект имущества не назначен')}`;
+  const h = oiHead(ctx.row, 'lg');
   const p = progressOf(ctx);
+  const own = (x = {}) => href({ v: 'oi', id: o.id, oi: ctx.row.id, ...x });
+  const note = ctx.secs.find((x) => x.key === 'comments');
+  const secs = ctx.secs.filter((x) => x !== note && !x.fixed && visibleFields(x, ctx.values).length);
+  const sec = q.s && secs.find((x) => x.key === q.s);
+  const photo = photoState(o, { ...q, oi: ctx.row.id }, ctx);
+  const onPhoto = q.tab === 'photo';
+  ui.tabs = cardTabs([{ key: 'info', label: 'Сведения', icon: 'task', href: own() },
+    { key: 'photo', label: 'Фото', icon: 'photo', href: own({ tab: 'photo' }), html: onPhoto && photo.can ? shutterHTML(photo.input('capture="environment"')) : '' }, MORE_TAB], onPhoto ? 'photo' : 'info', 'Разделы объекта имущества');
+  const saved = `<span class="om-saved" role="status" aria-live="polite">${savedAt ? 'Сохранено ' + esc(savedAt) : 'сохраняется сразу'}</span>`;
+  const place = [h.letter ? 'Литера ' + h.letter : '', h.name].filter(Boolean).join(' · ');
+  if (sec) {
+    const req = visibleFields(sec, ctx.values).some((f) => f.req && f.req(ctx.values));
+    return pc(`${back(own(), place)}<h1 class="ps-big">${esc(sec.title)}</h1><p class="ps-sub">${esc(place)} · ${ctx.ro ? 'только просмотр' : saved}</p>
+      ${sec.key === 'nets' && ctx.oi.card === 'land' && soleLiter(o, ctx.rec) ? '<p class="ps-note">Литера на участке одна — значения переносятся и в неё</p>' : ''}
+      <div class="ps-gl flat">${visibleFields(sec, ctx.values).map((f) => fieldHTML(f, ctx)).join('')}</div>${req ? '<p class="ps-note">* — обязательно для сдачи осмотра</p>' : ''}`, 'general', 'oi pc-screen');
+  }
   const returned = (o.returned || []).filter((r) => r.oiIds.includes(ctx.row.id))
     .map((r) => `<p class="om-warn"><b>На доосмотр</b>${r.reason ? ' — ' + esc(r.reason) : ''}</p>`).join('');
-  const note = ctx.secs.find((s) => s.key === 'comments');
-  const secs = ctx.secs.filter((s) => s !== note && !s.fixed && visibleFields(s, ctx.values).length);
-  // Неизменяемые разделы (тип ОИ из состава) — плашкой под шапкой: строкой его не замечали (пользователь 18.11.2026:
-  // «сделай его более выделенным, я его даже сначала не заметил»).
-  const facts = ctx.secs.filter((s) => s.fixed).flatMap((s) => visibleFields(s, ctx.values))
+  // Неизменяемые разделы (тип ОИ из состава) — плашкой под шапкой: строкой его не замечали (18.11.2026).
+  const facts = ctx.secs.filter((x) => x.fixed).flatMap((x) => visibleFields(x, ctx.values))
     .map((f) => [f.label, shown(getValue(ctx.values, f.path || f.key))]).filter(([, v]) => v);
   const flat = ctx.oi.card === 'vehicle';
-  let n = 0;
-  const form = flat
-    ? (secs.length ? `<div class="om-form">${secs.flatMap((s) => visibleFields(s, ctx.values)).map((f) => fieldHTML(f, ctx)).join('')}</div>` : '')
-    : secs.map((s) => {
-      const i = n++;
-      const sp = secProgress(s, ctx);
-      const vals = visibleFields(s, ctx.values).map((f) => shown(getValue(ctx.values, f.path || f.key))).filter(Boolean);
-      // Номер — два состояния: раздел заполнен (зелёный) или нет (синий); нехватка обязательных — текстом.
-      const tone = sp.total && sp.filled === sp.total && !sp.requiredLeft ? 'om-t-green' : 'om-t-blue';
-      return `<details class="om-acc" data-sec="${esc(s.key)}"${opened.has(ctx.row.id + '|' + s.key) ? ' open' : ''}>
-        <summary class="om-row om-secrow"><span class="om-sq om-sq-sm ${tone}">${String(i + 1).padStart(2, '0')}</span>
-          <span class="om-row-tx"><b>${esc(s.title)}</b><small>${esc(vals.length ? vals.join(', ') : 'не заполнено')}</small>${sp.requiredLeft ? `<small class="om-prog-req">обязательных осталось ${sp.requiredLeft}</small>` : ''}</span>${ico('chev', 18)}</summary>
-        <div class="om-form">${s.key === 'nets' && ctx.oi.card === 'land' && soleLiter(o, ctx.rec) ? '<p class="om-hint">Литера на участке одна — значения переносятся и в неё</p>' : ''}${visibleFields(s, ctx.values).map((f) => fieldHTML(f, ctx)).join('')}</div></details>`;
-    }).join('');
-  const chipTone = p.requiredLeft ? 'om-t-amber' : p.filled === p.total ? 'om-t-green' : 'om-t-blue';
-  return `${back(href({ v: 'obj', id: o.id }), o.title)}
-    <div class="om-oihead">${h.sq}<div class="om-row-tx"><h1 class="om-title om-title-oi">${esc(h.name)}</h1>${h.sub ? `<small>${esc(h.sub)}</small>` : ''}</div></div>
-    ${facts.length ? `<dl class="om-oifacts om-t-blue">${facts.map(([l, v]) => `<div><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
-    <div class="om-idrow">${p.total ? `<span class="om-chip ${chipTone}" title="${esc(progressText(p))}">заполнено ${p.filled} из ${p.total}</span>` : ''}${ctx.ro ? '<span class="om-muted">Осмотр закончен — только просмотр</span>' : ''}<span class="om-saved" role="status" aria-live="polite">${savedAt ? 'Сохранено ' + esc(savedAt) : ''}</span></div>
-    ${returned}
-    ${instrHint(instrForPlace(ctx.oi.card === 'land' || ctx.oi.card === 'vehicle' ? ctx.oi.card : 'building', { objKind: getValue(ctx.values, 'objKind'), buildType: getValue(ctx.values, 'buildType') }, (o.ois || []).some((x) => x.id !== ctx.row.id && /жил/i.test(x.oiType || ''))))}
-    ${q.tab === 'photo' ? photosBlock(o, ctx, q) : `${form ? `<div class="om-group om-accs">${form}</div>` : note ? '' : '<div class="om-card om-empty">Полей осмотра у этого объекта нет — только снимки</div>'}
-      ${note ? `<div class="om-group om-form om-note-card">${note.fields.map((f) => fieldHTML(f, ctx)).join('')}</div>` : ''}
-      ${isDocHolderOi(ctx.oi) && !ctx.row.found ? scanBlock(o, ctx.row.id, ui) : ''}`}
-    ${ctx.row.found && !ctx.ro && q.tab !== 'photo' ? `<button type="button" class="om-btn om-btn-danger om-found-del" data-found-del="${esc(ctx.row.id)}">${ico('trash', 18)}${ctx.row.comp ? 'Убрать литеру' : 'Убрать выявленное строение'}</button>` : ''}
-    ${oiTabs(o, ctx, q)}`;
+  // Номер — два состояния: раздел заполнен (зелёный) или нет (синий); нехватка обязательных — текстом.
+  const form = flat ? (secs.length ? `<div class="ps-gl flat">${secs.flatMap((x) => visibleFields(x, ctx.values)).map((f) => fieldHTML(f, ctx)).join('')}</div>` : '')
+    : secs.length ? groupHTML(secs.map((x, i) => {
+      const sp = secProgress(x, ctx);
+      const vals = visibleFields(x, ctx.values).map((f) => shown(getValue(ctx.values, f.path || f.key))).filter(Boolean);
+      return rowHTML({ tile: numTileHTML(String(i + 1).padStart(2, '0'), sp.total && sp.filled === sp.total && !sp.requiredLeft ? 'green' : 'blue'), title: x.title, subs: [vals.join(', ') || 'не заполнено', sp.requiredLeft ? { text: `обязательных: ${sp.requiredLeft}`, cls: 'iv-amber' } : ''], href: own({ s: x.key }), data: `data-sec="${esc(x.key)}"` });
+    }).join('')) : note ? '' : emptyHTML('Полей осмотра у этого объекта нет', '<small>только снимки</small>');
+  if (onPhoto) return pc(`${back(own(), place)}<h1 class="ps-big">Фото</h1><p class="ps-sub">${ctx.photos} фото · ${esc(place)}</p><div class="pc-pane">${photoGrid(o, [ctx])}</div>${photo.dock((x) => href({ ...q, ...x }))}`, 'photo', 'oi');
+  return pc(`${back(href({ v: 'obj', id: o.id }), o.title)}
+    <header class="pc-sum pc-lhero">${h.sq}<div class="pc-lhero-tx"><h2 class="pc-title">${esc(h.name)}</h2><p class="pc-sub">${ctx.photos ? `${ctx.photos} фото` : 'нет фото'}</p></div></header>
+    ${h.sub ? `<div class="pc-idrow pc-lids">${ctx.row.eni ? `<span class="pc-eni-chip">${esc(fmtEni(ctx.row.eni) || ctx.row.eni)}</span>` : `<span class="ps-sub">${esc(h.sub)}</span>`}</div>` : ''}
+    <div class="iv-oi">${facts.map(([l, v]) => `<div class="iv-plate"><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join('')}
+      ${p.total ? `<div class="iv-prog">${ringHTML(p.filled, p.total, p.requiredLeft ? 'amber' : 'green')}<span>Заполнено ${p.filled} из ${p.total}${p.requiredLeft ? ` · <b class="iv-amber-t">обязательных: ${p.requiredLeft}</b>` : ''}</span></div>` : ''}
+      ${ctx.ro ? '<p class="ps-note">Осмотр закончен — только просмотр</p>' : ''}${returned}
+      ${instrHint(instrForPlace(ctx.oi.card === 'land' || ctx.oi.card === 'vehicle' ? ctx.oi.card : 'building', { objKind: getValue(ctx.values, 'objKind'), buildType: getValue(ctx.values, 'buildType') }, (o.ois || []).some((x) => x.id !== ctx.row.id && /жил/i.test(x.oiType || ''))))}
+      ${form}
+      ${note ? `${headHTML('Комментарий осмотрщика')}<div class="ps-gl">${note.fields.map((f) => fieldHTML({ ...f, bare: true, placeholder: f.placeholder || 'Что увидели на месте — коротко' }, ctx)).join('')}</div>` : ''}
+      ${isDocHolderOi(ctx.oi) && !ctx.row.found ? scanBlock(o, ctx.row.id, ui) : ''}
+      ${ctx.row.found && !ctx.ro ? `${headHTML('Другие действия')}<div class="ps-gl">${rowHTML({ tile: tileHTML('trash', 'rose'), title: ctx.row.comp ? 'Убрать литеру' : 'Убрать выявленное строение', attr: `data-found-del="${esc(ctx.row.id)}"` })}</div>` : ''}
+      ${flat ? `<p class="ps-note">${saved}</p>` : ''}</div>`, 'general', 'oi pc-oi-view');
 }
 
 // «Выявлено на месте»: строения, которых нет в составе, — списком и строкой добавления (вид и название).
@@ -893,31 +951,30 @@ function viewOi(o, q, opened, savedAt, ui = {}) {
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: добавленная литера лежит в «Результатах осмотра» (found, comp) и в карточку ОЦ не пишется;
 // станет ли она ОИ карточки сама или после проверки ЦОД — решение серверной версии (как и у «выявленного»).
 function compBlock(o, facade, ui = {}) {
-  const added = compOi(o);
-  const rows = [...(o.ois || []).map((x) => oiRow(o, x, facade[x.id])), ...added.map((f) => oiRow(o, foundRow(f), null))];
-  const can = o.entity === 'real' && o.typeId !== 'apartment' && o.state !== 'done' && !o.removed;
-  if (!rows.length && !can) return '';
-  const form = !can ? '' : ui.literOpen ? `<form class="om-found-add om-liter-add" data-liter>
-      <label class="om-flabel" for="om-liter-letter">Буква</label>
-      <input class="om-input om-liter-letter" id="om-liter-letter" name="letter" maxlength="6" required autocomplete="off" placeholder="Б" value="${esc(ui.literDraft.letter || '')}">
-      <label class="om-flabel" for="om-liter-name">Название</label>
-      <input class="om-input" id="om-liter-name" name="name" maxlength="80" placeholder="Например, склад" value="${esc(ui.literDraft.name || '')}">
+  const rows = [...(o.ois || []).map((x) => oiRow(o, x, facade[x.id])), ...compOi(o).map((f) => oiRow(o, foundRow(f), null))].join('');
+  const form = ui.literOpen ? `${headHTML('Новая литера')}<form class="ps-gl" data-liter>
+      ${inField('om-liter-letter', 'Буква', `name="letter" maxlength="6" required autocomplete="off" placeholder="Б" value="${esc(ui.literDraft.letter || '')}"`, true)}
+      ${inField('om-liter-name', 'Название', `name="name" maxlength="80" placeholder="Например, склад" value="${esc(ui.literDraft.name || '')}"`)}
       ${ui.literErr ? `<p class="om-warn" role="alert">${esc(ui.literErr)}</p>` : ''}
-      <div class="om-shoot-act"><button class="om-btn om-btn-primary" type="submit">Добавить</button><button class="om-btn" type="button" data-liter-cancel>Отмена</button></div></form>`
-    : `<button type="button" class="om-btn om-liter-btn" data-liter-open>${ico('plus', 18)}Добавить литеру</button>`;
-  return `<section class="om-card om-comp"><h2 class="om-card-h">Состав объекта</h2>${rows.join('')}${form}</section>`;
+      <div class="om-acts"><button class="btn btn-primary" type="submit">Добавить</button><button class="btn" type="button" data-liter-cancel>Отмена</button></div></form>` : '';
+  return { rows, form };
 }
 
-function foundBlock(o) {
-  if (o.entity !== 'real') return '';
-  const list = foundOi(o.typeId, o.ocId).filter((f) => !f.comp && !f.car);
+function foundBlock(o, ui = {}) {
+  const real = o.entity === 'real';
   const ro = !!o.removed || o.state === 'done';
-  return `<section class="om-card om-comp om-found"><h2 class="om-card-h">Выявлено на месте</h2>
-    ${list.map((f) => oiRow(o, foundRow(f), null)).join('')}
-    ${ro ? (list.length ? '' : '<p class="om-muted om-found-none">Не выявлено</p>') : `<form class="om-found-add" data-found>
-      <label class="om-flabel" for="om-found-name">Строение, которого нет в составе</label>
-      <input class="om-input" id="om-found-name" name="name" maxlength="80" required autocomplete="off" placeholder="Например, склад во дворе">
-      <button class="om-btn" type="submit">Добавить строение</button></form>`}</section>`;
+  const list = real ? foundOi(o.typeId, o.ocId).filter((f) => !f.comp && !f.car) : [];
+  const cars = carsOf(o);
+  // Поездка по описи без объекта — не недвижимость и не ТС: автомобиль не добавляется.
+  const canCar = !ro && o.typeId !== INV_TYPE && o.entity !== 'inventory';
+  const tail = `${list.map((f) => { const r = foundRow(f); return rowHTML({ tile: tileHTML('estate', 'teal'), title: oiHead(r).name, subs: ['строение, выявлено на месте'], href: href({ v: 'oi', id: o.id, oi: r.id }) }); }).join('')}
+    ${cars.map((f) => rowHTML({ tile: tileHTML('vehicle', 'violet'), title: carTitle(f), subs: ['автомобиль, выявлен на месте', f.unsaved ? { text: 'не сохранён', cls: 'iv-amber' } : ''], href: href({ v: 'car', id: o.id, car: f.id }) })).join('')}
+    ${real && !ro && o.typeId !== 'apartment' ? actRowHTML({ title: 'Добавить литеру', attr: 'data-liter-open' }) : ''}
+    ${real && !ro ? `<details class="om-more"><summary class="ps-r iv-act"><span class="ps-sq" aria-hidden="true">${icon('plus')}</span><span class="ps-tx"><b>Добавить строение</b></span></summary><form data-found>
+      ${inField('om-found-name', 'Строение, которого нет в составе', 'name="name" maxlength="80" required autocomplete="off" placeholder="Например, склад во дворе"')}
+      <div class="om-acts"><button class="btn btn-primary" type="submit">Добавить строение</button></div></form></details>` : ''}
+    ${canCar ? actRowHTML({ title: 'Добавить автомобиль', attr: 'data-car-add' }) : ''}`.trim();
+  return scanBlock(o, '', ui, tail);
 }
 
 // --- «Автомобили, выявленные на месте» ------------------------------------------------------------------------
@@ -936,16 +993,7 @@ function foundBlock(o) {
 const carsOf = (o) => (o.entity === 'real' || o.entity === 'vehicle' ? (resultsOf(o.typeId, o.ocId).found || []).filter((f) => f.car) : []);
 const carTitle = (f) => tsLine((f.vehicle || {}).f) || 'Автомобиль';
 const fullDate = (iso) => (iso && iso.length >= 10 ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
-function carsBlock(o) {
-  const list = carsOf(o);
-  // Поездка по описи без объекта — не недвижимость и не ТС: блока нет.
-  const can = o.state !== 'done' && !o.removed && o.typeId !== INV_TYPE;
-  if (!list.length && !can) return '';
-  return `<section class="om-card om-comp om-cars om-t-violet"><h2 class="om-card-h">Автомобили, выявленные на месте</h2>
-    ${list.map((f) => `<a class="om-oi om-oi-link" href="${href({ v: 'car', id: o.id, car: f.id })}"><span class="om-sq om-t-violet">${ico('vehicle', 18)}</span>
-      <span class="om-row-tx"><b>${esc(carTitle(f))}</b>${f.unsaved ? '<small class="om-prog-req">не сохранён</small>' : ''}</span>${ico('chev', 18)}</a>`).join('')}
-    ${can ? `<button type="button" class="om-btn om-liter-btn" data-car-add>${ico('plus', 18)}Добавить автомобиль</button>` : ''}</section>`;
-}
+
 // Строки «Выездов»: за объектом — его автомобили.
 const withCars = (all) => all.flatMap((o) => [o, ...carsOf(o).map((f) => {
   const c = f.copy || {};
@@ -955,34 +1003,36 @@ const withCars = (all) => all.flatMap((o) => [o, ...carsOf(o).map((f) => {
 function viewCar(o, q, ui) {
   const f = o && carsOf(o).find((x) => x.id === q.car);
   const ctx = f && oiCtx(o, f.id);
-  if (!ctx) return `${back(o ? href({ v: 'obj', id: o.id }) : href({ v: 'trips' }), o ? o.title : 'Выезды')}<div class="om-card om-empty">Автомобиля нет — удалён</div>`;
+  if (!ctx) return `${back(o ? href({ v: 'obj', id: o.id }) : href({ v: 'trips' }), o ? o.title : 'Выезды')}${emptyHTML('Автомобиля нет — удалён')}`;
   const c = f.copy || {};
   const v = (f.vehicle || {}).f || {};
   const ro = ctx.ro;
-  const photo = q.tab === 'photo';
+  const own = (x = {}) => href({ v: 'car', id: o.id, car: f.id, ...x });
+  const onPhoto = q.tab === 'photo';
+  const photo = photoState(o, { ...q, oi: f.id }, ctx);
+  ui.tabs = cardTabs([{ key: 'info', label: 'Сведения', icon: 'task', href: own() },
+    { key: 'photo', label: 'Фото', icon: 'photo', href: own({ tab: 'photo' }), html: onPhoto && photo.can ? shutterHTML(photo.input('capture="environment"')) : '' }, MORE_TAB], onPhoto ? 'photo' : 'info', 'Разделы автомобиля');
   const facts = [['Адрес', c.address], ['Учреждение', c.institution], ['Дата осмотра', fullDate(c.date)]].filter(([, x]) => x);
   const err = ui.carErr ? `<p class="om-warn" role="alert">${esc(ui.carErr)}</p>` : '';
-  const acts = '<button class="om-btn om-btn-primary" type="button" data-car-save>Сохранить</button><button class="om-btn om-btn-danger" type="button" data-car-del>Удалить</button>';
-  const leave = ui.carLeave ? `<section class="om-card om-comp om-leave om-t-amber" role="alertdialog" aria-labelledby="om-leave-h" id="om-leave">
-      <h2 class="om-card-h" id="om-leave-h">Автомобиль не сохранён</h2>${err}
-      <div class="om-shoot-act">${acts}<button class="om-btn" type="button" data-car-stay>Остаться</button></div></section>` : '';
-  const field = (k, label) => `<div class="om-field"><label class="om-flabel" for="om-car-${k}">${label}</label><input class="om-input" type="text" id="om-car-${k}" data-car-f="${k}" value="${esc(v[k] || '')}" maxlength="${k === 'vin' ? 17 : 40}" autocomplete="off"${ro ? ' disabled' : ''}></div>`;
+  const acts = '<button class="btn btn-primary" type="button" data-car-save>Сохранить</button><button class="btn om-danger" type="button" data-car-del>Удалить</button>';
+  const leave = ui.carLeave ? `<section class="ps-gl om-leave" role="alertdialog" aria-labelledby="om-leave-h" id="om-leave"><div class="ps-r"><span class="ps-tx"><b id="om-leave-h">Автомобиль не сохранён</b></span></div>${err}
+      <div class="om-acts">${acts}<button class="btn" type="button" data-car-stay>Остаться</button></div></section>` : '';
+  const field = (k, label) => inField(`om-car-${k}`, label, `type="text" data-car-f="${k}" value="${esc(v[k] || '')}" maxlength="${k === 'vin' ? 17 : 40}" autocomplete="off"${ro ? ' disabled' : ''}`);
   // Поля ТС — те же, что у ТС на этой странице (params.js, vehicle): одним списком, комментарий — отдельной карточкой.
-  const note = ctx.secs.find((s) => s.key === 'comments');
-  const tsFields = ctx.secs.filter((s) => s !== note && !s.fixed).flatMap((s) => visibleFields(s, ctx.values));
+  const note = ctx.secs.find((x) => x.key === 'comments');
+  const tsFields = ctx.secs.filter((x) => x !== note && !x.fixed).flatMap((x) => visibleFields(x, ctx.values));
   const p = progressOf(ctx);
-  const tabs = [['', 'docs', 'Сведения'], ['photo', 'camera', 'Фото']];
-  return `${back(href({ v: 'obj', id: o.id }), o.title)}
-    <p class="om-kicker">Автомобиль, выявленный на месте</p>
-    <h1 class="om-title">${esc(carTitle(f))}</h1>
-    <div class="om-idrow">${f.unsaved ? '<span class="om-chip om-t-amber">Не сохранён</span>' : '<span class="om-chip om-t-green">Сохранён</span>'}${p.total ? `<span class="om-chip ${p.filled === p.total ? 'om-t-green' : 'om-t-blue'}">заполнено ${p.filled} из ${p.total}</span>` : ''}${ro ? '<span class="om-muted">Осмотр закончен — только просмотр</span>' : ''}<span class="om-saved" role="status" aria-live="polite"></span></div>
+  if (onPhoto) return pc(`${back(own(), carTitle(f))}<h1 class="ps-big">Фото</h1><p class="ps-sub">${ctx.photos} фото · ${esc(carTitle(f))}</p>${leave}<div class="pc-pane">${photoGrid(o, [ctx])}</div>${photo.dock((x) => href({ ...q, ...x }))}`, 'photo', 'oi');
+  return pc(`${back(href({ v: 'obj', id: o.id }), o.title)}
+    <header class="pc-sum pc-lhero"><span class="pc-lhero-lb" data-item-color="vehicle">${icon('vehicle', 28)}</span><div class="pc-lhero-tx"><h2 class="pc-title om-title">${esc(carTitle(f))}</h2><p class="pc-sub">автомобиль, выявлен на месте · ${f.unsaved ? '<span class="iv-amber-t">не сохранён</span>' : 'сохранён'}</p></div></header>
+    <div class="iv-oi">${p.total ? `<div class="iv-prog">${ringHTML(p.filled, p.total)}<span>Заполнено ${p.filled} из ${p.total}</span></div>` : ''}${ro ? '<p class="ps-note">Осмотр закончен — только просмотр</p>' : ''}
     ${leave}
-    ${photo ? photosBlock(o, ctx, q) : `${facts.length ? `<section class="om-card om-facts">${facts.map(([l, x]) => `<div><small>${esc(l)}</small><b>${esc(x)}</b></div>`).join('')}</section>` : ''}
-    <div class="om-group om-form om-car-form">${field('make', 'Марка')}${field('model', 'Модель')}${field('plate', 'Госномер')}${field('vin', 'VIN')}${tsFields.map((x) => fieldHTML(x, ctx)).join('')}</div>
-    ${note ? `<div class="om-group om-form om-note-card">${note.fields.map((x) => fieldHTML(x, ctx)).join('')}</div>` : ''}
-    ${f.unsaved ? `${ui.carLeave ? '' : err}<div class="om-shoot-act om-car-act">${acts}</div>`
-    : ro ? '' : `<button type="button" class="om-btn om-btn-danger om-found-del" data-car-del>${ico('trash', 18)}Удалить автомобиль</button>`}`}
-    <nav class="om-bnav om-objtabs" aria-label="Разделы автомобиля">${tabs.map(([k, icon, label]) => `<a class="om-btab${(q.tab || '') === k ? ' on' : ''}" href="${href({ v: 'car', id: o.id, car: f.id, tab: k })}" aria-current="${(q.tab || '') === k}">${ico(icon, 22)}<span>${label}${k === 'photo' && ctx.photos ? ` <b>${ctx.photos}</b>` : ''}</span></a>`).join('')}</nav>`;
+    ${facts.length ? `<div class="ps-gl flat">${facts.map(([l, x]) => pairHTML(l, x, String(x).length > 24)).join('')}</div>` : ''}
+    <div class="ps-gl flat">${field('make', 'Марка')}${field('model', 'Модель')}${field('plate', 'Госномер')}${field('vin', 'VIN')}${tsFields.map((x) => fieldHTML(x, ctx)).join('')}</div>
+    ${note ? `${headHTML('Комментарий осмотрщика')}<div class="ps-gl">${note.fields.map((x) => fieldHTML({ ...x, bare: true }, ctx)).join('')}</div>` : ''}
+    <p class="ps-note"><span class="om-saved" role="status" aria-live="polite"></span></p>
+    ${f.unsaved ? `${ui.carLeave ? '' : err}<div class="om-acts om-out">${acts}</div>`
+    : ro ? '' : `<div class="ps-gl">${rowHTML({ tile: tileHTML('trash', 'rose'), title: 'Удалить автомобиль', attr: 'data-car-del' })}</div>`}</div>`, 'general', 'oi pc-oi-view');
 }
 
 // --- описи: как в приложении «Осмотр» (Inventory.kt, InventoryScreen.kt, BrowserScreen.kt) ---------------------
@@ -1059,22 +1109,21 @@ function addToCard(o, inv, lead, items) {
   const g = rawMark(o, inv, lead).group || 'g-' + lead.id;
   [lead, ...items].forEach((x) => markSet(o, inv, x, { group: g }));
 }
-const statusChip = (s) => (s.off ? '<span class="om-chip om-t-slate">Списано</span>' : s.broken ? `<span class="om-chip om-t-rose">${BROKEN}</span>` : s.shot ? '<span class="om-chip om-t-green">Снято</span>'
-  : s.earlier ? '<span class="om-chip om-t-teal">Осмотрено ранее</span>' : '');
+const statusOfRow = (x) => (x.off ? ['Списано', 'slate'] : x.broken ? [BROKEN, 'rose'] : x.shot ? ['Снято', 'green'] : x.earlier ? ['Осмотрено ранее', 'teal'] : null);
+const statusLine = (x) => { const st = statusOfRow(x); return st ? `<small class="iv-marks"><span class="iv-st" style="--c:var(--tone-${st[1]})">${st[0]}</span></small>` : ''; };
 
 function invRow(o, x) {
   const inv = inventoryOf(session.state.person, o.id, x.id);
   const own = inv ? inv.items.filter((it) => it.own !== false && !OUT_OF_SCOPE.test(it.list || '')) : [];
   const done = own.filter((it) => statusOf(o, inv, it).inspected).length;
-  return `<a class="om-oi om-oi-link" href="${href({ v: 'inv', id: o.id, inv: x.id })}"><span class="om-sq om-t-amber">${ico('inv', 18)}</span>
-    <span class="om-row-tx"><b>${esc(x.title)}</b><small>${inv && inv.part ? esc(inv.part) + ' · ' : ''}позиций: ${x.count}</small><small class="om-prog">осмотрено ${done} из ${own.length}</small></span>${ico('chev', 18)}</a>`;
+  return `<a class="ps-r" href="${href({ v: 'inv', id: o.id, inv: x.id })}">${tileHTML('mech', 'amber')}<span class="ps-tx"><b>${esc(x.title)}</b><small>${inv && inv.part ? esc(inv.part) + ' · ' : ''}осмотрено ${done} из ${own.length}</small></span>${ringHTML(done, own.length, done === own.length ? 'green' : 'blue')}${CHEV}</a>`;
 }
 
 const INV_FILTERS = [['', 'Все'], ['none', 'Не осмотрено'], ['done', 'Осмотрено'], ['broken', 'Нерабочие'], ['off', 'Списано']];
 // Опись: поиск, отбор, выбор нескольких позиций «в одну карточку» (sel — выбранные; to — добавление в карточку).
 function viewInv(o, q, sel, filtersOpen, ui = {}) {
   const inv = o && inventoryOf(session.state.person, o.id, q.inv);
-  if (!inv) return `${back(o ? href({ v: 'obj', id: o.id }) : href({ v: 'trips' }), o ? o.title : 'Выезды')}<div class="om-card om-empty">Опись не назначена</div>`;
+  if (!inv) return `${back(o ? href({ v: 'obj', id: o.id }) : href({ v: 'trips' }), o ? o.title : 'Выезды')}${emptyHTML('Опись не назначена')}`;
   // Разбивка описи по спискам — осмотрщик видит все, кроме «Вне ТЗ» (пользователь 16.11.2026: «осмотрщик видит
   // из нее все кроме "Вне ТЗ"»). Места (кабинета) в описях нет — не показывается («Не выдумывай»).
   const rows = inv.items.filter((it) => !OUT_OF_SCOPE.test(it.list || '')).map((it) => ({ it, s: statusOf(o, inv, it) }));
@@ -1113,41 +1162,39 @@ function viewInv(o, q, sel, filtersOpen, ui = {}) {
   const ro = !!o.removed || o.state === 'done';
   const target = q.to ? inv.items.find((x) => x.id === q.to) : null;
   const picking = !ro && (target || sel.size);
-  const bar = target ? `<div class="om-selbar"><span>В карточку «${esc(target.name)}»: отмечено ${sel.size}</span>
-      <button type="button" class="om-btn om-btn-primary" data-sel-add${sel.size ? '' : ' disabled'}>Добавить</button><a class="om-btn" href="${href({ v: 'item', id: o.id, inv: inv.id, it: target.id })}">Отмена</a></div>`
-    : sel.size ? `<div class="om-selbar"><span>Отмечено: ${sel.size}</span><button type="button" class="om-btn om-btn-primary" data-sel-group${sel.size > 1 ? '' : ' disabled'}>В одну карточку (${sel.size})</button>
-      <button type="button" class="om-btn" data-sel-clear>Снять выбор</button></div>` : '';
+  const bar = target ? `<div class="pc-dock om-selbar"><span>В карточку «${esc(target.name)}»: отмечено ${sel.size}</span>
+      <button type="button" class="btn btn-primary" data-sel-add${sel.size ? '' : ' disabled'}>Добавить</button><a class="btn" href="${href({ v: 'item', id: o.id, inv: inv.id, it: target.id })}">Отмена</a></div>`
+    : sel.size ? `<div class="pc-dock om-selbar"><span>Отмечено: ${sel.size}</span><button type="button" class="btn btn-primary" data-sel-group${sel.size > 1 ? '' : ' disabled'}>В одну карточку (${sel.size})</button>
+      <button type="button" class="btn" data-sel-clear>Снять выбор</button></div>` : '';
+  const chips = (label, items) => `<div class="om-fset"><span class="om-flabel">${label}</span><div class="iv-chips" role="group" aria-label="${label}">${items.join('')}</div></div>`;
+  const pick = (on, label, n, to) => `<a class="dc-chip" role="button" aria-pressed="${on}" href="${to}">${esc(label)}<b>${n}</b></a>`;
+  const zone = (n, title, body, tone) => `<section class="ft-zone ft-zone-${tone}"><div class="ft-zone-head"><span class="ft-zone-index">${n}</span><b>${title}</b></div><div class="ft-zone-body om-fform">${body}</div></section>`;
+  const reset = href({ ...q, p: '', l: '', mol: '', acc: '', min: '', max: '', sort: '' });
+  ui.overlay = filtersOpen ? `<div class="msheet-back" data-ps-back><div class="msheet om-fsheet" role="dialog" aria-modal="true" aria-label="Фильтры" id="om-inv-filters">
+      <div class="msheet-heading"><h2>Фильтры</h2>${nOn ? `<a class="btn om-reset" href="${reset}">Сбросить</a>` : ''}<button type="button" class="msheet-close micon" data-filters aria-label="Закрыть">${icon('x', 22)}</button></div>
+      <div class="msheet-body">${zone(1, 'Опись', `${lists.length > 1 ? chips('Список', lists.map((l) => pick(q.l === l, l, own.filter((x) => x.it.list === l).length, href({ ...q, l: q.l === l ? '' : l })))) : ''}
+        ${prios.length ? chips('Приоритет · осмотрено/всего', prios.map((p) => pick(q.p === p, 'П' + p, `${pOf(p).filter((x) => x.s.inspected).length}/${pOf(p).length}`, href({ ...q, p: q.p === p ? '' : p })))) : ''}
+        ${invSelect('mol', 'МОЛ', mols, q, own)}${invSelect('acc', 'Код учёта', accs, q, own)}`, 'blue')}
+      ${zone(2, 'Стоимость и порядок', `<div class="om-fset"><span class="om-flabel">Стоимость, сом</span><div class="om-price">
+        <input class="inp" id="om-inv-min" data-invnum="min" inputmode="numeric" value="${esc(q.min || '')}" placeholder="от" aria-label="Стоимость от, сом"><input class="inp" id="om-inv-max" data-invnum="max" inputmode="numeric" value="${esc(q.max || '')}" placeholder="до" aria-label="Стоимость до, сом"></div></div>
+        <div class="om-fset"><label class="om-flabel" for="om-inv-sort">Порядок</label><span class="om-select"><select id="om-inv-sort" data-invsort>${[['', 'по приоритету'], ['no', 'по №'], ['cost', 'по стоимости']].map(([k, l]) => `<option value="${k}"${(q.sort === 'priority' ? '' : q.sort || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${icon('down', 16)}</span></div>`, 'teal')}</div>
+      <div class="om-fapply"><button type="button" class="btn btn-primary iv-wide" data-filters>Показать: ${list.length}</button></div></div></div>` : '';
   return `${back(target ? href({ v: 'item', id: o.id, inv: inv.id, it: target.id }) : href({ v: 'obj', id: o.id }), target ? 'Карточка' : o.title)}
-    <p class="om-kicker">Опись${inv.part ? ' · ' + esc(inv.part) : ''} · <span class="${cnt.none ? '' : 'om-ok'}">осмотрено ${cnt.done} из ${own.length}</span>${ro ? ' · только просмотр' : ''}</p>
-    <h1 class="om-title om-title-inv">${esc(inv.title)}</h1>
-    <div class="om-invtools">
-      <label class="om-search">${ico('search', 18)}<input id="om-inv-q" data-invq type="search" value="${esc(q.q || '')}" placeholder="Инв. номер или модель" aria-label="Поиск по описи: инв. номер, наименование, модель, МОЛ"></label>
-      <button type="button" class="om-icon om-filter-btn${filtersOpen ? ' on' : ''}" data-filters aria-expanded="${filtersOpen}" aria-controls="om-inv-filters" aria-label="Фильтры${nOn ? ': включено ' + nOn : ''}" title="Фильтры">${ico('filter', 20)}${nOn ? `<b class="om-badge">${nOn}</b>` : ''}</button>
-    </div>
-    <div class="om-segs om-segs-line" role="group" aria-label="Осмотр позиций">${INV_FILTERS.map(([k, label]) => `<a class="om-seg${(q.f || '') === k ? ' on' : ''}" href="${href({ ...q, f: k })}" aria-current="${(q.f || '') === k}">${label}<b>${cnt[k]}</b></a>`).join('')}</div>
-    ${filtersOpen ? `<div class="om-card om-filters" id="om-inv-filters">
-      ${lists.length > 1 ? `<div class="om-fgroup"><span class="om-flabel">Список</span><div class="om-segs om-segs-line" role="group" aria-label="Список">${lists.map((l) => `<a class="om-seg${q.l === l ? ' on' : ''}" href="${href({ ...q, l: q.l === l ? '' : l })}" aria-current="${q.l === l}">${esc(l)}<b>${own.filter((x) => x.it.list === l).length}</b></a>`).join('')}</div></div>` : ''}
-      ${prios.length ? `<div class="om-fgroup"><span class="om-flabel">Приоритет · осмотрено/всего</span><div class="om-segs om-segs-line" role="group" aria-label="Приоритет">${prios.map((p) => `<a class="om-seg${q.p === p ? ' on' : ''}" href="${href({ ...q, p: q.p === p ? '' : p })}" aria-current="${q.p === p}">П${p}<b>${pOf(p).filter((x) => x.s.inspected).length}/${pOf(p).length}</b></a>`).join('')}</div></div>` : ''}
-      ${invSelect('mol', 'МОЛ', mols, q, own)}
-      ${invSelect('acc', 'Код учёта', accs, q, own)}
-      <div class="om-fgroup"><span class="om-flabel" title="Первоначальная стоимость позиции по описи">Стоимость, сом</span><div class="om-price">
-        <input class="om-input" id="om-inv-min" data-invnum="min" inputmode="numeric" value="${esc(q.min || '')}" placeholder="от" aria-label="Стоимость от, сом">
-        <span aria-hidden="true">—</span>
-        <input class="om-input" id="om-inv-max" data-invnum="max" inputmode="numeric" value="${esc(q.max || '')}" placeholder="до" aria-label="Стоимость до, сом"></div></div>
-      <div class="om-fgroup"><span class="om-flabel">Порядок</span><span class="om-select"><select class="om-input" data-invsort aria-label="Порядок">${[['', 'по приоритету'], ['no', 'по №'], ['cost', 'по стоимости']].map(([k, l]) => `<option value="${k}"${(q.sort === 'priority' ? '' : q.sort || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span></div>
-    </div>` : ''}
-    ${nOn ? `<p class="om-muted om-found-n">${esc(onList.join(' · '))} · показано ${list.length} из ${rows.length} · <a href="${href({ ...q, p: '', l: '', mol: '', acc: '', min: '', max: '', sort: '' })}">сбросить</a></p>` : ''}
-    ${list.length ? `<div class="om-group">${list.slice(0, INV_LIMIT).map(({ it, s }) => {
+    <h1 class="ps-big">${esc(inv.title)}</h1>
+    <p class="ps-sub">${inv.part ? esc(inv.part) + ' · ' : ''}осмотрено ${cnt.done} из ${own.length}${ro ? ' · только просмотр' : ''}</p>
+    <label class="mlx-search om-find">${icon('search', 17)}<input id="om-inv-q" data-invq type="search" value="${esc(q.q || '')}" placeholder="Инв. номер или модель" aria-label="Поиск по описи: инв. номер, наименование, модель, МОЛ"></label>
+    <div class="iv-line"><div>${segsHTML(INV_FILTERS.map(([k, label]) => [k, label, href({ ...q, f: k }), cnt[k]]), q.f || '', 'Осмотр позиций', 'om-line')}</div>
+      <button type="button" class="btn iv-refine${nOn ? ' on' : ''}" data-filters aria-expanded="${filtersOpen}" aria-label="Фильтры${nOn ? ': включено ' + nOn : ''}">${icon('filter', 20)}${nOn ? `<span>${nOn}</span>` : ''}</button></div>
+    ${nOn ? `<p class="ps-note">${esc(onList.join(' · '))} · показано ${list.length} из ${rows.length} · <a href="${reset}">сбросить</a></p>` : ''}
+    ${list.length ? `<div class="ps-gl">${list.slice(0, INV_LIMIT).map(({ it, s }) => {
     const can = !ro && it.own !== false && !(target && cardOf(o, inv, target).some((x) => x.id === it.id));
-    // В строке — приоритет («П1»), а не список «Основной / Резерв» (пользователь 19.11.2026: «нужно убрать основной
-    // резерв и так далее, заменить его на цифру приоритета»).
-    return `<div class="om-row om-invrow${it.own === false ? ' om-off' : ''}${sel.has(it.id) ? ' om-picked' : ''}">
-      ${can ? `<button type="button" class="om-check" data-sel="${esc(it.id)}" aria-pressed="${sel.has(it.id)}" aria-label="Отметить: ${esc(it.name)}"></button>` : `<span class="om-invno">${esc(String(it.no))}</span>`}
-      <a class="om-row-tx" href="${picking ? '#' : href({ v: 'item', id: o.id, inv: inv.id, it: it.id })}"${picking ? ` data-sel="${esc(it.id)}"` : ''}><b>${esc(it.name)}</b>
-        <small>${esc([it.inv, it.model, it.priority ? 'П' + it.priority : ''].filter(Boolean).join(' · ') || 'без инв. номера')}${s.size > 1 ? ` · в карточке ${s.size} шт` : ''}${it.own === false ? ' · осматривает ' + esc(it.who) : ''}</small></a>
-      ${statusChip(s)}</div>`;
-  }).join('')}</div>${list.length > INV_LIMIT ? `<p class="om-muted om-more">Показаны первые ${INV_LIMIT} из ${list.length} — уточните поиск</p>` : ''}`
-    : '<div class="om-card om-empty">Позиций не найдено</div>'}
+    // В строке — приоритет («П1»), а не список «Основной / Резерв» (пользователь 19.11.2026).
+    return `<div class="ps-r om-invrow${it.own === false ? ' om-off' : ''}">
+      ${can ? `<button type="button" class="om-check" data-sel="${esc(it.id)}" aria-pressed="${sel.has(it.id)}" aria-label="Отметить: ${esc(it.name)}">${icon('check', 16)}</button>` : `<span class="ps-day">${esc(String(it.no))}</span>`}
+      <a class="ps-tx" href="${picking ? '#' : href({ v: 'item', id: o.id, inv: inv.id, it: it.id })}"${picking ? ` data-sel="${esc(it.id)}"` : ''}><b>${esc(it.name)}</b>
+        <small>${esc([it.inv, it.model, it.priority ? 'П' + it.priority : ''].filter(Boolean).join(' · ') || 'без инв. номера')}${s.size > 1 ? ` · в карточке ${s.size} шт` : ''}${it.own === false ? ' · осматривает ' + esc(it.who) : ''}</small>${statusLine(s)}</a>${CHEV}</div>`;
+  }).join('')}</div>${list.length > INV_LIMIT ? `<p class="ps-note">Показаны первые ${INV_LIMIT} из ${list.length} — уточните поиск</p>` : ''}`
+    : emptyHTML('Позиций не найдено')}
     ${inv.kind === 'inv' && !target ? extrasBlock(o, inv, ro) : ''}
     ${inv.kind === 'mech' && !target ? scanBlock(o, inv.oiId, ui) : ''}
     ${bar}`;
@@ -1156,27 +1203,25 @@ function viewInv(o, q, sel, filtersOpen, ui = {}) {
 // Отбор описи списком значений (МОЛ, код учёта): «Все» и значения с числом своих позиций; значений нет — поле пустое.
 function invSelect(k, label, vals, q, own) {
   const id = 'om-inv-' + k;
-  const opts = vals.length ? [['', 'Все'], ...vals.map((v) => [v, `${v} · ${own.filter((x) => x.it[k] === v).length}`])] : [['', '']];
-  return `<div class="om-fgroup"><label class="om-flabel" for="${id}">${esc(label)}</label><span class="om-select"><select class="om-input" id="${id}" data-invsel="${k}"${vals.length ? '' : ' disabled'}>${opts.map(([v, l]) => `<option value="${esc(v)}"${(q[k] || '') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></span></div>`;
+  const opts = vals.length ? [['', 'Все'], ...vals.map((v) => [v, `${v} · ${own.filter((x) => x.it[k] === v).length}`])] : [['', 'в описи не указан']];
+  return `<div class="om-fset"><label class="om-flabel" for="${id}">${esc(label)}</label><span class="om-select"><select id="${id}" data-invsel="${k}"${vals.length ? '' : ' disabled'}>${opts.map(([v, l]) => `<option value="${esc(v)}"${(q[k] || '') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>${icon('down', 16)}</span></div>`;
 }
 
 // «Нет в описи» — предмет на месте есть, в описи нет: название и комментарий (Б4).
 function extrasBlock(o, inv, ro) {
   const list = extrasOf(inv.id);
-  return `<section class="om-card om-comp om-found om-extras"><h2 class="om-card-h">Нет в описи</h2>
-    ${list.map((x) => `<div class="om-oi"><span class="om-row-tx"><b>${esc(x.name)}</b>${x.comment ? `<small>${esc(x.comment)}</small>` : ''}</span></div>`).join('')}
-    ${ro ? (list.length ? '' : '<p class="om-muted om-found-none">Нет</p>') : `<form class="om-found-add" data-extra>
-      <label class="om-flabel" for="om-extra-name">Предмет, которого нет в описи</label>
-      <input class="om-input" id="om-extra-name" name="name" maxlength="120" required placeholder="Наименование">
-      <input class="om-input" name="comment" maxlength="300" placeholder="Комментарий: где стоит, номер с бирки" aria-label="Комментарий">
-      <button class="om-btn" type="submit">Добавить</button></form>`}</section>`;
+  if (ro && !list.length) return '';
+  return `${headHTML('Нет в описи', list.length || '')}<div class="ps-gl">${list.map((x) => rowHTML({ title: x.name, subs: [x.comment] })).join('')}
+    ${ro ? '' : `<form data-extra>${inField('om-extra-name', 'Предмет, которого нет в описи', 'name="name" maxlength="120" required placeholder="Наименование"')}
+      ${inField('om-extra-note', 'Комментарий', 'name="comment" maxlength="300" placeholder="Где стоит, номер с бирки"')}
+      <div class="om-acts"><button class="btn" type="submit">Добавить</button></div></form>`}</div>`;
 }
 
 // Карточка: позиции (одна или собранные вместе), общие снимки и комментарий, рекомендация «Такие же в описи».
 function viewItem(o, q) {
   const inv = o && inventoryOf(session.state.person, o.id, q.inv);
   const it = inv && inv.items.find((x) => x.id === q.it && !OUT_OF_SCOPE.test(x.list || ''));
-  if (!it) return `${back(o ? href({ v: 'obj', id: o.id }) : href({ v: 'trips' }), o ? o.title : 'Выезды')}<div class="om-card om-empty">Позиции нет</div>`;
+  if (!it) return `${back(o ? href({ v: 'obj', id: o.id }) : href({ v: 'trips' }), o ? o.title : 'Выезды')}${emptyHTML('Позиции нет')}`;
   const members = cardOf(o, inv, it);
   const photos = photosOfCard(o, inv, members);
   const ro = !!o.removed || o.state === 'done' || it.own === false;
@@ -1188,31 +1233,28 @@ function viewItem(o, q) {
   const facts = (x) => [['Инв. номер', x.inv], ['Модель', x.model], ['Тип имущества', x.kind], ['МОЛ', x.mol], ['Подразделение', x.dept], ['Список', x.list], ['Кол-во', x.qty > 1 ? x.qty : ''],
     ['Балансовая стоимость, сом', Number(x.balance) ? Number(x.balance).toLocaleString('ru-RU') : '']].filter(([, v]) => v);
   const memberHTML = (x) => {
-    const s = statusOf(o, inv, x);
+    const st = statusOf(o, inv, x);
     const m = rawMark(o, inv, x);
-    return `<div class="om-member"><div class="om-member-head"><b>${esc(x.name)}</b>${members.length > 1 && !ro ? `<button type="button" class="om-x" data-card-remove="${esc(x.id)}" aria-label="Убрать из карточки" title="Убрать из карточки">×</button>` : ''}</div>
-      <dl class="om-dl">${facts(x).map(([l, v]) => `<dt>${esc(l)}</dt><dd>${esc(String(v))}</dd>`).join('')}</dl>
-      ${ro || s.off ? (statusChip(s) ? `<div class="om-ms">${statusChip(s)}</div>` : '') : `<div class="om-ms">
-        <button type="button" class="om-opt om-opt-broken" data-mk-broken="${esc(x.id)}" aria-pressed="${s.broken}"${photos.length ? '' : ' disabled'}>${s.broken ? 'Нерабочее, на списание' : photos.length ? 'Отметить: нерабочее' : 'Нерабочее — сначала снимки'}</button>
-        ${photos.length ? '' : `<button type="button" class="om-opt" data-mk-earlier="${esc(x.id)}" aria-pressed="${m.earlier || m.state === 'seen'}">${m.earlier || m.state === 'seen' ? 'Осмотрено — снять отметку' : 'Отметить осмотренным'}</button>`}</div>`}</div>`;
+    const seen = m.earlier || m.state === 'seen';
+    return `<div class="ps-gl flat om-member">${members.length > 1 ? `<div class="ps-r"><span class="ps-tx"><b>${esc(x.name)}</b></span>${ro ? '' : `<button type="button" class="iv-ic" data-card-remove="${esc(x.id)}" aria-label="Убрать из карточки" title="Убрать из карточки">${icon('x')}</button>`}</div>` : ''}
+      ${facts(x).map(([l, v]) => pairHTML(l, String(v), String(v).length > 24)).join('')}
+      ${ro || st.off ? (statusOfRow(st) ? pairHTML('Состояние', statusOfRow(st)[0]) : '') : `<div class="iv-toggle"><span>Нерабочее, на списание${photos.length ? '' : '<small>сначала снимки</small>'}</span><button type="button" class="om-switch" role="switch" data-mk-broken="${esc(x.id)}" aria-pressed="${st.broken}" aria-checked="${st.broken}" aria-label="Нерабочее, на списание"${photos.length ? '' : ' disabled'}></button></div>
+        ${photos.length ? '' : `<div class="iv-toggle"><span>Осмотрено ранее</span><button type="button" class="om-switch" role="switch" data-mk-earlier="${esc(x.id)}" aria-pressed="${seen}" aria-checked="${seen}" aria-label="Осмотрено ранее"></button></div>`}`}</div>`;
   };
+  const acts = ro ? '' : [
+    similar.length ? actRowHTML({ title: `Такие же в описи: ${similar.length}`, attr: 'data-card-similar' }) : '',
+    `<a class="ps-r iv-act" href="${href({ v: 'inv', id: o.id, inv: inv.id, to: lead.id })}"><span class="ps-sq" aria-hidden="true">${icon('plus')}</span><span class="ps-tx"><b>Добавить из описи</b></span></a>`,
+    `<button type="button" class="ps-r iv-act" data-mk-off aria-pressed="${allOff}"><span class="ps-sq" aria-hidden="true">${icon(allOff ? 'check' : 'x')}</span><span class="ps-tx"><b>${allOff ? 'Списано — снять отметку' : members.length > 1 ? `Списано — все ${members.length}` : 'Списано'}</b></span></button>`,
+  ].join('');
   return `${back(href({ v: 'inv', id: o.id, inv: inv.id }), inv.title)}
-    <p class="om-kicker">${members.length > 1 ? `Карточка · ${members.length} позиции` : `Позиция № ${esc(String(it.no))}`}</p>
-    <h1 class="om-title om-title-oi">${esc(lead.name)}${members.length > 1 ? ` <small class="om-muted">(${members.length} шт)</small>` : ''}</h1>
-    <div class="om-idrow"><span class="om-saved" role="status" aria-live="polite"></span>${it.own === false ? `<span class="om-muted">Осматривает ${esc(it.who)} — только просмотр</span>` : o.state === 'done' ? '<span class="om-muted">Осмотр закончен — только просмотр</span>' : ''}</div>
+    <h1 class="ps-big">${esc(lead.name)}</h1>
+    <p class="ps-sub">${members.length > 1 ? `Карточка · позиций: ${members.length}` : `Позиция № ${esc(String(it.no))}`}${it.own === false ? ` · осматривает ${esc(it.who)}` : ''}${ro ? ' · только просмотр' : ' · <span class="om-saved" role="status" aria-live="polite">сохраняется сразу</span>'}</p>
     ${instrHint([instrForItem(lead.name), instrForItem(lead.kind || '')].filter(Boolean).slice(0, 1))}
-    <div class="om-group om-members">${members.map(memberHTML).join('')}</div>
-    ${ro ? '' : `<button type="button" class="om-btn om-btn-wide om-off-btn" data-mk-off aria-pressed="${allOff}">${allOff ? 'Списано — снять отметку' : members.length > 1 ? `Списано — все ${members.length}` : 'Списано'}</button>`}
-    ${similar.length ? `<button type="button" class="om-btn om-btn-wide om-similar" data-card-similar>+ Такие же в описи: ${similar.length} — добавить сюда</button>` : ''}
-    ${ro ? '' : `<a class="om-btn om-btn-wide" href="${href({ v: 'inv', id: o.id, inv: inv.id, to: lead.id })}">Добавить из описи</a>`}
-    <div class="om-group om-form om-item">
-      <div class="om-field"><span class="om-flabel">Снимки${members.length > 1 ? ' карточки' : ''}${photos.length ? ' · ' + photos.length : ''}</span>
-        ${photos.length ? `<div class="om-thumbs">${photos.map((p) => `<a class="om-thumb" href="${href({ v: 'file', src: 'inv', id: o.id, inv: inv.id, it: it.id, ph: p.id })}" aria-label="Открыть снимок"><img src="${esc(p.dataUrl)}" alt="Снимок позиции" loading="lazy"></a>`).join('')}</div>` : ''}
-        ${ro ? '' : `<div class="om-shoot-act"><label class="om-btn om-btn-primary">${ico('camera', 18)}Снять<input type="file" accept="image/*" capture="environment" multiple hidden data-mk-shoot></label>
-          <label class="om-btn">${ico('photo', 18)}Из галереи<input type="file" accept="image/*" multiple hidden data-mk-shoot></label></div>`}</div>
-      <div class="om-field"><label class="om-flabel" for="om-mk-comment">Комментарий</label>
-        <textarea class="om-input" id="om-mk-comment" rows="2" maxlength="300" data-mk-comment${dis}>${esc(comment)}</textarea></div>
-    </div>`;
+    ${members.map(memberHTML).join('')}
+    ${headHTML('Снимки', photos.length || '')}<div class="ps-gl">${photos.length ? `<div class="pp-grid om-grid">${photos.map((p) => `<div class="pp-tile"><a class="pp-open" href="${href({ v: 'file', src: 'inv', id: o.id, inv: inv.id, it: it.id, ph: p.id })}" aria-label="Открыть снимок"><img src="${esc(p.dataUrl)}" alt="Снимок позиции" loading="lazy"></a></div>`).join('')}</div>` : ro ? '<div class="ps-r"><span class="ps-tx"><b>Снимков нет</b></span></div>' : ''}
+      ${ro ? '' : `${actRowHTML({ name: 'camera', title: 'Снять', input: '<input type="file" accept="image/*" capture="environment" multiple class="om-file-in" aria-label="Снять" data-mk-shoot>' })}${actRowHTML({ name: 'photo', title: 'Из галереи', input: '<input type="file" accept="image/*" multiple class="om-file-in" aria-label="Из галереи" data-mk-shoot>' })}`}</div>
+    ${headHTML('Комментарий')}<div class="ps-gl"><div class="iv-area"><textarea id="om-mk-comment" rows="2" maxlength="300" aria-label="Комментарий" data-mk-comment${dis}>${esc(comment)}</textarea></div></div>
+    ${acts ? `${headHTML('Другие действия')}<div class="ps-gl">${acts}</div>` : ''}`;
 }
 
 // Осмотр не состоялся: событие регионалу (без повтора того же исхода в тот же день) и последний исход в
@@ -1237,47 +1279,46 @@ function missingOf(o) {
   const rows = [...(o.ois || []), ...(o.entity === 'real' ? foundOi(o.typeId, o.ocId).map(foundRow) : [])];
   return rows.map((x) => { const c = oiCtx(o, x.id); const p = c && progressOf(c); return p && p.requiredLeft ? `${oiHead(x).name} — не заполнено: ${p.requiredLeft}` : ''; }).filter(Boolean);
 }
+// Вопрос перед сдачей — под линией дел, у места нажатия.
+function finishAsk(o, ui) {
+  if (!ui.asking || o.removed || o.state === 'done') return '';
+  const miss = missingOf(o);
+  const next = nextWorkday(session.state.person, isoDay());
+  // Документы по запросу без ответа — сначала вопрос «Найдены ли?» (23.11.2026): «Прикрепить» — к блоку
+  // «Запросить документы», «Документов нет» — строки получают «Нет на месте».
+  const docsWait = askOnSite(o).filter(({ x }) => !x.result);
+  if (docsWait.length) {
+    return `<section class="ps-gl om-ask" role="alert" data-docs-ask><b>Найдены ли документы по запросу?</b>
+      <ul>${docsWait.map(({ x }) => `<li>${esc(x.doc || 'Документ')}</li>`).join('')}</ul>
+      <p>Не найденные останутся неприкреплёнными — ЦОД увидит отметку «Нет на месте».</p>
+      <div class="om-acts"><button type="button" class="btn btn-primary" data-docs-attach>Прикрепить</button>
+      <button type="button" class="btn" data-docs-none>Документов нет</button></div></section>`;
+  }
+  return `<section class="ps-gl om-ask" role="alert"><b>${miss.length ? 'Заполнено не всё обязательное' : 'Сдать осмотр?'}</b>
+      ${miss.length ? `<ul>${miss.map((m) => `<li>${esc(m)}</li>`).join('')}</ul><p>Осмотрено частично: выезд целиком перейдёт на ${esc(shortDate(next))} — заполненное сохранится, регионал получит уведомление.</p>` : '<p>Снятое уйдёт в E-state, объект — на проверку ЦОД.</p>'}
+      <div class="om-acts"><button type="button" class="btn btn-primary" data-finish="${miss.length ? 'partial' : 'full'}">${miss.length ? `Остаток на ${esc(shortDate(next))}` : 'Сдать'}</button>
+      <button type="button" class="btn" data-finish-cancel>${miss.length ? 'Дозаполнить' : 'Отмена'}</button></div>
+      ${miss.length ? `<details class="om-more"><summary class="ps-r"><span class="ps-tx"><b>Сдать с причиной</b></span>${CHEV}</summary><form data-hand novalidate>
+        <div class="iv-field"><label for="om-hand-r">Причина</label><span class="om-select"><select id="om-hand-r" name="reason">${handReasons().map((x) => `<option>${esc(x)}</option>`).join('')}<option value="">Свой вариант</option></select>${icon('down', 16)}</span></div>
+        ${inField('om-hand-own', 'Свой вариант', 'name="own" maxlength="200" placeholder="Свой вариант причины"')}
+        <p class="ps-note">Объект уйдёт на проверку с пометкой «неполный» и этой причиной — её увидят регионал и ЦОД.</p>
+        <p class="om-warn" data-hand-err hidden>Выберите причину или напишите свою</p>
+        <div class="om-acts"><button class="btn btn-primary" type="submit">Сдать с причиной</button></div></form></details>` : ''}</section>`;
+}
 function finishBlock(o, ui) {
-  if (o.removed) return '<p class="om-muted om-finish-note">Назначение снято или передано другому осмотрщику.</p>';
+  if (o.removed) return '<p class="ps-note">Назначение снято или передано другому осмотрщику.</p>';
   const r = resultsOf(o.typeId, o.ocId).outcome;
   const last = r && r.reason ? `<p class="om-warn">Осмотр не состоялся: ${esc(r.reason)}${r.note ? ' — ' + esc(r.note) : ''} · ${esc(shortDate(String(r.at).slice(0, 10)))}</p>` : '';
-  if (o.state === 'done') return `<section class="om-finish">${last}<p class="om-muted">Осмотр закончен — объект на проверке ЦОД.</p><button type="button" class="om-btn" data-reopen>Вернуть в работу</button></section>`;
-  const miss = ui.asking ? missingOf(o) : [];
+  if (o.state === 'done') return `${last}<p class="ps-note">Осмотр закончен — объект на проверке ЦОД.</p><button type="button" class="btn iv-wide" data-reopen>Вернуть в работу</button>`;
   const next = nextWorkday(session.state.person, isoDay());
-  // Документы по запросу без ответа — сначала вопрос «Найдены ли?» (пользователь 23.11.2026: «Просто спрашиваем при
-  // окончании осмотра, найдены ли эти документы. И он может как вернуться и прикрепить их, так и согласиться, что
-  // их нет»): «Прикрепить» — к блоку «Запросить документы», «Документов нет» — строки получают «Нет на месте».
-  const docsWait = ui.asking ? askOnSite(o).filter(({ x }) => !x.result) : [];
-  if (docsWait.length) {
-    return `<section class="om-finish">${last}<div class="om-card om-ask" role="alert" data-docs-ask><b>Найдены ли документы по запросу?</b>
-      <ul>${docsWait.map(({ x }) => `<li>${esc(x.doc || 'Документ')}</li>`).join('')}</ul>
-      <p class="om-muted">Не найденные останутся неприкреплёнными — ЦОД увидит отметку «Нет на месте».</p>
-      <div class="om-shoot-act"><button type="button" class="om-btn om-btn-primary" data-docs-attach>Прикрепить</button>
-      <button type="button" class="om-btn" data-docs-none>Документов нет</button></div></div></section>`;
-  }
-  const ask = ui.asking ? `<div class="om-card om-ask" role="alert"><b>${miss.length ? 'Заполнено не всё обязательное' : 'Закончить осмотр?'}</b>
-      ${miss.length ? `<ul>${miss.map((m) => `<li>${esc(m)}</li>`).join('')}</ul><p class="om-muted">Осмотрено частично: выезд целиком перейдёт на ${esc(shortDate(next))} — заполненное сохранится, регионал получит уведомление.</p>` : '<p class="om-muted">Снятое уйдёт в E•state, объект — на проверку ЦОД.</p>'}
-      <div class="om-shoot-act"><button type="button" class="om-btn om-btn-primary" data-finish="${miss.length ? 'partial' : 'full'}">${miss.length ? `Остаток на ${esc(shortDate(next))}` : 'Закончить'}</button>
-      <button type="button" class="om-btn" data-finish-cancel>${miss.length ? 'Дозаполнить' : 'Отмена'}</button></div>
-      ${miss.length ? `<details class="om-more-act om-hand"><summary>Сдать с причиной</summary><form class="om-found-add" data-hand novalidate>
-        <label class="om-flabel" for="om-hand-r">Причина</label>
-        <span class="om-select"><select class="om-input" id="om-hand-r" name="reason">${handReasons().map((x) => `<option>${esc(x)}</option>`).join('')}<option value="">Свой вариант</option></select></span>
-        <input class="om-input" name="own" maxlength="200" placeholder="Свой вариант причины" aria-label="Свой вариант причины">
-        <p class="om-hint">Объект уйдёт на проверку с пометкой «неполный» и этой причиной — её увидят регионал и ЦОД.</p>
-        <p class="om-err" data-hand-err hidden>Выберите причину или напишите свою</p>
-        <button class="om-btn om-btn-primary" type="submit">Сдать с причиной</button></form></details>` : ''}</div>`
-    : '<button type="button" class="om-btn om-btn-primary om-btn-wide" data-finish-ask>Осмотр закончен</button>';
-  // «Перенести» и «Осмотр не состоялся» — один блок (пользователь 17.11.2026: «перенос и осмотр не состоялся объединяем
-  // в 1 поле. осмотр не состоялся»): причина, пояснение и, если нужно, новая дата — её подтверждает регионал (06.11.2026).
-  const mv = o.moveReq ? `<p class="om-muted">Перенос запрошен на ${esc(shortDate(o.moveReq.date))}: ${esc(o.moveReq.reason)} — ждёт регионала.</p>` : '';
+  const mv = o.moveReq ? `<p class="ps-note">Перенос запрошен на ${esc(shortDate(o.moveReq.date))}: ${esc(o.moveReq.reason)} — ждёт регионала.</p>` : '';
   const reasons = OUTCOMES.filter((x) => x !== 'Другое ТС' || o.entity === 'vehicle' || (o.ois || []).some((y) => y.kind === 'vehicle'));
-  const fail = `<details class="om-card om-more-act"><summary>Осмотр не состоялся</summary><form class="om-found-add" data-outcome>
-      <fieldset class="om-radios"><legend class="om-flabel">Причина</legend>${reasons.map((x, i) => `<label class="om-radio"><input type="radio" name="reason" value="${esc(x)}"${i ? '' : ' checked'}> ${esc(x)}</label>`).join('')}</fieldset>
-      <textarea class="om-input" name="note" rows="2" maxlength="300" placeholder="Пояснение" aria-label="Пояснение"></textarea>
-      ${o.moveReq ? '' : `<label class="om-flabel" for="om-move-date">Перенести на дату</label><input class="om-input" id="om-move-date" name="date" type="date" min="${isoDay()}">
-      <p class="om-hint">Необязательно. Перенос на дату подтверждает регионал; без даты выезд сам перейдёт на следующий рабочий день — ${esc(shortDate(next))}.</p>`}
-      <button class="om-btn" type="submit">Отправить регионалу</button></form></details>`;
-  return `<section class="om-finish">${last}${ask}${mv}${fail}</section>`;
+  return `${headHTML('Другие действия')}${last}${mv}<details class="ps-gl om-more" id="om-fail"><summary class="ps-r">${tileHTML('alert', 'rose')}<span class="ps-tx"><b>Осмотр не состоялся</b><small>причина и перенос на другой день</small></span>${CHEV}</summary><form data-outcome>
+      <fieldset class="om-radios" aria-label="Причина">${reasons.map((x, i) => `<label class="ps-r om-radio"><span class="ps-tx"><b>${esc(x)}</b></span><input type="radio" name="reason" value="${esc(x)}"${i ? '' : ' checked'}></label>`).join('')}</fieldset>
+      <div class="iv-field"><label for="om-out-note">Пояснение</label><div class="iv-area"><textarea id="om-out-note" name="note" rows="2" maxlength="300"></textarea></div></div>
+      ${o.moveReq ? '' : `${inField('om-move-date', 'Перенести на дату', `name="date" type="date" min="${isoDay()}"`)}
+      <p class="ps-note">Необязательно. Перенос на дату подтверждает регионал; без даты выезд сам перейдёт на следующий рабочий день — ${esc(shortDate(next))}.</p>`}
+      <div class="om-acts"><button class="btn btn-primary" type="submit">Отправить регионалу</button></div></form></details>`;
 }
 
 // --- отчёт дня (как в приложении «Осмотр», EstateDay.kt, ReportBody) -----------------------------------------
@@ -1294,17 +1335,19 @@ function dayTripsOf(person, date) {
     .map((a) => ({ assignId: a.id, objectId: `${a.typeId}|${a.ocId}`, typeId: a.typeId, ocId: a.ocId, title: titleOf(loadTask(a.typeId, a.ocId) || {}, a.ocId), state: a.state }));
 }
 // Поле одометра: число, единица (у машины — выбор, у сданной машины и вечером — подпись по машине) и снимок.
-const unitSel = (name, unit, dis) => `<span class="om-select om-odo-unit"><select class="om-input" name="${name}" data-k="unit" aria-label="Единицы одометра"${dis}>${ODO_UNITS.map((u) => `<option${u === (unit || 'км') ? ' selected' : ''}>${u}</option>`).join('')}</select></span>`;
+const unitSel = (name, unit, dis) => `<span class="om-unit-sel"><select name="${name}" data-k="unit" aria-label="Единицы одометра"${dis}>${ODO_UNITS.map((u) => `<option${u === (unit || 'км') ? ' selected' : ''}>${u}</option>`).join('')}</select>${icon('down', 14)}</span>`;
 function odoField({ id, name = '', k = '', label, value, photo, unit, unitName, unitText, off = false, dis = '' }) {
-  return `<div class="om-odo"${off ? ' hidden' : ''}>
-    <label class="om-flabel" for="${id}">${esc(label)} <i class="om-req">*</i></label>
-    <div class="om-odo-row"><input class="om-input" id="${id}"${name ? ` name="${name}"` : ''}${k ? ` data-k="${k}"` : ''} inputmode="decimal" value="${esc(value || '')}"${dis}>
-      ${unitName !== undefined ? unitSel(unitName, unit, dis) : `<span class="om-odo-u" data-odo-u>${esc(unitText || 'км')}</span>`}</div>
-    <div class="om-odo-shot">${photo ? `<a class="om-odo-img" href="${esc(photo)}" target="_blank" rel="noopener"><img src="${esc(photo)}" alt="Снимок одометра"></a>` : ''}
-      <label class="om-btn om-btn-sm">${ico('camera', 16)}<span>${photo ? 'Переснять' : 'Снимок одометра'}</span><input type="file" accept="image/*" capture="environment" hidden data-odo-shot${dis}></label>
+  return `<div class="om-odo iv-field"${off ? ' hidden' : ''}>
+    <label for="${id}">${esc(label)} <span class="iv-req">*</span></label>
+    <div class="iv-in"><input id="${id}"${name ? ` name="${name}"` : ''}${k ? ` data-k="${k}"` : ''} inputmode="decimal" placeholder="Показание" value="${esc(value || '')}"${dis}>
+      ${unitName !== undefined ? unitSel(unitName, unit, dis) : `<span data-odo-u>${esc(unitText || 'км')}</span>`}</div>
+    <div class="iv-shot om-odo-shot">${photo ? `<a class="om-odo-img" href="${esc(photo)}" target="_blank" rel="noopener"><img src="${esc(photo)}" alt="Снимок одометра"></a>` : ''}
+      <label class="btn">${icon('camera')}<span>${photo ? 'Переснять' : 'Снять одометр'}</span><input type="file" accept="image/*" capture="environment" class="om-file-in" aria-label="Снимок одометра" data-odo-shot${dis}></label>
       <input type="hidden"${name ? ` name="${name}_ph"` : ''} data-k="${k ? k.replace('Odo', 'Photo') : 'photo'}" value="${esc(photo || '')}"></div>
   </div>`;
 }
+const segRadio = (label, name, items, dis = '', k = '') => `<div class="iv-field" role="radiogroup" aria-label="${esc(label)}"><label>${esc(label)}</label><div class="insp-segs iv-seg${items.length}">${items.map(([v, l, on, off]) => `<label class="insp-seg"><input type="radio" name="${name}"${k ? ` data-k="${k}"` : ''} value="${v}"${on ? ' checked' : ''}${dis || (off ? ' disabled' : '')}>${l}</label>`).join('')}</div></div>`;
+const toggleHTML = (label, attrs) => `<label class="iv-toggle"><span>${esc(label)}</span><input type="checkbox" role="switch" ${attrs}></label>`;
 // Пересадка закрывает текущий отрезок дня и открывает следующий (17.11.2026: «Пересадка могла быть с авто на такси,
 // с такси на авто»): одометр сданной машины — только если ехал на авто с одометром; дальше — «Авто» (одометр новой
 // машины, единица, снимок или «Одометра нет») или «Такси» (причина). Что показывать — решает syncDay по цепочке.
@@ -1312,16 +1355,13 @@ let transferSeq = 0;
 function transferHTML(t = {}, i = 0, dis = '') {
   const n = ++transferSeq;
   const taxi = t.mode === 'taxi';
-  return `<fieldset class="om-transfer" data-transfer><legend class="om-flabel">Пересадка ${i + 1}</legend>
+  return `<fieldset class="om-transfer" data-transfer><legend>Пересадка ${i + 1}</legend>
     <div data-end>${odoField({ id: `om-te-${n}`, k: 'endOdo', label: 'Одометр сданной машины', value: t.endOdo, photo: t.endPhoto, dis })}</div>
-    <fieldset class="om-radios"><legend class="om-flabel">Передвижение дальше</legend>
-      <label class="om-radio"><input type="radio" name="tm-${n}" data-k="mode" value="car"${taxi ? '' : ' checked'}${dis}> Авто</label>
-      <label class="om-radio"><input type="radio" name="tm-${n}" data-k="mode" value="taxi"${taxi ? ' checked' : ''}${dis}> Такси</label></fieldset>
+    ${segRadio('Передвижение дальше', `tm-${n}`, [['car', 'Авто', !taxi], ['taxi', 'Такси', taxi]], dis, 'mode')}
     <div data-leg="car">${odoField({ id: `om-ts-${n}`, k: 'startOdo', label: 'Одометр новой машины', value: t.startOdo, photo: t.startPhoto, unit: t.unit, unitName: `tu-${n}`, off: !!t.noOdometer, dis })}
-      <label class="om-radio"><input type="checkbox" data-k="noOdo"${t.noOdometer ? ' checked' : ''}${dis}> Одометра нет</label></div>
-    <div data-leg="taxi"><label class="om-flabel" for="om-tt-${n}">Причина такси <i class="om-req">*</i></label>
-      <input class="om-input" id="om-tt-${n}" data-k="taxiReason" maxlength="200" value="${esc(t.taxiReason || '')}"${dis}></div>
-    <button type="button" class="om-btn om-btn-sm om-btn-ghost-danger" data-transfer-del${dis}>Убрать пересадку</button></fieldset>`;
+      ${toggleHTML('Одометра нет', `data-k="noOdo"${t.noOdometer ? ' checked' : ''}${dis}`)}</div>
+    <div data-leg="taxi">${inField(`om-tt-${n}`, 'Причина такси', `data-k="taxiReason" maxlength="200" value="${esc(t.taxiReason || '')}"${dis}`, true)}</div>
+    <div class="om-acts"><button type="button" class="btn om-danger" data-transfer-del${dis}>Убрать пересадку</button></div></fieldset>`;
 }
 // Снимок одометра — JPEG до 480 px по большей стороне: в отчёте лежит сам снимок (практика отчётов дня).
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: снимок — файл в хранилище в исходном качестве с временем съёмки.
@@ -1370,7 +1410,7 @@ function syncDay(form) {
   return legs;
 }
 
-function viewReport(q, rerender, from) {
+function viewReport(q, rerender, unread) {
   const person = session.state.person;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(q.date || '') ? q.date : isoDay();
   const morning = reportOf(person, date, 'morning');
@@ -1400,60 +1440,44 @@ function viewReport(q, rerender, from) {
   const d = new Date(date + 'T00:00:00');
   const prev = new Date(d); prev.setDate(d.getDate() - 1);
   const next = new Date(d); next.setDate(d.getDate() + 1);
-  const dayLink = (x, label) => `<a class="om-btn om-btn-sm" href="${href({ v: 'report', date: isoDay(x) })}">${label}</a>`;
-  return `${listBack(from, 'today')}
-    <h1 class="om-title om-title-sm">Отчёт дня</h1>
-    <div class="om-daynav">${dayLink(prev, '‹')}<b>${d.getDate()} ${MONTHS[d.getMonth()]}, ${WEEKDAYS[d.getDay()].toLowerCase()}</b>${date < isoDay() ? dayLink(next, '›') : '<span class="om-btn om-btn-sm om-off" aria-hidden="true">›</span>'}</div>
+  const to = (x) => href({ v: 'report', date: isoDay(x) });
+  const state = evening ? ['сдан', 'green'] : morning ? ['день начат', 'blue'] : ['день не начат', 'slate'];
+  return `${listTop('Отчёт дня', 'report', unread)}<section class="iv-page iv-report">
+    ${dayNav(`${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`, to(prev), date < isoDay() ? to(next) : '', 'день')}
+    <div class="iv-report-state"><span class="chip chip-${state[1]}"><i></i><span class="chip-txt">${state[0]}</span></span></div>
     ${open ? '' : '<p class="om-warn">Срок сдачи отчёта за этот день прошёл</p>'}
-    ${workdayOf(person, date).ok ? '' : '<p class="om-muted">Нерабочий день</p>'}
-    <form class="om-card om-report" data-morning novalidate>
-      <h2 class="om-card-t">Утро</h2>
-      ${morning ? `<p class="om-ok-line">День начат в ${esc(clock(morning.at))}</p>` : ''}
-      <fieldset class="om-radios"><legend class="om-flabel">Передвижение</legend>
-        <label class="om-radio"><input type="radio" name="mode" value="car"${taxi ? '' : ' checked'}${dis}> Авто</label>
-        <label class="om-radio"><input type="radio" name="mode" value="taxi"${taxi ? ' checked' : ''}${dis}> Такси</label></fieldset>
+    ${workdayOf(person, date).ok ? '' : '<p class="ps-note">Нерабочий день</p>'}
+    <form data-morning novalidate>${headHTML('Утро')}<div class="ps-gl">
+      ${morning ? `<div class="ps-r"><span class="ps-tx"><b class="iv-green">День начат в ${esc(clock(morning.at))}</b></span></div>` : ''}
+      ${segRadio('Передвижение', 'mode', [['car', 'Авто', !taxi], ['taxi', 'Такси', taxi]], dis)}
       <div data-mode="car"${taxi ? ' hidden' : ''}>
         ${odoField({ id: 'om-odo', name: 'odometer', label: 'Одометр', value: m.odometer, photo: m.photo, unit: m.unit, unitName: 'unit', off: !!m.noOdometer, dis })}
-        <label class="om-radio"><input type="checkbox" name="noOdometer"${m.noOdometer ? ' checked' : ''}${dis}> Одометра нет</label>
-      </div>
-      <div data-mode="taxi"${taxi ? '' : ' hidden'}>
-        <label class="om-flabel" for="om-taxi">Причина такси <i class="om-req">*</i></label>
-        <input class="om-input" id="om-taxi" name="taxiReason" maxlength="200" value="${esc(m.taxiReason || '')}"${dis}>
-      </div>
-      <p class="om-hint om-hint-diff" data-rep-err role="alert" hidden></p>
-      <button class="om-btn om-btn-primary om-btn-wide" type="submit"${dis}>${morning ? 'Обновить' : 'Начал день'}</button>
-    </form>
-    <form class="om-card om-report" data-evening novalidate>
-      <h2 class="om-card-t">Вечер</h2>
-      ${evening ? `<p class="om-ok-line">Отчёт сдан в ${esc(clock(evening.at))}</p>` : ''}
+        ${toggleHTML('Одометра нет', `name="noOdometer"${m.noOdometer ? ' checked' : ''}${dis}`)}</div>
+      <div data-mode="taxi"${taxi ? '' : ' hidden'}>${inField('om-taxi', 'Причина такси', `name="taxiReason" maxlength="200" value="${esc(m.taxiReason || '')}"${dis}`, true)}</div></div>
+      <p class="om-warn" data-rep-err role="alert" hidden></p>
+      <button class="btn btn-primary iv-wide" type="submit"${dis}>${morning ? 'Обновить' : 'Начать день'}</button></form>
+    <form data-evening novalidate>${headHTML('Вечер')}<div class="ps-gl">
+      ${evening ? `<div class="ps-r"><span class="ps-tx"><b class="iv-green">Отчёт сдан в ${esc(clock(evening.at))}</b></span></div>` : ''}
       ${morning ? `<div data-day-legs data-first="${taxi ? 'taxi' : 'car'}" data-first-no="${m.noOdometer ? '1' : ''}" data-first-unit="${esc(m.unit || 'км')}">
-        <p class="om-muted">Начало дня: ${taxi ? `такси${m.taxiReason ? ' — ' + esc(m.taxiReason) : ''}` : m.noOdometer ? 'авто, одометра нет' : `авто, ${esc(m.odometer || '—')} ${esc(m.unit || 'км')}`}</p>
+        ${pairHTML('Начало дня', taxi ? `такси${m.taxiReason ? ' — ' + m.taxiReason : ''}` : m.noOdometer ? 'авто, одометра нет' : `авто, ${m.odometer || '—'} ${m.unit || 'км'}`)}
         <div data-transfers>${(ev.transfers || []).map((x, i) => transferHTML(x, i, dis)).join('')}</div>
-        <button type="button" class="om-btn om-btn-sm" data-transfer-add${dis}>Добавить пересадку</button>
+        <div class="om-acts"><button type="button" class="btn" data-transfer-add${dis}>${icon('plus')}Добавить пересадку</button></div>
         <div data-end-day>${odoField({ id: 'om-odo-e', name: 'odometer', label: 'Одометр вечером', value: ev.odometer, photo: ev.photo, dis })}</div>
-        ${odoKm !== null ? `<p class="om-ok-line">Пробег по одометру: ${esc(kmText(odoKm))} км</p>` : ''}
-      </div>` : '<p class="om-warn">Сначала — утренний отчёт: с него начинается день</p>'}
-      <div data-km-route>
-        <label class="om-flabel" for="om-km">Пробег по маршруту, км</label>
-        <input class="om-input" id="om-km" name="km" inputmode="decimal" value="${esc(ev.km || routeText)}" aria-describedby="om-km-h"${dis}>
-        <p class="om-hint" id="om-km-h">${esc(kmHint(routeKm))}</p>
-      </div>
-      <input type="hidden" name="route" value="${esc(routeText)}">
-      <span class="om-flabel">Выезды дня</span>
-      ${trips.length ? trips.map((t) => {
+        ${odoKm !== null ? pairHTML('Пробег по одометру', `${kmText(odoKm)} км`) : ''}</div>` : '<div class="ps-r"><span class="ps-tx"><b>Сначала — утренний отчёт</b><small>с него начинается день</small></span></div>'}
+      <div class="iv-field" data-km-route><label for="om-km">Пробег по маршруту</label><div class="iv-in"><input id="om-km" name="km" inputmode="decimal" value="${esc(ev.km || routeText)}" aria-describedby="om-km-h"${dis}><span>км</span></div><small class="om-hint" id="om-km-h">${esc(kmHint(routeKm))}</small></div>
+      <input type="hidden" name="route" value="${esc(routeText)}"></div>
+      ${headHTML('Выезды дня', trips.length || '')}<div class="ps-gl">${trips.length ? trips.map((t) => {
     const r = resOf(t);
-    return `<fieldset class="om-trip" data-trip="${esc(t.assignId)}"><legend><b>${esc(t.title || 'Объект')}</b></legend>
-        <div class="om-ms">${[['done', 'Осмотрен'], ['partial', 'Частично'], ['failed', 'Не состоялся']].map(([k, l]) => `<label class="om-opt om-opt-r"><input type="radio" name="r_${esc(t.assignId)}" value="${k}"${r === k ? ' checked' : ''}${dis || (k === 'done' && t.state !== 'done' ? ' disabled' : '')}>${l}</label>`).join('')}</div>
-        <div class="om-trip-partial"><label class="om-flabel" for="om-pr-${esc(t.assignId)}">Причина <i class="om-req">*</i></label>
-          <textarea class="om-input" id="om-pr-${esc(t.assignId)}" name="p_${esc(t.assignId)}" rows="2"${dis}>${esc(partial.get(t.assignId) || '')}</textarea></div>
-        <div class="om-trip-failed"><span class="om-flabel">Причина <i class="om-req">*</i></span>${OUTCOMES.map((o) => `<label class="om-radio"><input type="radio" name="f_${esc(t.assignId)}" value="${esc(o)}"${dis}> ${esc(o)}</label>`).join('')}</div>
-        <p class="om-hint om-hint-diff om-trip-err" hidden>Укажите причину</p></fieldset>`;
-  }).join('') : '<p class="om-muted">Выездов на этот день нет</p>'}
-      <label class="om-flabel" for="om-day-note">Комментарий</label>
-      <textarea class="om-input" id="om-day-note" name="note" rows="2"${dis}>${esc(ev.note || '')}</textarea>
-      <p class="om-hint om-hint-diff" data-rep-err role="alert" hidden></p>
-      <button class="om-btn om-btn-primary om-btn-wide" type="submit"${morning ? dis : ' disabled'}>${evening ? 'Обновить отчёт' : 'Сдать вечерний отчёт'}</button>
-    </form>`;
+    return `<fieldset class="om-trip" data-trip="${esc(t.assignId)}"><legend>${esc(t.title || 'Объект')}</legend>
+        <div class="insp-segs iv-seg3">${[['done', 'Осмотрен'], ['partial', 'Частично'], ['failed', 'Нет']].map(([k, l]) => `<label class="insp-seg"><input type="radio" name="r_${esc(t.assignId)}" value="${k}"${r === k ? ' checked' : ''}${dis || (k === 'done' && t.state !== 'done' ? ' disabled' : '')}>${l}</label>`).join('')}</div>
+        <div class="om-trip-partial iv-field"><label for="om-pr-${esc(t.assignId)}">Причина <span class="iv-req">*</span></label>
+          <div class="iv-area"><textarea id="om-pr-${esc(t.assignId)}" name="p_${esc(t.assignId)}" rows="2"${dis}>${esc(partial.get(t.assignId) || '')}</textarea></div></div>
+        <div class="om-trip-failed">${OUTCOMES.map((o) => `<label class="ps-r om-radio"><span class="ps-tx"><b>${esc(o)}</b></span><input type="radio" name="f_${esc(t.assignId)}" value="${esc(o)}"${dis}></label>`).join('')}</div>
+        <p class="om-warn om-trip-err" hidden>Укажите причину</p></fieldset>`;
+  }).join('') : '<div class="ps-r"><span class="ps-tx"><b>Выездов на этот день нет</b></span></div>'}</div>
+      ${headHTML('Комментарий')}<div class="ps-gl"><div class="iv-area"><textarea id="om-day-note" name="note" rows="2" aria-label="Комментарий к дню"${dis}>${esc(ev.note || '')}</textarea></div></div>
+      <p class="om-warn" data-rep-err role="alert" hidden></p>
+      <button class="btn btn-primary iv-wide" type="submit"${morning ? dis : ' disabled'}>${evening ? 'Обновить отчёт' : 'Сдать вечерний отчёт'}</button></form></section>`;
 }
 
 // --- запросы документов из Кадастра (как в приложении «Осмотр», EstateCadastre.kt; решения 06.11.2026, пачка Б) ---
@@ -1482,21 +1506,14 @@ const fileSize = (n) => (!n ? '' : n < 1024 * 1024 ? Math.max(1, Math.round(n / 
 const fileMeta = (f) => [isPdfFile(f) ? 'PDF' : 'Снимок', f.pageCount > 1 ? f.pageCount + ' стр.' : '', fileSize(f.size)].filter(Boolean).join(' · ');
 // f — { name, mime, kind, dataUrl, size, pageCount }; open — адрес просмотра; detach — { key, attr, ask, text, label } или null.
 function fileCard(f, open, detach = null, note = '') {
-  const prev = isPdfFile(f) ? `<span class="om-file-pdf" aria-hidden="true">PDF</span>` : f.dataUrl ? `<img src="${esc(f.dataUrl)}" alt="" loading="lazy">` : `<span class="om-file-pdf" aria-hidden="true">${ico('photo', 20)}</span>`;
+  const prev = isPdfFile(f) || !f.dataUrl ? `<span class="doc-ic big" data-f="${isPdfFile(f) ? 'pdf' : 'img'}" aria-hidden="true"><i></i><b>${isPdfFile(f) ? 'PDF' : 'JPG'}</b></span>` : `<img src="${esc(f.dataUrl)}" alt="" loading="lazy">`;
   const asking = detach && detach.ask;
-  return `<div class="om-file${asking ? ' asking' : ''}">
-    <a class="om-file-prev" href="${open}" aria-label="Открыть: ${esc(f.name || 'файл')}">${prev}</a>
-    <a class="om-file-tx" href="${open}"><b>${esc(f.name || 'Файл')}</b><small>${esc(fileMeta(f))}</small>${note ? `<small class="om-file-note">${esc(note)}</small>` : ''}</a>
-    <span class="om-file-act">
-      <a class="om-btn om-btn-sm" href="${open}">${ico('photo', 16)}Открыть</a>
-      ${detach && !asking ? `<button type="button" class="om-btn om-btn-sm om-btn-ghost-danger" data-detach-ask="${esc(detach.key)}">${ico('trash', 16)}${esc(detach.label || 'Открепить')}</button>` : ''}
-    </span>
-    ${asking ? `<div class="om-file-ask" role="group" aria-label="Подтверждение">
-      <span>${esc(detach.text)}</span>
-      <span class="om-file-ask-act"><button type="button" class="om-btn om-btn-sm om-btn-danger" ${detach.attr}>${esc(detach.label || 'Открепить')}</button>
-      <button type="button" class="om-btn om-btn-sm" data-detach-ask="">Отмена</button></span></div>` : ''}
-  </div>`;
+  return `<div class="ps-r om-file"><a class="om-file-prev" href="${open}" aria-label="Открыть: ${esc(f.name || 'файл')}">${prev}</a>
+    <a class="ps-tx" href="${open}"><b>${esc(f.name || 'Файл')}</b><small>${esc(fileMeta(f))}</small>${note ? `<small class="iv-green">${esc(note)}</small>` : ''}</a>
+    ${detach && !asking ? `<button type="button" class="iv-ic" data-detach-ask="${esc(detach.key)}" aria-label="${esc(detach.label || 'Открепить')}">${icon('trash')}</button>` : ''}</div>
+    ${asking ? askLine(detach) : ''}`;
 }
+const askLine = (d) => `<div class="om-askline" role="group" aria-label="Подтверждение"><p>${esc(d.text)}</p><div class="om-acts"><button type="button" class="btn om-danger" ${d.attr}>${esc(d.label || 'Открепить')}</button><button type="button" class="btn" data-detach-ask="">Отмена</button></div></div>`;
 // Просмотр файла во всю страницу: снимок — картинкой, PDF — встроенным просмотрщиком браузера.
 function viewFile(all, q, ui) {
   let f = null;
@@ -1524,14 +1541,12 @@ function viewFile(all, q, ui) {
       if (o.state !== 'done' && it.own !== false) detach = { key: 'view', ask: ui.detachAsk === 'view', label: 'Удалить снимок', attr: `data-inv-ph-del="${esc(ph.id)}"`, text: 'Удалить снимок позиции?' };
     }
   }
-  if (!f || !f.dataUrl) return `${back(backTo, backLabel)}<div class="om-card om-empty">Файла нет — он откреплён или удалён</div>`;
+  if (!f || !f.dataUrl) return `${back(backTo, backLabel)}${emptyHTML('Файла нет — он откреплён или удалён')}`;
   return `${back(backTo, backLabel)}
-    <h1 class="om-title om-title-sm om-file-title">${esc(f.name || 'Файл')}</h1>
-    <p class="om-muted">${esc(fileMeta(f))}</p>
+    <h1 class="ps-big">${esc(f.name || 'Файл')}</h1><p class="ps-sub">${esc(fileMeta(f))}</p>
     ${isPdfFile(f) ? `<iframe class="om-docview" src="${esc(f.dataUrl)}" title="${esc(f.name || 'PDF')}"></iframe>` : `<img class="om-docimg" src="${esc(f.dataUrl)}" alt="${esc(f.name || 'Снимок')}">`}
-    <div class="om-file-bar"><a class="om-btn" href="${esc(f.dataUrl)}" download="${esc(f.name || 'файл')}">${ico('docs', 18)}Скачать</a>
-      ${detach ? (detach.ask ? `<span class="om-file-ask"><span>${esc(detach.text)}</span><span class="om-file-ask-act"><button type="button" class="om-btn om-btn-danger" ${detach.attr}>${esc(detach.label || 'Открепить')}</button><button type="button" class="om-btn" data-detach-ask="">Отмена</button></span></span>`
-    : `<button type="button" class="om-btn om-btn-ghost-danger" data-detach-ask="view">${ico('trash', 18)}${esc(detach.label || 'Открепить')}</button>`) : ''}</div>`;
+    <div class="ps-gl"><a class="ps-r iv-act" href="${esc(f.dataUrl)}" download="${esc(f.name || 'файл')}"><span class="ps-sq" aria-hidden="true">${icon('doc')}</span><span class="ps-tx"><b>Скачать</b></span></a>
+      ${detach ? (detach.ask ? askLine(detach) : rowHTML({ tile: tileHTML('trash', 'rose'), title: detach.label || 'Открепить', attr: 'data-detach-ask="view"' })) : ''}</div>`;
 }
 
 // Ждёт осмотрщика: без ответа или возвращён ЦОД.
@@ -1539,13 +1554,10 @@ const cadWaits = (x) => !x.result || x.review === 'returned';
 const waitingCad = (person) => cadRows(person).filter((r) => !r.closed).flatMap((r) => r.rows).filter(cadWaits).length;
 
 function branchCard(b) {
-  return `<section class="om-card om-branch" aria-label="Филиал Кадастра">
-    <span class="om-cap">Филиал Кадастра</span>
-    <b>${esc(b.name)}</b>
-    <span>${esc(b.address)}</span>
-    <span class="om-branch-who">${esc(b.person)} · <a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a></span>
-    <div class="om-place-act">${routeBtn(b, true)}</div>
-  </section>`;
+  const u = routeHref(b);
+  return `${headHTML('Филиал Кадастра')}<div class="ps-gl" aria-label="Филиал Кадастра"><div class="ps-r"><span class="ps-tx"><b>${esc(b.name)}</b><small>${esc(b.address)}</small></span></div>
+    ${contactLine({ name: b.person, phone: b.phone })}
+    ${u ? `<a class="ps-r pc-route" href="${esc(u)}"${u.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span class="ps-tx"><b>Маршрут</b></span>${CHEV}</a>` : ''}</div>`;
 }
 
 // Запросы бывают по 100–200 документов (пользователь 16.11.2026: «Бывает и по 100-200 доков за раз»):
@@ -1556,26 +1568,24 @@ const CAD_FILTERS = [['', 'Ждут ответа', cadWaits], ['done', 'Отве
 const CAD_LIMIT = 60;
 const CAD_REVIEW = { accepted: ['Принят ЦОД', 'green'], returned: ['Возвращён', 'amber'], rejected: ['Отклонён', 'rose'], wait: ['На разборе ЦОД', 'blue'] };
 const lc = (v) => String(v || '').toLowerCase().replace(/ё/g, 'е');
-function cadChip(x) {
-  if (!x.result) return '<span class="om-chip om-t-blue">Ждёт</span>';
+function cadState(x) {
+  if (!x.result) return ['Ждёт ответа', 'blue'];
   const [rw, tone] = CAD_REVIEW[x.review] || ['', 'blue'];
-  return `<span class="om-chip om-t-${tone}">${esc(x.review === 'wait' ? x.resultLabel : rw)}</span>`;
+  return [x.review === 'wait' ? `${x.resultLabel} · на разборе ЦОД` : rw, tone];
 }
-function viewCad(q, openRow, detachAsk = '', from = null) {
+function viewCad(q, openRow, detachAsk = '', unread = 0) {
   const list = cadRows(session.state.person);
   const r = q.r && list.find((x) => x.id === q.r);
   if (r) return viewCadOne(r, q, openRow, detachAsk);
   const shown = list.filter((x) => (q.s === 'closed' ? x.closed : !x.closed));
-  return `${listBack(from, 'menu')}
-    <h1 class="om-title om-title-sm">Запросы документов</h1>
-    <div class="om-tabs3 om-tabs2">${[['', 'Открытые', list.filter((x) => !x.closed).length], ['closed', 'Закрытые', list.filter((x) => x.closed).length]].map(([k, l, n]) => `<a class="om-tab3${(q.s || '') === k ? ' on' : ''}" href="${href({ v: 'cad', s: k })}">${l} <b>${n}</b></a>`).join('')}</div>
-    ${shown.length ? `<div class="om-group">${shown.map((x) => {
+  return `${listTop('Запросы документов', 'cad', unread)}<section class="iv-page iv-requests">
+    <p class="ps-sub">запросы ЦОД по карточкам ваших выездов</p>
+    ${segsHTML([['', 'Открытые', list.filter((x) => !x.closed).length], ['closed', 'Закрытые', list.filter((x) => x.closed).length]].map(([k, l, n]) => [k, l, href({ v: 'cad', s: k }), n]), q.s || '', 'Запросы документов')}
+    ${shown.length ? `<div class="ps-gl">${shown.map((x) => {
     const wait = x.rows.filter(cadWaits).length;
     const done = x.rows.filter((y) => y.result).length;
-    return `<a class="om-row" href="${href({ v: 'cad', r: x.id })}" data-req="${esc(x.id)}"><span class="om-row-ico om-t-violet">${ico('docs')}</span>
-        <span class="om-row-tx"><span>№ ${esc(String(x.no))} · ${esc(x.kind)}</span><small class="om-prog">${esc([x.branch ? x.branch.name : '', x.due ? 'срок ' + shortDate(x.due) : '', `ответ ${done} из ${x.rows.length}`].filter(Boolean).join(' · '))}</small></span>
-        ${wait ? `<b class="om-n om-t-violet" title="Ждут ответа">${wait}</b>` : ''}${ico('chev', 18)}</a>`;
-  }).join('')}</div>` : `<div class="om-card om-empty">${q.s === 'closed' ? 'Закрытых запросов нет' : 'Открытых запросов нет'}</div>`}`;
+    return rowHTML({ tile: tileHTML('doc', 'violet'), title: `№ ${x.no} · ${x.kind}`, subs: [[x.branch ? x.branch.name : '', x.due ? 'срок ' + shortDate(x.due) : '', `ответ ${done} из ${x.rows.length}`].filter(Boolean).join(' · ')], value: wait || '', tone: 'violet', href: href({ v: 'cad', r: x.id }), data: `data-req="${esc(x.id)}"` });
+  }).join('')}</div>` : emptyHTML(q.s === 'closed' ? 'Закрытых запросов нет' : 'Открытых запросов нет')}</section>`;
 }
 function viewCadOne(r, q, openRow, detachAsk = '') {
   const f = CAD_FILTERS.find(([k]) => k === (q.f || '')) || CAD_FILTERS[0];
@@ -1583,66 +1593,71 @@ function viewCadOne(r, q, openRow, detachAsk = '') {
   const hit = (x) => !needle || lc(`${x.doc} ${x.title} ${x.eni} ${x.eni.replace(/\D/g, '')} ${x.inst}`).includes(needle);
   const rows = r.rows.filter((x) => f[2](x) && hit(x));
   const done = r.rows.filter((x) => x.result).length;
-  const pct = r.rows.length ? Math.round((done / r.rows.length) * 100) : 0;
   const nextWait = (id) => { const i = rows.findIndex((x) => x.id === id); return (rows.slice(i + 1).find(cadWaits) || {}).id || ''; };
   const line = (x) => {
     const open = x.id === openRow && !r.closed;
+    const [st, tone] = cadState(x);
     return `<div class="om-cadline${open ? ' open' : ''}" data-row="${esc(x.id)}">
-      <button type="button" class="om-cadline-h" data-cad-open="${esc(x.id)}" aria-expanded="${open}"${r.closed ? ' disabled' : ''}>
-        <span class="om-cadline-tx"><b>${esc(x.doc || 'Документ')}</b><small>${esc([x.eni, x.title].filter(Boolean).join(' · '))}</small></span>${x.fileObj ? `<span class="om-clip" title="Прикреплён скан: ${esc(x.fileObj.name)}" aria-label="Прикреплён скан">${ico('clip', 16)}</span>` : ''}${cadChip(x)}</button>
+      <button type="button" class="ps-r" data-cad-open="${esc(x.id)}" aria-expanded="${open}"${r.closed ? ' disabled' : ''}>${tileHTML('doc', tone)}
+        <span class="ps-tx"><b>${esc(x.doc || 'Документ')}</b><small>${esc([x.eni, x.title].filter(Boolean).join(' · '))}</small><small class="iv-${tone}">${esc(st)}${x.fileObj ? ' · есть скан' : ''}</small></span><span class="ps-ch om-turn" aria-hidden="true">›</span></button>
       ${open ? `<form class="om-cadrow" data-cad="${esc(r.id)}" data-row="${esc(x.id)}" data-next="${esc(nextWait(x.id))}" data-has-file="${x.fileObj ? 1 : 0}">
-        <dl class="om-dl">${[['Учреждение', x.inst], ['Ответ', x.result ? x.resultLabel : ''], ['Пояснение', x.answer]].filter(([, v]) => v).map(([l, v]) => `<dt>${esc(l)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+        ${x.inst ? pairHTML('Учреждение', x.inst, true) : ''}
         ${x.fileObj ? fileCard(x.fileObj, href({ v: 'file', src: 'cad', r: r.id, row: x.id }),
     x.locked ? null : { key: x.id, ask: detachAsk === x.id, attr: `data-cad-detach="${esc(r.id)}|${esc(x.id)}"`, text: 'Открепить скан? Ответ «Получен» снимется, строка снова будет ждать ответа.' },
     x.locked ? 'Принят ЦОД — документ объекта' : '') : ''}
-        <div class="om-ms" role="group" aria-label="Ответ">${CAD_RESULTS.map(([k, l]) => `<label class="om-opt om-opt-r"><input type="radio" name="result" value="${k}"${x.result === k ? ' checked' : ''}>${l}</label>`).join('')}</div>
-        <div class="om-cad-got">${x.locked ? '' : `<label class="om-btn">${ico('camera', 18)}${x.fileObj ? 'Заменить скан' : 'Скан или PDF'}<input type="file" name="file" accept="image/*,application/pdf" capture="environment" hidden data-cad-file></label>
-          <div class="om-cad-pick" hidden></div>`}
-          <label class="om-flabel" for="om-cd-${esc(x.id)}">Дата документа</label><input class="om-input" type="date" id="om-cd-${esc(x.id)}" name="scanDate" value="${esc(x.scanDate)}"></div>
-        <textarea class="om-input" name="answer" rows="2" maxlength="300" placeholder="Пояснение" aria-label="Пояснение">${esc(x.answer)}</textarea>
-        <p class="om-hint om-hint-diff" data-cad-err hidden></p>
-        <button class="om-btn om-btn-primary" type="submit">Отправить ответ</button>
+        ${segRadio('Ответ', 'result', CAD_RESULTS.map(([k, l]) => [k, l, x.result === k]))}
+        <div class="om-cad-got">${x.locked ? '' : `<div class="om-cad-pick" hidden></div>${actRowHTML({ name: 'camera', title: x.fileObj ? 'Заменить скан' : 'Скан или PDF', input: '<input type="file" name="file" accept="image/*,application/pdf" capture="environment" class="om-file-in" aria-label="Скан или PDF" data-cad-file>' })}`}
+          ${inField('om-cd-' + esc(x.id), 'Дата документа', `type="date" name="scanDate" value="${esc(x.scanDate)}"`)}</div>
+        <div class="iv-field"><label for="om-ca-${esc(x.id)}">Пояснение</label><div class="iv-area"><textarea id="om-ca-${esc(x.id)}" name="answer" rows="2" maxlength="300">${esc(x.answer)}</textarea></div></div>
+        <p class="om-warn" data-cad-err role="alert" hidden></p>
+        <div class="om-acts"><button class="btn btn-primary" type="submit">Отправить ответ</button></div>
       </form>` : ''}
     </div>`;
   };
   return `${back(href({ v: 'cad', s: r.closed ? 'closed' : '' }), 'Запросы документов')}
-    <p class="om-kicker">${esc(r.kind)}${r.due ? ' · срок ' + esc(shortDate(r.due)) : ''}${r.closed ? ' · закрыт' : ''}</p>
-    <h1 class="om-title om-title-sm">Запрос № ${esc(String(r.no))}</h1>
-    ${r.note ? `<p class="om-cad-note"><span>Комментарий регионала</span>${esc(r.note)}</p>` : ''}
+    <h1 class="ps-big">Запрос № ${esc(String(r.no))}</h1><p class="ps-sub">${esc(r.kind)}${r.due ? ' · срок ' + esc(shortDate(r.due)) : ''}${r.closed ? ' · закрыт' : ''}</p>
+    <div class="iv-prog">${ringHTML(done, r.rows.length, done === r.rows.length ? 'green' : 'blue')}<span>Ответ ${done} из ${r.rows.length}</span></div>
+    ${r.note ? `<div class="ps-gl">${pairHTML('Комментарий регионала', r.note, true)}</div>` : ''}
     ${r.branch ? branchCard(r.branch) : ''}
-    <div class="om-cadprog"><span>ответ ${done} из ${r.rows.length}</span><span class="om-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Отвечено"><i style="width:${pct}%"></i></span></div>
-    <label class="om-search">${ico('search', 18)}<input id="om-cad-q" data-invq type="search" value="${esc(q.q || '')}" placeholder="Документ, объект, ЕНИ" aria-label="Поиск по запросу: документ, объект, ЕНИ, учреждение"></label>
-    <div class="om-segs om-segs-line" role="group" aria-label="Состояние строк">${CAD_FILTERS.map(([k, l, fn]) => `<a class="om-seg${(q.f || '') === k ? ' on' : ''}" href="${href({ ...q, f: k })}" aria-current="${(q.f || '') === k}">${l}<b>${r.rows.filter((x) => fn(x) && hit(x)).length}</b></a>`).join('')}</div>
-    ${rows.length ? `<div class="om-card om-cadlist">${rows.slice(0, CAD_LIMIT).map(line).join('')}</div>
-      ${rows.length > CAD_LIMIT ? `<p class="om-muted om-found-n">Показано ${CAD_LIMIT} из ${rows.length} — уточните поиск</p>` : ''}`
-    : `<div class="om-card om-empty">${needle ? 'Ничего не найдено' : f[0] === '' ? 'Все строки отвечены' : 'Строк нет'}</div>`}`;
+    ${headHTML('Документы', r.rows.length)}
+    <label class="mlx-search om-find">${icon('search', 17)}<input id="om-cad-q" data-invq type="search" value="${esc(q.q || '')}" placeholder="Документ, объект, ЕНИ" aria-label="Поиск по запросу: документ, объект, ЕНИ, учреждение"></label>
+    ${segsHTML(CAD_FILTERS.map(([k, l, test]) => [k, l, href({ ...q, f: k }), r.rows.filter((x) => test(x) && hit(x)).length]), q.f || '', 'Состояние строк', 'om-line')}
+    ${rows.length ? `<div class="ps-gl">${rows.slice(0, CAD_LIMIT).map(line).join('')}</div>${rows.length > CAD_LIMIT ? `<p class="ps-note">Показано ${CAD_LIMIT} из ${rows.length} — уточните поиск</p>` : ''}`
+    : emptyHTML(needle ? 'Ничего не найдено' : f[0] === '' ? 'Все строки отвечены' : 'Строк нет')}`;
 }
 
 // Вкладки ОИ — «Сведения» (разделы осмотра) и «Фото», как у литеры на стенде.
-function oiTabs(o, ctx, q) {
-  const tabs = [['', 'docs', 'Сведения'], ['photo', 'camera', 'Фото']];
-  return `<nav class="om-bnav om-objtabs" aria-label="Разделы объекта имущества">${tabs.map(([k, icon, label]) => `<a class="om-btab${(q.tab || '') === k ? ' on' : ''}" href="${href({ v: 'oi', id: o.id, oi: ctx.row.id, tab: k })}" aria-current="${(q.tab || '') === k}">${ico(icon, 22)}<span>${label}${k === 'photo' && ctx.photos ? ` <b>${ctx.photos}</b>` : ''}</span></a>`).join('')}</nav>`;
-}
 
-// Фото ОИ: «куда снимаем» — категория съёмки (перечень по виду ОИ, pages/inspection/tasks.js, photoCatsOf),
-// съёмка камерой телефона или выбор из галереи; снимки — по категориям, снимок — во всю страницу.
+
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: снимки — в памяти вкладки и хранилище браузера (kernel/inspectionResults.js);
 // на сервере — загрузка с очередью и повтором при плохой связи.
-function photosBlock(o, ctx, q) {
-  const at = (x) => (ctx.row.car ? href({ v: 'car', id: o.id, car: ctx.row.id, ...x }) : href({ v: 'oi', id: o.id, oi: ctx.row.id, ...x }));
-  const cats = photoCatsOf(ctx.oi);
+// Куда снимаем: ОИ и категория — в адресе (&oi, &cat); у объекта с несколькими ОИ выбор — в той же панели.
+function photoState(o, q, own = null) {
+  const items = own ? [own] : [...(o.ois || []).map((x) => x.id), ...compOi(o).map((f) => f.id)].map((id) => oiCtx(o, id)).filter(Boolean);
+  const cur = items.find((x) => x.row.id === q.oi) || items[0];
+  if (!cur) return { items, can: false, input: () => '', dock: () => '' };
+  const cats = photoCatsOf(cur.oi);
   const cat = cats.includes(q.cat) ? q.cat : cats[0];
-  const list = (resultsOf(o.typeId, o.ocId).photos || []).filter((p) => p.oiId === ctx.row.id && !p.deleted && p.dataUrl).filter(minePhoto(o, ctx.row.id));
-  const groups = [...new Set([...cats, ...list.map((p) => p.cat)])].map((c) => [c, list.filter((p) => p.cat === c)]).filter(([, l]) => l.length);
-  const shoot = ctx.ro ? '' : `<section class="om-card om-shoot"><span class="om-cap">Куда снимаем</span>
-      <div class="om-segs">${cats.map((c) => `<a class="om-seg${c === cat ? ' on' : ''}" href="${at({ tab: 'photo', cat: c })}" aria-current="${c === cat}">${esc(c)}<b>${list.filter((p) => p.cat === c).length || ''}</b></a>`).join('')}</div>
-      <div class="om-shoot-act">
-        <label class="om-btn om-btn-primary">${ico('camera', 18)}Снять<input type="file" accept="image/*" capture="environment" multiple hidden data-shoot="${esc(cat)}"></label>
-        <label class="om-btn">${ico('photo', 18)}Из галереи<input type="file" accept="image/*" multiple hidden data-shoot="${esc(cat)}"></label>
-      </div></section>`;
-  return `${shoot}${groups.length ? groups.map(([c, l]) => `<h2 class="om-cap om-sec">${esc(c)} · ${l.length}</h2>
-    <div class="om-thumbs">${l.map((p) => `<a class="om-thumb" href="${href({ v: 'ph', id: o.id, oi: ctx.row.id, ph: p.id })}"><img src="${esc(p.dataUrl)}" alt="${esc(c)}" loading="lazy"></a>`).join('')}</div>`).join('')
-    : '<div class="om-card om-empty">Снимков этого объекта пока нет</div>'}`;
+  const input = (extra = '') => `<input type="file" accept="image/*" ${extra} multiple class="om-file-in" aria-label="${extra ? 'Снять' : 'Из галереи'}: ${esc(cat)}" data-shoot="${esc(cat)}" data-shoot-oi="${esc(cur.row.id)}">`;
+  const mine = shotsOf(o, cur);
+  const h = oiHead(cur.row);
+  const dock = (to) => (cur.ro ? '' : `<div class="pc-dock pp-dock pp-dock-c om-shoot"><div class="pp-con"><div class="pp-con-top">
+      ${mine.length ? `<a class="pp-last" href="${href({ v: 'ph', id: o.id, oi: cur.row.id, ph: mine[mine.length - 1].id })}" aria-label="Последний снимок"><img src="${esc(mine[mine.length - 1].dataUrl)}" alt=""><b>${mine.length}</b></a>` : ''}
+      <span class="pp-to"><b data-item-color="${h.letter ? /data-item-color="([^"]+)"/.exec(h.sq)[1] : 'other'}">${h.letter ? esc(h.letter) : '⌂'}</b><span class="pp-destination"><small>Съёмка${items.length > 1 ? icon('down', 10) : ''}</small><strong>${esc(h.name)}</strong></span>
+        ${items.length > 1 ? `<select data-shoot-to aria-label="Куда снимаем">${items.map((x) => `<option value="${esc(to({ oi: x.row.id, cat: '' }))}"${x === cur ? ' selected' : ''}>${esc(oiName(x.row))}</option>`).join('')}</select>` : ''}</span>
+      <label class="pp-pick" title="Из галереи">${icon('photo', 22)}${input()}</label></div>
+    <div class="pp-cats" role="radiogroup" aria-label="Категория">${cats.map((c) => { const n = mine.filter((p) => p.cat === c).length; return `<a role="radio" class="pp-cat${c === cat ? ' on' : ''}" aria-checked="${c === cat}" href="${to({ oi: cur.row.id, cat: c })}">${esc(c)}<em${n ? '' : ' class="zero"'}>${n}</em></a>`; }).join('')}</div></div></div>`);
+  return { items, can: !cur.ro, input, dock };
+}
+const shotsOf = (o, ctx) => (resultsOf(o.typeId, o.ocId).photos || []).filter((p) => p.oiId === ctx.row.id && !p.deleted && p.dataUrl).filter(minePhoto(o, ctx.row.id));
+function photoGrid(o, items) {
+  const secs = items.map((ctx) => {
+    const list = shotsOf(o, ctx);
+    if (!list.length) return '';
+    const h = oiHead(ctx.row);
+    return `<section class="pp-sec"><h3 class="pp-sec-h pp-sec-hb"><i class="pp-sec-lb" data-item-color="${/data-item-color="([^"]+)"/.exec(h.sq)[1]}">${h.letter ? esc(h.letter) : '⌂'}</i><b>${esc(h.name)}</b><span>${list.length}</span></h3><div class="pp-grid" role="list">${list.map((p) => `<div class="pp-tile" role="listitem" data-state="sent"><a class="pp-open" href="${href({ v: 'ph', id: o.id, oi: ctx.row.id, ph: p.id })}" aria-label="${esc(h.name)} · ${esc(p.cat)}"><img alt="" loading="lazy" src="${esc(p.dataUrl)}"></a><span class="pp-cap">${esc(p.cat)}</span></div>`).join('')}</div></section>`;
+  }).join('');
+  return secs ? `<section class="pp" data-pp-view="grid"><div class="pp-body">${secs}</div></section>` : emptyHTML('Снимков пока нет', '<small>выберите категорию внизу и нажмите на камеру</small>');
 }
 
 // Снимок во всю страницу: категория (перенос — требование ТЗ), удаление.
@@ -1650,47 +1665,42 @@ function viewPhoto(o, q) {
   const ctx = o && oiCtx(o, q.oi);
   const p = ctx && (resultsOf(o.typeId, o.ocId).photos || []).find((x) => x.id === q.ph);
   const to = !ctx ? href({ v: 'trips' }) : ctx.row.car ? href({ v: 'car', id: o.id, car: ctx.row.id, tab: 'photo' }) : href({ v: 'oi', id: o.id, oi: ctx.row.id, tab: 'photo' });
-  if (!p) return `${back(to, 'Фото')}<div class="om-card om-empty">Снимка нет</div>`;
+  if (!p) return `${back(to, 'Фото')}${emptyHTML('Снимка нет')}`;
   const cats = photoCatsOf(ctx.oi);
   const opts = cats.includes(p.cat) ? cats : [p.cat, ...cats];
-  return `${back(to, 'Фото · ' + oiHead(ctx.row).name)}
-    <img class="om-photo" src="${esc(p.dataUrl)}" alt="${esc(p.cat)}">
-    <div class="om-card om-photo-meta">
-      <label class="om-flabel" for="om-ph-cat">Категория</label>
-      <span class="om-select"><select class="om-input" id="om-ph-cat" data-ph-cat="${esc(p.id)}"${ctx.ro ? ' disabled' : ''}>${opts.map((c) => `<option${c === p.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></span>
-      <p class="om-hint">${esc(new Date(p.at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }))}${p.place ? ' · место съёмки есть' : ''}</p>
-      ${ctx.ro ? '' : `<button type="button" class="om-btn om-btn-danger" data-ph-del="${esc(p.id)}">${ico('trash', 18)}Удалить снимок</button>`}
-    </div>`;
+  return `${back(to, 'Фото')}<h1 class="ps-big">${esc(p.cat)}</h1><p class="ps-sub">${esc(oiName(ctx.row))}</p>
+    <img class="om-docimg" src="${esc(p.dataUrl)}" alt="${esc(p.cat)}">
+    <div class="ps-gl"><div class="ps-r om-pick"><label class="ps-l" for="om-ph-cat">Категория</label><span class="ps-v">${esc(p.cat)}</span>${CHEV}
+        <select id="om-ph-cat" data-ph-cat="${esc(p.id)}"${ctx.ro ? ' disabled' : ''}>${opts.map((c) => `<option${c === p.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+      ${pairHTML('Снято', new Date(p.at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }))}${p.place ? pairHTML('Место съёмки', 'есть') : ''}
+      ${ctx.ro ? '' : rowHTML({ tile: tileHTML('trash', 'rose'), title: 'Удалить снимок', attr: `data-ph-del="${esc(p.id)}"` })}</div>`;
 }
 
 const fid = (key) => 'om-f-' + String(key).replace(/[^\w-]/g, '_');
-function hintHTML(f) {
-  return `<p class="om-hint" id="${fid(f.key)}-h">${esc(f.hint || '')}</p>`;
-}
+const hintHTML = (f) => `<small class="om-hint" id="${fid(f.key)}-h">${esc(f.hint || '')}</small>`;
+// Поле осмотра: выбор из списка — строкой «подпись — значение», отметки — плашками, текст — полем под подписью.
 function fieldHTML(f, ctx) {
   const key = f.path || f.key;
   const v = getValue(ctx.values, key);
   const id = fid(f.key);
   const dis = ctx.ro ? ' disabled' : '';
-  const req = f.req && f.req(ctx.values) ? '<i class="om-req" title="Обязательное поле"> *</i>' : '';
+  const req = f.req && f.req(ctx.values) ? ' <span class="iv-req" title="Обязательное поле">*</span>' : '';
   if (f.opts && f.multi) {
     const set = new Set(Array.isArray(v) ? v : v ? String(v).split(/,\s*/) : []);
-    return `<div class="om-field"><span class="om-flabel" id="${id}-l">${esc(f.label)}${req}</span>
-      <div class="om-ms" role="group" aria-labelledby="${id}-l" aria-describedby="${id}-h">${f.opts.map((x) => `<button type="button" class="om-opt" data-ms="${esc(key)}" data-opt="${esc(x)}" aria-pressed="${set.has(x)}"${dis}>${esc(x)}</button>`).join('')}</div>
-      ${hintHTML(f)}</div>`;
+    return `<div class="iv-field"><label id="${id}-l">${esc(f.label)}${req}</label>
+      <div class="iv-chips" role="group" aria-labelledby="${id}-l" aria-describedby="${id}-h">${f.opts.map((x) => `<button type="button" class="dc-chip" data-ms="${esc(key)}" data-opt="${esc(x)}" aria-pressed="${set.has(x)}"${dis}>${esc(x)}</button>`).join('')}</div>${hintHTML(f)}</div>`;
   }
   const attrs = `id="${id}" data-f="${esc(key)}" aria-describedby="${id}-h"${dis}${f.max ? ` maxlength="${f.max}"` : ''}${f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : ''}`;
-  let ctl;
   if (f.opts) {
     const opts = v && !f.opts.includes(v) ? [v, ...f.opts] : f.opts;
-    ctl = `<span class="om-select"><select class="om-input" ${attrs}><option value="">не выбрано</option>${opts.map((x) => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></span>`;
-  } else if (f.long) {
-    ctl = `<textarea class="om-input" rows="${f.rows || 3}" ${attrs}>${esc(v || '')}</textarea>`;
-  } else {
-    const num = f.num ? ` inputmode="${f.int ? 'numeric' : 'decimal'}"` : '';
-    ctl = `<span class="om-inputwrap"><input class="om-input" type="text"${num} value="${esc(v == null ? '' : v)}" ${attrs}>${f.unit ? `<span class="om-unit">${esc(f.unit)}</span>` : ''}</span>`;
+    return `<div class="ps-r om-pick"><label class="ps-l" for="${id}">${esc(f.label)}${req}${hintHTML(f)}</label><span class="ps-v${v ? '' : ' w'}">${esc(v || 'не указано')}</span>
+      <select ${attrs}><option value="">не указано</option>${opts.map((x) => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
   }
-  return `<div class="om-field"><label class="om-flabel" for="${id}">${esc(f.label)}${req}</label>${ctl}${hintHTML(f)}</div>`;
+  const num = f.num ? ` inputmode="${f.int ? 'numeric' : 'decimal'}"` : '';
+  const ctl = f.long ? `<textarea rows="${f.rows || 3}" ${attrs}${f.bare ? ` aria-label="${esc(f.label)}"` : ''}>${esc(v || '')}</textarea>`
+    : `<input type="text"${num} value="${esc(v == null ? '' : v)}" ${attrs}>${f.unit ? `<span>${esc(f.unit)}</span>` : ''}`;
+  if (f.bare) return `<div class="iv-area">${ctl}</div>${f.hint ? hintHTML(f) : ''}`;
+  return `<div class="iv-field">${`<label for="${id}">${esc(f.label)}${req}</label>`}<div class="${f.long ? 'iv-area' : 'iv-in'}">${ctl}</div>${hintHTML(f)}</div>`;
 }
 
 // Фото фасада с прошлого осмотра — по ОИ, последнее (согласовано 16.11.2026).
@@ -1702,12 +1712,14 @@ function facadeOf(o) {
 }
 
 function docsBlock(o) {
-  if (!o.docs.length) return '<div class="om-card om-empty">Документов для выезда нет</div>';
+  if (!o.docs.length) return `${headHTML('Документы для выезда')}${emptyHTML('Документов нет')}`;
   const groups = new Map();
   o.docs.forEach((d) => { const k = d.owner || 'Объект оценки'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); });
-  return [...groups].map(([owner, list]) => `<h2 class="om-cap om-sec">${esc(owner)}</h2><div class="om-group">${list.map((d) => d.file
-    ? `<a class="om-row" href="${href({ v: 'doc', id: o.id, doc: d.id })}"><span class="om-row-ico om-t-blue">${ico('docs')}</span><span class="om-row-tx"><b>${esc(d.type || d.name)}</b>${d.type ? `<small>${esc(d.name)}</small>` : ''}</span>${ico('chev', 18)}</a>`
-    : `<div class="om-row om-off"><span class="om-row-ico">${ico('docs')}</span><span class="om-row-tx"><b>${esc(d.type || d.name)}</b><small>файла нет</small></span></div>`).join('')}</div>`).join('');
+  return [...groups].map(([owner, list]) => `${headHTML(owner, list.length)}<ul class="pc-rows pc-docs">${list.map((d) => {
+    const pdf = /pdf/i.test(`${(d.file || {}).mime || ''} ${d.name || ''}`);
+    const inner = `<span class="pc-thumb pc-thumb-doc"><span class="doc-ic big" data-f="${pdf ? 'pdf' : 'img'}" aria-hidden="true"><i></i><b>${pdf ? 'PDF' : 'JPG'}</b></span></span><span class="pc-row-main"><b>${esc(d.type || d.name)}</b><span>${esc(d.file ? (d.type ? d.name : '') : 'файла нет')}</span></span>`;
+    return `<li>${d.file ? `<a class="pc-row" href="${href({ v: 'doc', id: o.id, doc: d.id })}">${inner}<span class="pc-chev" aria-hidden="true"></span></a>` : `<div class="pc-row om-off">${inner}</div>`}</li>`;
+  }).join('')}</ul>`).join('');
 }
 
 // Документ — во всю страницу, без окна поверх (правило «без модальных окон»).
@@ -1718,17 +1730,24 @@ function viewDoc(o, q) {
   const name = doc ? doc.doc.type || doc.doc.name || (f && f.name) || 'Документ' : 'Документ';
   const isPdf = f && (/pdf/i.test(f.mime || '') || /\.pdf$/i.test(f.name || '') || /^data:application\/pdf/.test(f.dataUrl || ''));
   return `${back(href({ v: 'obj', id: q.id, tab: 'docs' }), o ? o.title : 'Объект')}
-    <h1 class="om-title om-title-sm">${esc(name)}</h1>
-    ${!f || !f.dataUrl ? '<div class="om-card om-empty">У документа нет файла</div>'
+    <h1 class="ps-big">${esc(name)}</h1>
+    ${!f || !f.dataUrl ? emptyHTML('У документа нет файла')
       : isPdf ? `<iframe class="om-docview" src="${esc(f.dataUrl)}" title="${esc(name)}"></iframe>`
         : `<img class="om-docimg" src="${esc(f.dataUrl)}" alt="${esc(name)}">`}`;
 }
 
 // Нижняя панель главных разделов (как у стенда; «Сегодня» стал «Мои объекты» 18.11.2026).
 function bottomNav(v, todayN) {
-  const at = { today: 'today', trips: 'trips', menu: 'menu', notes: 'menu' }[v] || 'today';
-  const items = [['today', 'today', 'Мои объекты', todayN], ['trips', 'trips', 'Выезды'], ['menu', 'menu', 'Меню']];
-  return `<nav class="om-bnav" aria-label="Разделы">${items.map(([k, icon, label, n]) => `<a class="om-btab${at === k ? ' on' : ''}" href="${href({ v: k })}" aria-current="${at === k}">${ico(icon, 22)}${n ? `<b class="om-badge">${n}</b>` : ''}<span>${label}</span></a>`).join('')}</nav>`;
+  const at = { today: 'today', menu: 'menu', notes: 'menu', instr: 'menu', remarks: 'remarks' }[v] || 'trips';
+  return tabBarHTML([{ key: 'today', label: 'Обзор', icon: 'over', badge: todayN, href: href({ v: 'today' }) }, { key: 'trips', label: 'Выезды', icon: 'home', href: href({ v: 'trips' }) },
+    { key: 'remarks', label: 'Заметки', icon: 'notes', href: href({ v: 'remarks' }) }, { key: 'menu', label: 'Меню', icon: 'menu', href: href({ v: 'menu' }) }], at);
+}
+// Лист «Ещё», «Действия» шапки и «Ещё» карточки.
+function sheetOf(ui, q, unread, o) {
+  if (ui.sheet === 'strip') return sheetHTML('Осмотры', sheetItems(STRIP_MORE.map(([k, label, to]) => ({ label, href: to, on: (q.v || '') === k }))));
+  if (ui.sheet === 'more') return sheetHTML('Действия', sheetItems([{ label: 'Входящие', href: href({ v: 'notes' }), n: unread || '' }, { label: 'Основные разделы', href: href({ v: 'menu' }) }, { label: 'Сменить тему', attr: 'data-ns-theme' }]));
+  if (ui.sheet === 'card') return sheetHTML('Ещё', sheetItems([...(o && routeHref(o) ? [{ label: 'Маршрут', href: routeHref(o) }] : []), { label: 'Инструкции', href: href({ v: 'instr' }) }, ...(o && o.state !== 'done' && !o.removed ? [{ label: 'Осмотр не состоялся', attr: 'data-ps-fail' }] : [])]));
+  return '';
 }
 
 export function mountOsmotr(host) {
@@ -1747,8 +1766,6 @@ export function mountOsmotr(host) {
   // Выбранные позиции описи (в одну карточку) — по описи; сменилась опись — выбор снимается.
   const sel = new Set();
   let selFor = '';
-  // Раскрытые разделы ОИ — «ОИ|раздел»; адрес с &s= (прежний экран раздела) раскрывает свой.
-  const opened = new Set();
   let cur = null; // объект на экране (obj, doc, oi, sec)
 
   const dropMap = () => { if (map) { try { map.remove(); } catch { /* уже снята */ } } map = null; mapKey = ''; };
@@ -1757,10 +1774,7 @@ export function mountOsmotr(host) {
     // Прежний адрес поиска (v=search) — «Выезды» с тем же запросом.
     if (q.v === 'search') q = { ...q, v: 'trips' };
     const v = q.v || 'today';
-    // Последний список (главная, «Выезды», меню) — куда вести «Назад» из входящих.
-    if (LIST_LABELS[v]) ui.listFrom = { ...q, v };
     dirty = false;
-    if (q.oi && q.s) opened.add(q.oi + '|' + q.s);
     const person = session.state.person;
     const all = myObjects(person);
     const notes = notesOf(person);
@@ -1772,14 +1786,15 @@ export function mountOsmotr(host) {
     if (ui.askFor !== q.id) ui.asking = false;
     if (ui.carFor !== (v === 'car' ? q.id + '|' + q.car : '')) { ui.carFor = v === 'car' ? q.id + '|' + q.car : ''; ui.carLeave = ''; ui.carErr = ''; }
     if (selFor !== q.id + '|' + q.inv + '|' + (q.to || '')) { sel.clear(); selFor = q.id + '|' + q.inv + '|' + (q.to || ''); }
-    const screen = v === 'trips' ? viewTrips(withCars(all), q, unread, ui) : v === 'menu' ? viewMenu(all, unread)
-      : v === 'notes' ? viewNotes(notes, ui.listFrom) : v === 'obj' ? viewObj(o, q, ui) : v === 'doc' ? viewDoc(o, q)
-        : v === 'oi' || v === 'sec' ? viewOi(o, q, opened, savedAt, ui) : v === 'ph' ? viewPhoto(o, q)
-          : v === 'report' ? viewReport(q, routeCame, ui.listFrom) : v === 'cad' ? viewCad(q, ui.cadRow, ui.detachAsk, ui.listFrom) : v === 'file' ? viewFile(all, q, ui) : v === 'plans' ? viewPlans(all, ui) : v === 'stats' ? viewStats(q, ui.listFrom) : v === 'instr' ? viewInstr(q, () => { if ((q.v || '') === 'instr') render(); })
-          : v === 'inv' ? viewInv(o, q, sel, ui.filters, ui) : v === 'item' ? viewItem(o, q) : v === 'car' ? viewCar(o, q, ui) : viewToday(all, q, unread);
+    ui.tabs = ''; ui.overlay = '';
+    if (ui.search && v !== 'trips') ui.search = false;
+    let screen = v === 'trips' ? viewTrips(withCars(all), q, unread, ui) : v === 'menu' ? viewMenu(all, unread)
+      : v === 'notes' ? viewNotes(notes) : v === 'obj' ? viewObj(o, q, ui) : v === 'doc' ? viewDoc(o, q)
+        : v === 'oi' || v === 'sec' ? viewOi(o, q, savedAt, ui) : v === 'ph' ? viewPhoto(o, q)
+          : v === 'report' ? viewReport(q, routeCame, unread) : v === 'cad' ? viewCad(q, ui.cadRow, ui.detachAsk, unread) : v === 'file' ? viewFile(all, q, ui) : v === 'plans' ? viewPlans(all, ui, q, unread) : v === 'stats' ? viewStats(q, unread) : v === 'instr' ? viewInstr(q, () => { if ((q.v || '') === 'instr') render(); })
+          : v === 'inv' ? viewInv(o, q, sel, ui.filters, ui) : v === 'item' ? viewItem(o, q) : v === 'car' ? viewCar(o, q, ui) : v === 'remarks' ? viewRemarks(unread) : viewToday(all, q, unread);
     const openParcel = !!(scope.$('.om-parcel') && scope.$('.om-parcel').open);
-    const asBar = session.state.role !== 'insp'
-      ? `<div class="om-asbar" role="status"><span>Вы смотрите как: осмотрщик</span><a href="#/">Вернуться</a></div>` : '';
+    const asBar = `<div class="om-asbar" role="status"><span>Вы смотрите как: осмотрщик</span><button type="button" data-role-pick>Сменить роль</button><button type="button" data-ns-theme aria-label="Сменить тему">Тема</button></div>`;
     const geoAt = o ? ((loadTask(o.typeId, o.ocId) || {}).geo || {}).at || '' : '';
     const keepMap = v === 'obj' && map && mapKey === q.id + '|' + geoAt && (q.tab || 'task') === 'task';
     const mapEl = keepMap ? map.getContainer() : null;
@@ -1787,7 +1802,11 @@ export function mountOsmotr(host) {
     const ae = document.activeElement;
     const focus = ae && ae.id && scope.root.contains(ae) ? { id: ae.id, a: ae.selectionStart, b: ae.selectionEnd } : null;
     const top0 = (scope.$('.om-app') || {}).dataset?.v === v ? (scope.$('.om-scr') || {}).scrollTop || 0 : 0;
-    scope.setHTML(`<div class="om-app" data-v="${esc(v)}">${asBar}<main class="om-scr">${screen}</main>${inObj || ['report', 'cad', 'plans', 'instr', 'file', 'stats'].includes(v) ? '' : bottomNav(v, todayN)}</div>`);
+    let top = '';
+    screen = screen.replace(/<!--head-->([\s\S]*?)<!--\/head-->/, (_, h) => { top = h; return ''; });
+    const card = inObj || v === 'file';
+    const overlay = ui.overlay || sheetOf(ui, q, unread, o);
+    scope.setHTML(`<div class="om-app mshell${card ? ' mshell-card' : ''}${v === 'menu' ? ' sections-open' : ''}" data-v="${esc(v)}">${asBar}<div class="om-scr">${top}<main class="content ps-content"><div class="screen-slot">${screen}</div></main></div>${ui.tabs || (card ? '' : bottomNav(v, todayN))}${overlay}</div>`);
     const ef = scope.$('[data-evening]');
     if (ef) syncDay(ef);
     if (top0) scope.$('.om-scr').scrollTop = top0;
@@ -1820,6 +1839,27 @@ export function mountOsmotr(host) {
     else if (o.lat != null) new gl.Marker({ color: '#1668c9' }).setLngLat([o.lon, o.lat]).addTo(m);
   }
 
+  // Листы снизу: «Ещё» полосы, «Действия», «Ещё» карточки; закрывают крестик, фон, Esc и переход.
+  const closeSheets = () => { const was = ui.sheet || ui.tripFilters || ui.filters; ui.sheet = ''; ui.tripFilters = false; ui.filters = false; if (was) render(); };
+  scope.on('click', '[data-ps-sheet]', (e, b) => { ui.sheet = b.dataset.psSheet; render(); scope.$('.msheet-close')?.focus({ preventScroll: true }); });
+  scope.on('click', '[data-ps-close]', closeSheets);
+  scope.on('click', '[data-ps-back]', (e, b) => { if (e.target === b) closeSheets(); });
+  scope.on('click', '.msheet-item', (e, b) => {
+    ui.sheet = '';
+    const to = b.getAttribute('href');
+    if (!to || to === location.hash) render();
+    if (!b.matches('[data-ps-fail]') || !cur) return;
+    const d = scope.$('#om-fail');
+    if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } else location.hash = href({ v: 'obj', id: cur.id });
+  });
+  const onKey = (e) => { if (e.key === 'Escape') closeSheets(); };
+  document.addEventListener('keydown', onKey);
+  scope.on('click', '[data-ps-go]', (e, b) => { location.hash = b.dataset.psGo; });
+  scope.on('click', '[data-ps-search]', () => {
+    ui.search = true;
+    if ((q.v || '') === 'trips') { render(); scope.$('[data-search] input')?.focus(); } else { ui.searchFocus = true; location.hash = href({ v: 'trips' }); }
+  });
+  scope.on('click', '[data-ps-chat]', () => host.toast('Чаты сотрудников — раздел системы, в макете не показан', 'info'));
   scope.on('submit', '[data-search]', (e, form) => {
     e.preventDefault();
     location.hash = href({ ...q, v: 'trips', q: form.q.value.trim() });
@@ -1873,11 +1913,6 @@ export function mountOsmotr(host) {
     render();
   });
 
-  // Раздел раскрыт или свёрнут — запоминается: перерисовка после правки не сворачивает его.
-  scope.on('click', '.om-acc > summary', (e, sum) => {
-    const k = q.oi + '|' + sum.parentElement.dataset.sec;
-    if (sum.parentElement.open) opened.delete(k); else opened.add(k);
-  });
   // --- опись: выбор «в одну карточку», нерабочее, осмотрено ранее, снимки карточки, «Нет в описи», поиск ---
   const curInv = () => (cur && q.inv ? inventoryOf(session.state.person, cur.id, q.inv) : null);
   const curItem = () => {
@@ -2157,9 +2192,9 @@ export function mountOsmotr(host) {
     const url = f ? URL.createObjectURL(f) : '';
     if (url) box.dataset.url = url;
     const open = `href="${esc(url)}" target="_blank" rel="noopener"`;
-    box.innerHTML = f ? `<div class="om-file om-file-new"><a class="om-file-prev" ${open} aria-label="Открыть: ${esc(f.name)}">${/pdf/i.test(f.type) ? '<span class="om-file-pdf" aria-hidden="true">PDF</span>' : `<img src="${esc(url)}" alt="">`}</a>
-      <a class="om-file-tx" ${open}><b>${esc(f.name)}</b><small>${esc(fileMeta({ name: f.name, mime: f.type, size: f.size }))} · будет отправлен с ответом</small></a>
-      <span class="om-file-act"><a class="om-btn om-btn-sm" ${open}>${ico('photo', 16)}Открыть</a><button type="button" class="om-btn om-btn-sm om-btn-ghost-danger" data-cad-file-clear>${ico('trash', 16)}Убрать</button></span></div>` : '';
+    box.innerHTML = f ? `<div class="ps-r om-file"><a class="om-file-prev" ${open} aria-label="Открыть: ${esc(f.name)}">${/pdf/i.test(f.type) ? '<span class="doc-ic big" data-f="pdf" aria-hidden="true"><i></i><b>PDF</b></span>' : `<img src="${esc(url)}" alt="">`}</a>
+      <a class="ps-tx" ${open}><b>${esc(f.name)}</b><small>${esc(fileMeta({ name: f.name, mime: f.type, size: f.size }))} · уйдёт с ответом</small></a>
+      <button type="button" class="iv-ic" data-cad-file-clear aria-label="Убрать">${icon('trash')}</button></div>` : '';
   });
   scope.on('click', '[data-cad-file-clear]', (e, b) => {
     const form = b.closest('form');
@@ -2469,13 +2504,15 @@ export function mountOsmotr(host) {
 
   // Съёмка: снимки — к этому ОИ, в выбранную категорию.
   scope.on('change', '[data-shoot]', (e, input) => {
-    if (!cur || !oiOf()) return;
+    const oiId = input.dataset.shootOi || oiOf();
+    if (!cur || !oiId) return;
     const files = [...(input.files || [])];
-    const err = files.map((f) => addPhoto(cur.typeId, cur.ocId, f, { oiId: oiOf(), cat: input.dataset.shoot }).error).find(Boolean);
+    const err = files.map((f) => addPhoto(cur.typeId, cur.ocId, f, { oiId, cat: input.dataset.shoot }).error).find(Boolean);
     input.value = '';
     render();
     if (err) { const st = scope.$('.om-shoot'); if (st) st.insertAdjacentHTML('afterbegin', `<p class="om-warn" role="alert">${esc(err)}</p>`); }
   });
+  scope.on('change', '[data-shoot-to]', (e, el) => { location.hash = el.value; });
   scope.on('change', '[data-ph-cat]', (e, el) => { if (cur) { movePhoto(cur.typeId, cur.ocId, el.dataset.phCat, { cat: el.value }); render(); } });
   scope.on('click', '[data-ph-del]', (e, b) => {
     if (!cur) return;
@@ -2524,8 +2561,9 @@ export function mountOsmotr(host) {
         showLeave(to);
         return;
       }
-      const prevV = q.v; q = nq; ui.detachAsk = ''; render(); const same = q.v === prevV && ['search', 'trips', 'stats'].includes(q.v); if (!same && !(q.v === 'plans' && q.at) && !(q.v === 'instr' && q.b)) scope.root.querySelector('.om-scr')?.scrollTo(0, 0); },
+      const prevV = q.v; q = nq; ui.detachAsk = ''; ui.sheet = ''; if (q.v !== prevV) { ui.tripFilters = false; ui.filters = false; if (ui.searchFocus) ui.search = true; } render(); if (ui.searchFocus) { ui.searchFocus = false; scope.$('[data-search] input')?.focus(); } const same = q.v === prevV && ['search', 'trips', 'stats'].includes(q.v); if (!same && !(q.v === 'plans' && q.at) && !(q.v === 'instr' && q.b)) scope.root.querySelector('.om-scr')?.scrollTo(0, 0); },
     destroy() {
+      document.removeEventListener('keydown', onKey);
       dropMap();
       clearTimeout(t);
       window.removeEventListener('inside:inspections', onChanged);

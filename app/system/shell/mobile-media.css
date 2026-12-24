@@ -1,0 +1,112 @@
+@media(max-width:767px){
+body[data-page=docs] .mshell .dgr .dgr-head{
+  display:grid; grid-template-columns:minmax(0,1fr) auto auto;
+  gap:6px var(--m-gap); padding:8px 5px 10px; min-height:var(--m-hit);
+}
+body[data-page=docs] .mshell .dgr .dgr-head b{grid-column:1/-1; grid-row:2}
+body[data-page=docs] .mshell .dgr .dgr-head b:empty{display:none}
+body[data-page=docs] .mshell .dgr .dgr-eni{
+  justify-self:start; max-width:100%; border-radius:var(--m-pill);
+  background:var(--m-field); color:var(--ink-body);
+}
+body[data-page=docs] .mshell .dgr .dgr-n{
+  min-width:24px; padding:3px 7px; border-radius:var(--m-pill); background:var(--surface-5);
+  text-align:center; font-weight:600; color:var(--ink-body);
+}
+body[data-page=docs] .mshell .dgr .dgr-list{border-radius:var(--m-sheet-radius); border:1px solid var(--line-soft)}
+body[data-page=docs]:not([data-docs-pgrid]) .mshell .dgr-list .dc2-foot{flex-wrap:wrap; gap:4px var(--m-gap)}
+body[data-page=docs]:not([data-docs-pgrid]) .mshell .dgr-list :is(.dc2-ok,.dc2-wait){
+  padding:3px 8px; border-radius:var(--m-pill); background:color-mix(in srgb,currentColor 10%,transparent);
+  font-size:var(--t-caption); overflow-wrap:anywhere;
+}
+body[data-page=photos] .mshell .stack-cap[data-pho-stack]{padding-inline:6px; min-height:var(--m-hit)}
+body[data-page=photos] .mshell .stack-cap[data-pho-stack] b{
+  font-size:var(--t-caption); font-weight:650; font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere;
+}
+body[data-page=photos] .mshell .pho-pview,.pp-where-sheet .pp-vseg{
+  border-radius:var(--m-radius); padding:3px; background:var(--m-field); max-width:100%;
+  border:1px solid var(--m-edge);
+}
+body[data-page=photos] .mshell .pho-pview button,.pp-where-sheet .pp-vseg button,
+.modal.pp-where-sheet .pp-vpick button,.modal.pp-where-sheet .pp-cat,.mshell .pp .pp-head .pp-pill,
+.mshell .pp .pp-link,.mshell .pp .pp-chip,.modal.pp-where-sheet .pda-big,
+.mshell .pp-dock .pp-con .pp-cat,.mshell .pp-dock-sel .pp-selbar .pp-sel-cat{
+  min-width:0; min-height:var(--m-height); height:auto; border-radius:var(--m-radius);
+  color:var(--ink-body); font-size:var(--m-text); font-weight:600; line-height:1.25;
+  overflow-wrap:anywhere;
+}
+.modal.pp-where-sheet .pp-vpick button,.modal.pp-where-sheet .pp-cat,.mshell .pp .pp-head .pp-pill,
+.mshell .pp .pp-link,.mshell .pp .pp-chip,.modal.pp-where-sheet .pda-big{
+  max-width:100%; padding:7px 11px; white-space:normal; background:var(--m-field); border:1px solid var(--m-edge);
+}
+.modal.pp-where-sheet .pp-vpick button{padding:9px 2px}
+body[data-page=photos] .mshell .pho-pview button{padding-inline:5px}
+body[data-page=photos] .mshell .pho-pview button[aria-selected=true],.pp-where-sheet .pp-vseg button.on,
+.modal.pp-where-sheet .pp-cat.on,.mshell .pp .pp-head .pp-pill.on,.modal.pp-where-sheet .pp-vpick button.on,
+.modal.pp-where-sheet .pp-where-it.on,.modal.pp-place .pp-where-it[aria-pressed=true],.modal.pdv-sheet .pdv-doc.on{
+  color:var(--ink); background:var(--m-selected); box-shadow:inset 0 0 0 1px var(--m-edge);
+}
+.modal:is(.pp-where-sheet,.pdv-sheet):not(.pp-place) .pp-where-head{
+  display:flex; align-items:center; gap:var(--m-gap); justify-content:space-between; padding-inline:12px;
+}
+.modal:is(.pp-where-sheet,.pdv-sheet) .pp-where-head b{min-width:0; line-height:1.2; overflow-wrap:anywhere}
+.modal.pda-sheet .pp-where-head .pda-cancel{order:2}
+.modal.pp-where-sheet .pp-where-head button,.modal.pdv-sheet .pp-where-head button{flex:none}
+.modal.pp-where-sheet .pp-where-cats{gap:var(--m-gap)}
+.modal.pda-sheet .pda .pda-big svg{
+  width:24px; height:24px; padding:0; color:var(--m-accent); background:transparent; border-radius:0;
+}
+.modal.pda-sheet .pda .pp-where-h{text-align:start; margin-bottom:var(--m-gap)}
+.modal.pda-sheet .pda summary,.modal.pda-sheet .pda-search,.modal.pp-place .pp-place-search,
+.modal.pdv-sheet .pdv-group,.modal.pp-where-sheet:not(.pp-place) .pp-where-list{
+  min-height:var(--m-height); background:var(--m-field); border:1px solid var(--m-edge);
+  border-radius:var(--m-field-radius); color:var(--ink);
+}
+.modal.pda-sheet .pda summary{text-align:start; padding:10px 14px}
+.modal.pda-sheet .pda-search,.modal.pp-place .pp-place-search input{font-size:var(--m-text)}
+.modal.pda-sheet .pda .pda-fmt{background:var(--m-selected); color:var(--ink-body); border-radius:var(--m-pill)}
+.modal.pda-sheet [data-pda-preview] .pda-cancel{margin-top:var(--m-gap)}
+.modal.pdv-sheet .pdv-group{flex:none}
+.modal.pdv-sheet .pdv-dtx b{white-space:normal; overflow-wrap:anywhere}
+.modal.pdv-sheet .pdv-doc.on :is(b,.pdv-tick){color:var(--ink)}
+.modal.pp-where-sheet .pp-where-it .pp-where-tx b,.modal.pdv-sheet .pdv-dtx b{font-size:var(--m-text); font-weight:600}
+@media(max-width:359px){
+  .modal.pp-where-sheet .pp-vseg:has(>button:nth-child(3)){grid-template-columns:1fr 40% 1fr}
+  .modal.pp-where-sheet .pp-where-head:has([data-v-reset]){flex-wrap:wrap}
+  .modal.pp-where-sheet .pp-where-head:has([data-v-reset]) b{order:-1; flex-basis:100%; text-align:center}
+}
+.mshell .pho-light-phone .pl-top .pl-obj,.mshell .pho-light-phone .pl-top .pl-round,
+.modal.pp-place .pp-where-head button{
+  min-height:var(--m-hit); min-width:var(--m-hit); border-radius:var(--m-pill);
+  background:var(--m-glass); border:1px solid var(--m-glass-border); color:var(--ink);
+  box-shadow:var(--m-glass-shadow); -webkit-backdrop-filter:var(--m-glass-blur); backdrop-filter:var(--m-glass-blur);
+}
+body :is(.pc-viewer .vmode, .mreader-head, .icq-view .vdoc-heading, .reader-window .vdoc-heading) .tool-btn:is([data-view-window], [download], [data-vdoc-close]:enabled){
+  display:grid; place-items:center; flex:none; width:var(--m-hit); height:var(--m-hit); padding:0; text-decoration:none;
+  border-radius:var(--m-pill); background:var(--m-glass); border:1px solid var(--m-glass-border); color:var(--ink);
+  box-shadow:var(--m-glass-shadow); -webkit-backdrop-filter:var(--m-glass-blur); backdrop-filter:var(--m-glass-blur);
+}
+body :is(.pc-viewer .vmode, .mreader-head, .icq-view .vdoc-heading, .reader-window .vdoc-heading) .tool-btn:active{opacity:.7}
+.mshell .pho-light-phone .pl-strip .pl-thumb{min-width:var(--m-hit)}
+.mshell .pho-light-phone .pl-strip .pl-thumb.on{box-shadow:0 0 0 2px var(--blue-500),0 0 0 3px white}
+.pdv .pdv-none{overflow-wrap:anywhere}
+.mshell .pp-dock .pp-con .pp-cats{padding:3px 25px 4px 6px; gap:6px}
+.mshell .pp-dock .pp-con .pp-cat{color:var(--camera-muted)}
+.mshell .pp-dock .pp-con .pp-cat.on{background:var(--m-selected); color:var(--ink)}
+.mshell .pp-dock .pp-con .pp-cat.on::before{content:none}
+.mshell .pp-dock .pp-con .pp-pick{
+  flex:none;width:var(--m-hit);height:var(--m-hit);border-radius:50%;
+  background:var(--m-glass);box-shadow:var(--m-glass-shadow);border:1px solid var(--m-glass-border)
+}
+.modal.pp-where-sheet.pda-sheet{max-height:calc(100dvh - env(safe-area-inset-top,0px) - 16px)}
+.modal.pda-sheet .pda{overflow-y:auto;overscroll-behavior:contain}
+.modal.pda-sheet .pda [data-pda-preview] :is(canvas,img){max-height:clamp(64px,18dvh,160px);border-radius:8px}
+.modal.pda-sheet .pda [data-pda-error]{color:var(--tone-red);overflow-wrap:anywhere}
+.mshell .pp-dock-sel .pp-selbar .pp-sel-cat{
+  background:var(--m-highlight),var(--m-action-bg); color:var(--m-action-ink); box-shadow:var(--m-action-shadow);
+}
+.mshell .pp .pp-tile.on{--pp-mark:var(--m-action-bg)}
+@media(prefers-reduced-motion:reduce){
+  .mshell .pho-light-phone .pl-strip .pl-thumb{transition:none; transform:none}
+}
+}

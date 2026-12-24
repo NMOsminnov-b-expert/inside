@@ -1,0 +1,14 @@
+import { __css } from '../env.js';
+await __css(new URL('./mobile-pages.css', import.meta.url).href);
+await __css(new URL('./mobile.css', import.meta.url).href);
+await __css(new URL('./mobile-estate.css', import.meta.url).href);
+await __css(new URL('./mobile-launch.css', import.meta.url).href);
+await __css(new URL('./mobile-kit.css', import.meta.url).href);
+await __css(new URL('./mobile-settings.css', import.meta.url).href);
+await __css(new URL('./mobile-controls.css', import.meta.url).href);
+await __css(new URL('./mobile-dates-pager.css', import.meta.url).href);
+await __css(new URL('./mobile-media.css', import.meta.url).href);
+await __css(new URL('./mobile-actions.css', import.meta.url).href);
+await __css(new URL('./mobile-unified.css', import.meta.url).href);
+await __css(new URL('./mobile-glass.css', import.meta.url).href);
+await __css(new URL('./mobile-filters.css', import.meta.url).href);

@@ -246,7 +246,7 @@ function focusColumn(ctx, side) {
   ctx.ui.cmpFocus = side;
   s.$$('[data-cmp-drop]').forEach((c) => c.classList.toggle('cmp-focus', c.dataset.cmpDrop === side));
   const n = side === 'right' ? 2 : 1;
-  s.$$('.vtabs-list .vtab').forEach((t) => {
+  s.$$('.vpk-list [data-vtab]').forEach((t) => {
     t.title = t.title.replace(/щелчок — открыть в колонке \d/, 'щелчок — открыть в колонке ' + n);
   });
 }

@@ -3,6 +3,7 @@
 // (kernel/dialog.js) не подходит — там только текстовые поля, а тут нужны
 // select/date/файл/теги, поэтому модалка собрана здесь напрямую поверх тех же
 // глобальных классов .modal-back/.modal (kernel/tokens.css).
+import { dateFieldHTML } from '../../kit/kernel/dateField.js';
 import { esc } from '../../kernel/dom.js';
 import { pageViewerHTML, bindPageViewer, elementScope } from '../../kernel/viewer/pageViewer.js';
 import { pickFile, attachedFileFrom, isFileTooLarge, MAX_DOC_FILE_MB } from '../../kernel/fileUpload.js';
@@ -39,7 +40,7 @@ function formInnerHTML(draft) {
       </select>
     </div>
     <div class="field"><label>Дата документа</label>
-      <input class="input" type="date" data-df-date value="${esc(draft.date || '')}">
+      ${dateFieldHTML({ value: draft.date || '', attrs: 'data-df-date', calendar: true })}
     </div>
     <div class="field"><label>№ документа</label>
       <input class="input" data-df-number value="${esc(draft.number || '')}">
@@ -64,7 +65,7 @@ function formInnerHTML(draft) {
       <input class="input" data-df-reg-authority value="${esc(draft.regAuthority || '')}">
     </div>
     <div class="field"><label>Дата регистрации</label>
-      <input class="input" type="date" data-df-reg-date value="${esc(draft.regDate || '')}">
+      ${dateFieldHTML({ value: draft.regDate || '', attrs: 'data-df-reg-date', calendar: true })}
     </div>
     <div class="field"><label>Принадлежность</label>
       <input class="input" data-df-affiliation value="${esc(draft.affiliation || '')}">

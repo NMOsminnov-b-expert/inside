@@ -16,6 +16,7 @@
 //            выбираются списком рядом с числом;
 //   key    — устойчивое имя: значение хранится по нему, и одинаковый ключ в
 //            разных категориях сохраняет введённое при смене категории.
+import { dateFieldHTML } from '../kit/kernel/dateField.js';
 import { esc } from './dom.js';
 import { numText } from './numField.js';
 import { msDropBodyHTML } from './multiSelect.js';
@@ -96,7 +97,7 @@ export function fieldHTML(params, f, attr, idPrefix) {
         rows="2">${esc(value)}</textarea>`;
     }
     if (f.type === 'date') {
-      return `<input class="input mu-date" type="date" id="${id}" data-${attr}="${esc(f.key)}" value="${esc(value)}">`;
+      return `${dateFieldHTML({ value: value, attrs: `id="${id}" data-${attr}="${esc(f.key)}"`, calendar: true })}`;
     }
 
     // Числовое поле — общее для всего макета (kernel/numField.js): разряды,

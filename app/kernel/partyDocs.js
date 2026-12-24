@@ -17,6 +17,7 @@
 //
 // ДЛЯ СЕРВЕРНОЙ ВЕРСИИ: привязка — связь «участник — документ» в базе (многие ко многим), а не ключи в записи;
 // строки «Не подтверждён документом» — отдельная таблица с автором и временем.
+import { dateFieldHTML } from '../kit/kernel/dateField.js';
 import { esc } from './dom.js';
 import { paintPdfCanvases } from './viewer/pdf.js';
 import { openDocViewer } from './viewer/state.js';
@@ -83,7 +84,7 @@ export function partyDocsHTML(rec, kind, i, p) {
   const urow = (u) => `<div class="pd-urow" data-pd-u="${esc(ref)}|${esc(u.id)}">
       <input class="input" data-pd-uk="type" value="${esc(u.type)}" placeholder="Решение, приказ…" aria-label="Вид документа" list="pd-types">
       <input class="input" data-pd-uk="no" value="${esc(u.no)}" placeholder="№" aria-label="Номер документа">
-      <input class="input" type="date" data-pd-uk="date" value="${esc(u.date)}" aria-label="Дата документа">
+      ${dateFieldHTML({ value: u.date, attrs: 'data-pd-uk="date"', label: 'Дата документа', calendar: true })}
       <input class="input" data-pd-uk="issuer" value="${esc(u.issuer)}" placeholder="кем выдан, серия…" aria-label="Кем выдан, серия">
       <button type="button" class="pd-x" data-pd-udel aria-label="Убрать строку" title="Убрать">×</button></div>`;
   return `<div class="pd" data-pd="${esc(ref)}">

@@ -1,5 +1,6 @@
 import { esc } from '../dom.js';
 
+import { fileTypeHTML } from '../../kit/kernel/viewerPicker.js';
 import { tabKey } from './state.js';
 import { ICON_ARCHIVE, ICON_UPLOAD } from './icons.js';
 import { pagerHTML, zoomHTML, rotateHTML } from './tools.js';
@@ -84,33 +85,24 @@ export function tabsBarHTML(ctx, vd, mate = null, cmp = null) {
     // откроется по щелчку.
     const col = cmp ? (paired ? 1 : (on ? 2 : 0)) : 0;
     const where = cmp ? ` · щелчок — открыть в колонке ${cmp.focus === 'right' ? 2 : 1}` : '';
-    return `<div class="vtab ${on && !cmp ? 'active' : ''} ${col ? 'in-col c' + col : ''}" role="tab" aria-selected="${on}" tabindex="${on ? 0 : -1}"
+    return `<div class="vpk-it ${on && !cmp ? 'cur' : ''} ${col ? 'cur' : ''}" role="tab" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-edge="slate"
       data-vtab="${key}" draggable="true" title="${col ? `Колонка ${col} · ` : ''}${esc(d.type)} · ${esc(d.name)}${where}">
-      ${col ? `<span class="cmp-chip c${col}" aria-hidden="true">${col}</span>` : ''}<span class="vtab-t">${esc(tabLabel(x.sc, d))}</span>
-      ${can('closeTabs') ? `<button type="button" class="vtab-x" data-vtabclose="${key}" tabindex="-1"
-        title="Закрыть вкладку (Alt+W)" aria-label="Закрыть «${esc(d.name)}»">×</button>` : ''}
+      <div class="vpk-row"><button type="button" class="vpk-open" tabindex="-1">${fileTypeHTML({ name: (d.file && d.file.name) || d.name, mime: d.file && d.file.mime })}<span class="vpk-tx"><b>${esc(tabLabel(x.sc, d))}</b></span></button>
+      ${col ? `<span class="vpk-now">● колонка ${col}</span>` : on ? '<span class="vpk-now">● на экране</span>' : ''}
+      ${can('closeTabs') ? `<button type="button" class="tool-btn vtab-x" data-vtabclose="${key}" tabindex="-1" title="Закрыть (Alt+W)" aria-label="Закрыть «${esc(d.name)}»">×</button>` : ''}</div>
     </div>`;
   };
-  // Вкладки — в своей прокручиваемой полосе, а «+» рядом, вне прокрутки: иначе
-  // меню «+» обрезалось бы краем полосы.
-  return `<div class="vtabs">
-    <div class="vtabs-list" role="tablist" aria-label="Открытые документы">${list.map(tab).join('')}</div>
-    ${!can('attach') && !rest.length ? '' : `<div class="dd vtab-add">
-      <button type="button" class="vtab-plus" data-dd-toggle title="Открыть или прикрепить документ (Ctrl+O)"
-        aria-label="Открыть или прикрепить документ">+</button>
-      <div class="dd-menu">
-        ${can('attach') ? '<button data-vattach><span>Прикрепить файлы…</span><kbd>Ctrl+O</kbd></button>' : ''}
-        ${can('attach') && folderSupported() ? `<button data-vlocal-dir title="Прикреплённые файлы копируются в папку на этом компьютере">${
-    folderName() ? `Копии файлов: папка «${esc(folderName())}»` : 'Копировать файлы в папку…'}</button>` : ''}
-        ${rest.length ? '<div class="dd-sep"></div><div class="dd-cap">Документы записи</div>' : ''}
-        ${rest.map((x) => `<button data-vaddtab="${tabKey(x.sc, x.d.id)}" title="${esc(x.d.name)}">${docRowHTML(x.sc, x.d)}</button>`).join('')}
-        ${rest.length > 1 ? `<div class="dd-sep"></div><button data-vopenall>Открыть все · ${rest.length}</button>` : ''}
-      </div>
-    </div>`}
-  </div>`;
+  const cur = vd && docListFor(ctx, vd.scope).find((t) => t.id === vd.id);
+  const title = cur ? tabLabel(vd.scope, cur) : rest.length ? 'Документы есть — выберите, что открыть' : 'Документов нет';
+  const others = rest.map((x) => `<div class="vpk-it" data-edge="slate"><div class="vpk-row"><button type="button" class="vpk-open" data-vaddtab="${tabKey(x.sc, x.d.id)}" title="${esc(x.d.name)}">${fileTypeHTML({ name: (x.d.file && x.d.file.name) || x.d.name, mime: x.d.file && x.d.file.mime })}<span class="vpk-tx"><b>${esc(x.d.type)}</b><span>${scopeLabel(x.sc)} · ${esc(x.d.name)}</span></span></button></div></div>`).join('');
+  // Список документов — E-state: имя файла в плашке, по щелчку открытые и остальные документы записи
+  return `<div class="vpk" data-vpk>
+    <button type="button" class="vpk-btn" data-vp-doc title="${esc(title)}"><span class="vpk-burger" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h12M4 10h12M4 14h12"/></svg></span>${fileTypeHTML({ name: cur ? (cur.file && cur.file.name) || cur.name : '', mime: cur && cur.file && cur.file.mime })}<span class="vpk-nm"><b>${esc(title)}</b>${list.length > 1 ? `<span>${list.length} открыто</span>` : ''}</span></button>
+    <div class="vpk-pop" role="dialog" aria-label="Документы"><div class="vpk-list" role="tablist" aria-label="Документы">${list.map(tab).join('')}${others}</div>
+      ${can('attach') ? `<div class="vpk-f"><button type="button" class="vpk-b p" data-vattach>Прикрепить файл</button>${folderSupported() ? `<button type="button" class="vpk-b" data-vlocal-dir title="Прикреплённые файлы копируются в папку на этом компьютере">${folderName() ? `Папка «${esc(folderName())}»` : 'Копии в папку…'}</button>` : ''}${rest.length > 1 ? `<button type="button" class="vpk-b" data-vopenall>Открыть все · ${rest.length}</button>` : ''}</div>` : ''}
+    </div></div>`;
 }
 
-// Пустая лента — зона для файлов: большая, с пунктирной рамкой и кнопкой
 // выбора рядом (практика: зона не должна быть только для перетаскивания).
 function dropHTML(ctx, text) {
   const rest = notOpened(ctx);
@@ -151,7 +143,7 @@ export function renderDocMode(ctx, vctx) {
   if (!d.pages.length) {
     return {
       tabsBar,
-      right: archive,
+      actions: archive,
       body: dropHTML(ctx, 'У документа нет файла'),
     };
   }
@@ -168,7 +160,7 @@ export function renderDocMode(ctx, vctx) {
   // с надписью «« Миниатюры» занимала строку ленты.
   const sel = ctx.ui.pageSel || [];
   const railOff = ctx.ui.railCollapsed === true;
-  const body = `<div class="vbody">${railOff ? '' : `<div class="vrail">
+  const body = `<div class="vbody"><div class="vrail ${railOff ? 'collapsed' : ''}"><div class="vrail-toggle" data-vrail-toggle></div>
     <div class="vrail-list" data-vrail-list>
     ${d.pages.map((p, i) => `<div class="vthumb doc ${p.kind === 'pdf' ? 'real' : ''} ${i + 1 === dSt.page ? 'active' : ''} ${sel.includes(i + 1) ? 'sel' : ''}"
       data-vthumb="${i + 1}" ${can('editPages') ? 'draggable="true"' : ''}
@@ -176,12 +168,12 @@ export function renderDocMode(ctx, vctx) {
       ${p.kind === 'pdf' && d.file && d.file.dataUrl ? `<canvas class="vthumb-canvas" data-pdf-src="${p.src}" data-pdf-url="${esc(d.file.dataUrl)}" data-pdf-thumb="96"></canvas>` : ''}
       ${p.scan != null && p.kind === 'image' && d.scanPages && d.scanPages[p.scan] && d.scanPages[p.scan].dataUrl ? `<img class="vthumb-img" src="${esc(d.scanPages[p.scan].dataUrl)}" alt="" loading="lazy">` : ''}
       ${can('editPages') ? `<button class="vthumb-del" data-vdelpage="${i + 1}" title="Убрать страницу">×</button>` : ''}<span class="vthumb-num">${i + 1}</span></div>`).join('')}
-    </div></div>`}
+    </div></div>
     <div class="vstage" data-vstage><div class="vribbon" data-vribbon>
       ${d.pages.map((p, i) => `<div class="vpage-wrap" data-vpageblk="${i + 1}"><div class="vpage" data-vpageinner style="${pageArStyle(d, p)}transform:rotate(${dSt.rot}deg)">${docPageHTML(d, i + 1)}</div></div>`).join('')}
     </div></div></div>`;
 
-  return { tabsBar, tools, right: archive, body, rail: true };
+  return { tabsBar, tools, actions: archive, body, rail: true };
 }
 
 // Пропорция листа (высота к ширине) — для режима «страница целиком»: ширину

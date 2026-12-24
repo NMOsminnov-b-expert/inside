@@ -1,0 +1,200 @@
+
+.mshell{--r-panel:22px;--r-control:var(--m-field-radius);--r-mini:9px;--r-sheet:var(--m-sheet-radius)}
+.mshell .mtop,.mshell .mtop:has(>.micon:nth-last-child(4)){
+  flex-wrap:nowrap;justify-content:initial;gap:5px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;margin-bottom:4px;
+}
+.mshell .mtop .mtop-titles,.mshell .mtop:has(>.micon:nth-last-child(4)) .mtop-titles{flex:1 1 auto;min-width:0}
+.mshell .mtop-title{font-size:1.375rem;line-height:1.2;overflow-wrap:anywhere}
+.mshell .micon,.mshell .docs-detail .dd-head .btn{border-radius:var(--r-control);border:1px solid var(--line);background:var(--surface-5);color:var(--blue-700);box-shadow:none;backdrop-filter:none}
+.mshell .bnav.mtabbar{height:66px;left:10px;right:10px;border-radius:var(--r-panel);padding:5px;grid-auto-columns:minmax(0,1fr);background:var(--glass-plate);border-color:var(--line);color:var(--ink)}
+.mshell .mtab{border-radius:var(--r-control);height:54px;border:1px solid transparent}
+.mshell .mtab.active{border-color:var(--blue-200);background:var(--blue-100);color:var(--blue-700)}
+.mshell .mtab-label{font-size:.625rem;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mshell :is(.btn,.pc-seg,.itab,.tab,.chip,.pc-dock-main){border-radius:var(--m-pill)}
+.mshell .btn-primary{background:var(--surface-5);border:1px solid var(--blue-500);color:var(--blue-700);box-shadow:none}
+.mshell .btn-ok{background:var(--surface-5);border:1px solid var(--green-100);color:var(--green-700)}
+.mshell :is(.input,.select,.textarea){border-color:var(--line-input);background:var(--panel)}
+.mshell :is(.msheet,.pc-dock,.pc-list,.pc-rows,.pc-blank,.card){border-radius:var(--r-panel)}
+.mshell .msheet{border:1px solid var(--line);border-top:3px solid var(--tone-blue);border-bottom-left-radius:0;border-bottom-right-radius:0;background:var(--glass-pop)}
+.mshell .msheet-item{border-radius:var(--r-control);min-height:48px}
+.mshell .msheet-group{border-radius:var(--r-panel)}
+.mshell .pc-sum{padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--tone-blue);border-radius:var(--r-panel);background:var(--panel)}
+body[data-module=vehicle] .mshell .pc-sum,body[data-module=mechanisms] .mshell .pc-sum{border-left-color:var(--tone-teal)}
+.mshell .pc-group{gap:0;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--panel);overflow:hidden}
+.mshell .pc-group>h3{margin:0;padding:10px 12px;border-bottom:1px solid var(--line-soft);border-left:3px solid var(--tone-blue);background:var(--surface-5);color:var(--ink-body);font-size:var(--t-strong)}
+.mshell .pc-group>.pc-list,.mshell .pc-group>.pc-rows{border:0;border-radius:0}
+.mshell .pc-list:not(.pc-group .pc-list){border-left:3px solid var(--tone-teal)}
+.mshell .pc-seg[data-pc-seg=notes]{color:var(--notes-tab);border-color:var(--notes-tab)}
+body[data-page=oc-menu] .mshell .reg-line.record-card{border:1px solid var(--line);border-left:3px solid var(--tone-blue);border-radius:var(--r-panel);background:var(--panel);box-shadow:0 1px 2px var(--sh-soft)}
+body[data-page=oc-menu] .mshell .reg-line.record-card:has(.status[data-tone=green]){border-left-color:var(--tone-teal)}
+body[data-page=oc-menu] .mshell .reg-line.record-card:has(.status[data-tone=amber]){border-left-color:var(--tone-amber)}
+body[data-page=oc-menu] .mshell .reg-line.record-card:has(.status[data-tone=violet]){border-left-color:var(--violet-600)}
+body[data-page=oc-menu] .mshell .reg-line.record-card::before{display:none}
+body[data-page=oc-menu] .mshell .record-card .record-top{margin-bottom:4px}
+body[data-page=oc-menu] .mshell .record-card .reg-line-title{font-size:0.9375rem}
+body[data-page=oc-menu] .mshell .record-card .record-summary{border-top:1px solid var(--line-soft);padding-top:4px}
+body[data-page=docs] .mshell .docs-card{border:1px solid var(--line);border-left:3px solid var(--tone-blue);border-radius:var(--r-panel);background:var(--panel)}
+body[data-page=docs] .mshell .docs-card:has(.chip-teal){border-left-color:var(--tone-teal)}
+body[data-page=docs] .mshell .docs-card:has(.chip-amber){border-left-color:var(--tone-amber)}
+body[data-page=notes] .mshell .nt-row{border-left:3px solid var(--notes-tab);border-radius:var(--r-panel);background:var(--panel)}
+.mshell :is(.us-pane,.imain,.dc-step,.ipanel){border-radius:var(--r-panel)}
+.msections .msheet-item{gap:12px}.msections .msheet-ico{color:var(--blue-700)}
+.mviewer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow-y:auto}
+.mshell .mviewer-tool{min-width:0;min-height:80px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--surface-5);font-size:var(--t-label);color:var(--ink-body);overflow-wrap:anywhere}
+.mshell .mviewer-tool.active{border-color:var(--m-edge);background:var(--m-selected);color:var(--ink)}
+.mviewer-tool svg{width:23px;height:23px}.mviewer-tool img{width:100%;height:110px;object-fit:contain;background:white;border:1px solid var(--line)}
+.mshell .mviewer-sheet{max-height:80dvh}
+.mviewer-tools{display:none}
+@media(max-width:767px){
+  .mshell:has(.pc-viewer .viewer)>.mtop,.mshell:has(.pc-viewer .viewer)>.mtabbar,.mshell:has(.pc-viewer .viewer) .pc-dock{visibility:hidden;pointer-events:none}
+  body[data-module] .mshell .pc-viewer{position:fixed;inset:0;z-index:150;height:100dvh;margin:0;background:var(--bg)}
+  body[data-module] .mshell .pc-viewer .viewer{position:relative;inset:auto;width:100%;height:100%;min-height:0;max-height:none;display:flex;flex-direction:column;border:0;border-radius:0;overflow:hidden}
+  body[data-module] .mshell .pc-viewer .vhead{flex:none;display:flex;flex-direction:column;background:var(--glass-plate)}
+  body[data-module] .mshell .pc-viewer .vmode{padding:8px;min-height:58px;display:flex;align-items:center;flex-wrap:nowrap;gap:4px}
+  body[data-module] .mshell .pc-viewer .vmode-btn{padding:0 8px;height:44px;min-width:44px;border-radius:var(--r-control);font-size:0.8125rem}
+  body[data-module] .mshell .pc-viewer .vtitle{display:none}
+  body[data-module] .mshell .pc-viewer .vburger{display:flex;flex:none;width:44px;height:44px;border-radius:var(--r-control)}
+  body[data-module] .mshell .pc-viewer .vclose{margin-left:auto;flex:none;width:44px;height:44px;border-radius:var(--r-control)}
+  body[data-module] .mshell .pc-viewer .vtabs{flex:none;min-height:44px;overflow:auto;flex-wrap:nowrap}
+  body[data-module] .mshell .pc-viewer .vtab{min-height:44px;flex:none;max-width:220px}
+  body[data-module] .mshell .pc-viewer .vbody{flex:1;min-height:0;overflow:hidden}
+  body[data-module] .mshell .pc-viewer .vstage{overflow:auto;padding-bottom:90px;min-width:0}
+  body[data-module] .mshell .pc-viewer .vribbon{min-width:100%;max-width:none}
+  body[data-module] .mshell .pc-viewer .vpage{max-width:none;width:calc(100% * var(--vzoom,1));min-height:0}
+  body[data-module] .mshell .pc-viewer .vsb{display:flex;position:absolute;left:0;top:0;bottom:0;max-width:90%;width:min(340px,90%);z-index:35;background:var(--panel);box-shadow:var(--shadow)}
+  body[data-module] .mshell .pc-viewer .vtoolbar,body[data-page=docs] .mshell .docs-detail .vtoolbar{position:absolute;top:auto;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;transform:none;width:auto;max-width:none;z-index:25;padding:6px;display:flex;flex-wrap:nowrap;gap:4px;justify-content:space-between;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--glass-plate);backdrop-filter:blur(18px)}
+  body[data-module] .mshell .pc-viewer .vtoolbar>.tool-group:not(:first-child){display:none}
+  .mshell .viewer .vtoolbar>.tool-group:first-child{display:flex;align-items:center;flex-wrap:nowrap;gap:4px;padding:0;border:0;min-width:0}
+  body[data-module] .mshell .pc-viewer .vtoolbar .tool-btn,.mshell .docs-detail .vtoolbar .tool-btn{min-width:44px;width:44px;height:44px;padding:0;border-radius:var(--r-control);border:1px solid var(--line);background:var(--surface-5);color:var(--blue-700)}
+  body[data-module] .mshell .pc-viewer .vtoolbar .page-input,.mshell .docs-detail .page-input{width:38px;height:44px;border-radius:var(--r-control);font-size:1.0625rem}
+  .mshell .viewer .mviewer-tools{display:grid;place-items:center;flex:none}
+  body[data-module] .mshell .pc-viewer .cmp{display:flex;flex-direction:column;flex:1;min-height:0;padding-bottom:78px;overflow:hidden}
+  body[data-module] .mshell .pc-viewer .cmp-col{width:100%;flex:1;min-width:0;min-height:0;border-bottom:1px solid var(--line)}
+  body[data-module] .mshell .pc-viewer .cmp-split{display:none}
+  body[data-module] .mshell .pc-viewer .cmp-h{min-height:46px;flex-wrap:nowrap;gap:4px;font-size:11px}
+  body[data-module] .mshell .pc-viewer .cmp-h .cmp-title,body[data-module] .mshell .pc-viewer .cmp-h .cmp-num{display:none}
+  body[data-module] .mshell .pc-viewer .cmp-h .cmp-pick{min-width:0;flex:1;font-size:0.8125rem;min-height:44px}
+  body[data-module] .mshell .pc-viewer .cmp-h .tool-btn{min-width:32px;height:44px}
+  body[data-module] .mshell .pc-viewer .cmp-fold{display:none}
+  body[data-page=docs] .mshell .docs-detail .mreader-head{padding-top:calc(8px + env(safe-area-inset-top));background:var(--glass-plate);gap:8px}
+  body[data-page=docs] .mshell .docs-detail .mreader-head strong{font-size:0.9375rem}
+  body[data-page=docs] .mshell .docs-detail .mreader-tabs{border-radius:0;background:var(--surface-5)}
+  body[data-page=docs] .mshell .docs-detail .mreader-tabs button{border-radius:var(--r-control);border:1px solid var(--line);min-height:44px}
+  body[data-page=docs] .mshell .docs-detail .mreader-tabs button[aria-selected=true]{background:var(--blue-100);color:var(--blue-700);border-color:var(--blue-500)}
+}
+@media(max-width:359px){.mshell .mtop-title{font-size:1.0625rem}.mshell .mtop{gap:4px;padding-inline:10px}.mshell .mtab-label{font-size:.6rem}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.mshell :is(.msheet,.bnav.mtabbar),.mshell .viewer .vtoolbar{background:var(--panel);backdrop-filter:none}}
+@media(max-width:767px){
+  body[data-module] .mshell .pc-viewer .vmode{flex:0 0 auto;height:auto}
+  body[data-module] .mshell .pc-viewer .vtabs{padding:4px 8px;min-height:44px}
+  body[data-module] .mshell .pc-viewer .vtab{border-radius:var(--r-control);border:1px solid var(--line);padding:6px 9px;min-height:36px}
+  body[data-module] .mshell .pc-viewer .vtab.active{border-color:var(--blue-500)}
+  body[data-module] .mshell .pc-viewer .vrail{display:none}
+}
+body[data-page=users] .mshell .us-search,
+body[data-page=import] .mshell .imp>.page-topline,
+body[data-page=dictionaries] .mshell .dc-q-box{display:none}
+body[data-page=users] .mshell .us-tr{border:1px solid var(--line);border-left:3px solid var(--tone-blue);border-radius:var(--r-panel);background:var(--panel)}
+body[data-page=users] .mshell .us-pos{border:1px solid var(--line);border-left:3px solid var(--tone-teal);border-radius:var(--r-panel);background:var(--panel)}
+.mshell .pc-note-card{border-radius:var(--r-panel);border:1px solid var(--line);border-left:3px solid var(--notes-tab);background:var(--panel)}
+@media(max-width:767px){
+  body[data-page=docs] .mshell .docs-detail[data-reader-tab=audit] .hist-scroll{flex:1;min-height:0;overflow:auto;padding:12px}
+  body[data-module] .mshell .pc-viewer .vsb{flex:none;width:min(360px,94vw);max-width:94vw}
+  body[data-module] .mshell .pc-viewer .cmp{padding-bottom:env(safe-area-inset-bottom)}
+}
+.mshell .msheet{border-top-left-radius:var(--r-sheet);border-top-right-radius:var(--r-sheet)}
+.mshell .bnav.mtabbar{border-radius:var(--r-sheet)}
+.mshell .mviewer-tool{border-radius:22px}
+body[data-page=oc-menu] .mshell .reg-line.record-card{height:124px;min-height:124px;margin:0 0 8px;padding:10px 12px;border-radius:22px}
+body[data-page=oc-menu] .mshell .reg-line.record-card[data-tone=teal]{border-left-color:var(--tone-teal)}
+body[data-page=oc-menu] .mshell .reg-line.record-card[data-tone=slate]{border-left-color:var(--tone-slate)}
+body[data-page=oc-menu] .mshell .reg-line.record-card[data-tone=rose]{border-left-color:var(--rose-600)}
+body[data-page=oc-menu] .mshell .record-card .reg-line-title{font-size:15px;line-height:1.3;margin-bottom:3px}
+body[data-page=oc-menu] .mshell .record-card .record-top{min-height:20px;margin-bottom:4px}
+body[data-page=oc-menu] .mshell .record-card .record-kind{letter-spacing:0}
+body[data-page=oc-menu] .mshell .record-card .record-summary{margin-top:auto;padding-top:6px}
+body[data-page=oc-menu] .mshell .record-card .record-eni{font-size:0.8125rem;margin:0}
+body[data-page=oc-menu] .mshell .reg-line-status .chip{padding:3px 6px;border:1px solid currentColor;border-radius:7px;background:var(--surface-5);font-size:11px}
+.mshell .mviewer-tool{min-height:72px;padding:8px 5px;gap:6px;border-radius:12px;font-size:11px}
+.mviewer-pages .mviewer-tool{min-height:144px}
+@media(max-width:767px){
+  body[data-module] .mshell .pc-viewer .vmode{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+  body[data-module] .mshell .pc-viewer .vclose{grid-row:1;grid-column:1;margin:0;font-size:0}
+  body[data-module] .mshell .pc-viewer .vclose::after{content:'‹';font-size:1.75rem;line-height:1}
+  body[data-module] .mshell .pc-viewer .vtitle{display:block;grid-row:1;grid-column:2 / 4;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.9375rem;font-weight:600}
+  body[data-module] .mshell .pc-viewer .vburger{grid-row:1;grid-column:4}
+  body[data-module] .mshell .pc-viewer .vmode-btn{grid-row:2;grid-column:auto;min-height:36px;height:36px;border:1px solid var(--line)}
+  body[data-module] .mshell .pc-viewer .vmode-btn[data-vmode=doc]{grid-column:1 / 3}
+  body[data-module] .mshell .pc-viewer .vmode-btn[data-vmode=compare]{grid-column:3 / 5}
+  body[data-module] .mshell .pc-viewer .vmode:has([data-vmode=photo]){grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 44px}
+  body[data-module] .mshell .pc-viewer .vmode:has([data-vmode=photo]) .vmode-btn{grid-column:auto;grid-row:auto}
+  body[data-module] .mshell .pc-viewer :is([data-vtabs],.vfiles){display:none}
+  body[data-module] .mshell .pc-viewer .vtoolbar>.tool-group:has([data-vzoom-]),body[data-page=docs] .mshell .docs-detail .vtoolbar>.tool-group:has([data-vzoom-]){display:flex;gap:2px;border:0;padding:0;align-items:center;min-width:0}
+  .mshell .viewer .vtoolbar :is([data-vfit],[data-vhand]){display:none}
+  .mshell .viewer .vtoolbar [data-vpage],.mshell .viewer .vtoolbar [data-vpage]+.muted{display:none}
+  .mshell .viewer .vtoolbar .mreader-pages{font-size:0.8125rem;white-space:nowrap;min-width:50px;width:auto;padding:0 4px}
+  .mshell .viewer .vtoolbar .zoom-label{font-size:11px;min-width:35px;text-align:center}
+  body[data-module] .mshell .pc-viewer .vtoolbar,body[data-page=docs] .mshell .docs-detail .vtoolbar{left:10px;right:10px;gap:2px;padding:5px;border-radius:22px}
+  .mshell .viewer .vstage{background-color:var(--surface-10);background-image:radial-gradient(var(--line) .7px,transparent .7px);background-size:12px 12px}
+}
+@media(max-width:359px){
+  body[data-module] .mshell .pc-viewer .vtoolbar .tool-btn,.mshell .docs-detail .vtoolbar .tool-btn{min-width:36px;width:36px}
+  .mshell .viewer .vtoolbar .mreader-pages{min-width:42px}
+  .mshell .viewer .vtoolbar .zoom-label{min-width:30px}
+}
+.mshell .pc-oc>.pc-sum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px}
+.mshell .pc-oc>.pc-sum>.pc-state{grid-row:1;grid-column:2;margin:0;justify-content:flex-end}
+.mshell .pc-oc>.pc-sum>.pc-kicker{grid-row:1;align-self:center;font-size:11px}
+.mshell .pc-oc>.pc-sum>:is(.pc-title,.pc-sub,.pc-eni,.pc-note){grid-column:1/-1}
+.mshell .pc-oc>.pc-sum>.pc-title{font-size:1.375rem}
+.mshell .pc-oc>.pc-sum>.pc-eni{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.mshell .pc-facts{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;margin:0;padding:14px}
+.mshell .pc-facts>.pc-kv{display:flex;flex-direction:column;align-items:flex-start;border:0;padding:0;gap:6px;min-width:0}
+.mshell .pc-facts dt{font-size:0.8125rem;color:var(--muted)}
+.mshell .pc-facts dd{font-size:0.9375rem;text-align:left;font-weight:600;margin:0;overflow-wrap:anywhere}
+.mshell .pc-pane{display:flex;flex-direction:column;gap:12px}
+.mshell .pc-group:nth-child(2)>h3{border-left-color:var(--tone-teal)}
+.mshell .pc-group:nth-child(3)>h3{border-left-color:var(--tone-amber)}
+body[data-module] .mshell .pc-viewer .vtitle{text-align:left}
+.mshell .pc-oc[data-seg]>.pc-sum{padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--tone-blue);border-radius:22px}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-kicker{margin:0;font-size:11px}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-title{margin:3px 0;font-size:1.375rem;line-height:1.25}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-sub{font-size:13px}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-eni{margin-top:5px;font-size:0.8125rem}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-state{gap:5px;flex-wrap:wrap;max-width:170px}
+.mshell .pc-state .chip{border-radius:7px}
+.mshell .pc-dock:not(.pc-editbar):not(.pc-dock-secondary){position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));width:auto;margin:0;padding:8px;border:1px solid var(--line);border-radius:22px;background:var(--glass-plate);backdrop-filter:blur(18px);z-index:45;gap:8px}
+.mshell .pc:has(.pc-dock:not(.pc-dock-secondary)){padding-bottom:80px}
+.mshell .pc-dock .pc-primary{border:1px solid var(--blue-500);background:var(--surface-5);color:var(--blue-700)}
+.mshell .pc-dock .pc-more{border:1px solid var(--line);background:var(--surface-5)}
+.mshell .viewer .vtoolbar button.zoom-label{border:0;background:transparent;color:var(--muted);padding:0;min-height:44px;cursor:pointer}
+.mshell .pc-facts>.pc-kv{justify-content:flex-start;align-self:start}
+.mshell .pc-facts dt{flex:none}
+body[data-module] .mshell .pc-viewer .vpage:has(.vpdf-canvas),body[data-page=docs] .mshell .vpage:has(.vpdf-canvas){background:#fff;color:#172033}
+body[data-page=oc-menu] .mshell .record-card .record-eni{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body[data-page=oc-menu] .mshell .record-card .record-footer{flex:none}
+body[data-page=oc-menu] .mshell .reg-line.record-card{height:136px;min-height:136px}
+body[data-page=oc-menu] .mshell .record-card .record-kind{flex:1;overflow:hidden}
+body[data-page=oc-menu] .mshell .record-card .record-kind-label{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body[data-page=oc-menu] .mshell .record-card .record-summary{flex-wrap:nowrap}
+body[data-page=oc-menu] .mshell .record-card .reg-line-status{flex:none}
+body[data-page=oc-menu] .mshell .record-card .reg-line-status .chip-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-page=oc-menu] .mshell .record-card .status[data-tone] .chip,
+.mshell .pc-oc[data-seg] .pc-state .chip{
+  color:var(--chip-ink);background:var(--chip-bg);border-color:var(--chip-line);border-radius:7px;
+}
+body[data-page=oc-menu] .mshell .record-card .record-summary .record-eni{flex:1 1 0;width:0;min-width:0}
+body[data-page=oc-menu] .mshell .record-card .record-summary .record-footer{flex:0 0 auto}
+body[data-page=oc-menu] .mshell .record-card .record-kind-label{min-width:0}
+body[data-page=oc-menu] .mshell .record-card .reg-line-status .chip{max-width:100%}
+.mshell .msheet-back:has(.mviewer-sheet){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+.mshell .mviewer-sheet{background:var(--panel);border-top-left-radius:22px;border-top-right-radius:22px}
+.mshell .mviewer-sheet .msheet-heading{padding:8px 16px;gap:8px}
+.mshell .mviewer-sheet .msheet-heading h2{font-size:17px}
+.mshell .mviewer-sheet .msheet-body{padding:4px 14px 14px}
+.mviewer-jump{display:flex; align-items:center; gap:8px; padding:0 16px 8px; color:var(--ink-faint); font-variant-numeric:tabular-nums}
+.mviewer-jump input{width:84px; min-height:44px; border:1px solid var(--line); border-radius:14px; background:var(--surface-5); font:inherit; font-size:1rem; text-align:center; color:var(--ink)}
+.mviewer-jump button{margin-left:auto; border:0; background:transparent; min-height:44px; font:inherit; font-weight:600; color:var(--ink-accent)}
+.mviewer-pages canvas{width:100%; height:110px; object-fit:contain}
+.mshell .mviewer-pages .mviewer-tool{font-size:.88rem; font-variant-numeric:tabular-nums; scroll-margin:8px}
+.mshell .mviewer-pages .mviewer-tool.active{box-shadow:inset 0 0 0 2px var(--accent); color:var(--ink-accent); font-weight:700}

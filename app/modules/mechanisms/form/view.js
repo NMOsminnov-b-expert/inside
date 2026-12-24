@@ -13,6 +13,7 @@
 // из таблицы «Группы движимого имущества»): класс → подгруппа → тип, и у
 // подгруппы свой набор основных и дополнительных параметров. Так устроен лист
 // «Модель» той же таблицы: три зависимых списка и параметры выбранного типа.
+import { dateFieldHTML } from '../../../kit/kernel/dateField.js';
 import { esc } from '../../../kernel/dom.js';
 import { fmtNum } from '../../../kernel/fmt.js';
 import { numText } from '../../../kernel/numField.js';
@@ -214,7 +215,7 @@ function fieldHTML(unit, f) {
       </select>`;
     }
     if (f.type === 'date') {
-      return `<input class="input mu-date" type="date" id="${id}" data-mu-f="${esc(f.key)}" value="${esc(value)}">`;
+      return `${dateFieldHTML({ value: value, attrs: `id="${id}" data-mu-f="${esc(f.key)}"`, calendar: true })}`;
     }
     if (f.type === 'checks') return checksHTML(f, value);
 
