@@ -550,7 +550,7 @@ body[data-page="inspections"] .ip-early b{color:var(--violet-700);font-size:12px
 body[data-page="inspections"] .ip-early-note{color:var(--muted);white-space:pre-line}
 body[data-page="inspections"] .ip-early-drift{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--warn,var(--text))}
 body[data-page="inspections"] .ip-flag.early{background:var(--violet-50);color:var(--violet-700);box-shadow:inset 0 0 0 1px var(--violet-600)}
-body[data-page="inspections"] .ip-tbl td .ip-flag.drift{display:table;margin:3px 0 0;white-space:normal}
+body[data-page="inspections"] .ip-tbl td .ip-flag.drift{display:block;width:fit-content;margin:3px 0 0;white-space:normal}
 body[data-page="inspections"] .ip-tbl td:has(.ip-flag.drift),
 body[data-page="inspections"] .on-scene .ip-tbl tr[data-ip-row] td:nth-child(4 of :not(.ip-td-docs)):has(.ip-flag.drift){white-space:normal}
 
@@ -596,7 +596,7 @@ body[data-page="inspections"] .ip-contacts-list a{color:var(--blue-700);font-wei
 
 /* Отметки «зависло» и «отсутствие» — строкой под состоянием (в узком
    столбце они уходили под многоточие). */
-body[data-page="inspections"] .ip-grouped td .ip-flag{display:table;margin:3px 0 0}
+body[data-page="inspections"] .ip-grouped td .ip-flag{display:block;width:fit-content;margin:3px 0 0}
 body[data-page="inspections"] .ip-grouped td:has(.ip-flag){white-space:normal}
 body[data-page="inspections"] .ip-tbl col.c-state{width:150px}
 body[data-page="inspections"] .ip-bulk2 .input{width:130px}
@@ -1161,6 +1161,10 @@ body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-state) t
 body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-state) tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)){grid-column:2 / span 2;grid-row:3;
   display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;text-align:left}
 body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-state) tr[data-ip-row] td:nth-child(5 of :not(.ip-td-docs)) .ip-flag{display:inline-block;margin:0}
+/* «К назначению» с картой: отметка · адрес · покрытие ОИ, под ним «Подробности» — столбцы у очереди другие, чем у «Назначено». */
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-cov) tr[data-ip-row] td:nth-child(2 of :not(.ip-td-docs)){grid-column:2;grid-row:1 / span 2;text-align:left;white-space:normal}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-cov) tr[data-ip-row] td:nth-child(3 of :not(.ip-td-docs)){grid-column:3;grid-row:1}
+body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide):has(col.c-cov) tr[data-ip-row] td.ip-td-x:nth-child(4 of :not(.ip-td-docs)){grid-column:3;grid-row:2;text-align:right}
 body[data-page="inspections"] .on-scene .ip-oi-all{display:none}
 body[data-page="inspections"] .ip-oi-all{color:var(--muted)}
 body[data-page="inspections"] .on-scene .ip-tbl:not(.ip-wide) .ip-obj-t{font-size:13px;font-weight:500;line-height:1.35}
