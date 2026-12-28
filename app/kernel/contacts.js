@@ -118,7 +118,8 @@ const ICON = {
 const svg = (name) => `<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor"
   stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
 
-function initials(name) {
+// Инициалы для кружка с человеком: первые буквы двух слов.
+export function initials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   return ((parts[0] || '?')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
 }

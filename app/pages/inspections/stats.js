@@ -351,6 +351,7 @@ export function historyHTML(all, f, current, limit) {
   const groups = new Map();
   shown.forEach((r) => { const d = dayOf(r.e.at); if (!groups.has(d)) groups.set(d, []); groups.get(d).push(r); });
   const html = `<div class="icols ip-cols"><div class="ip-scroll ipc-hist">
+    <div class="ipc-hd"><span>Время</span><span>Кто</span><span>Событие</span><span>Объект</span></div>
     ${[...groups.entries()].map(([day, list]) => `<section class="ipc-day">
       <h3 class="ipc-day-h">${esc(dayTitle(day))} <span>${list.length}</span></h3>
       <ul>${list.map(({ e, s }) => `<li class="ipc-ev ${current === rowKey(e) ? 'cur' : ''} ${isNew(e) ? 'is-new' : ''}" data-ip-row="${esc(rowKey(e))}">
