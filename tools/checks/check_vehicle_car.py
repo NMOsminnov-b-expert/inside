@@ -113,6 +113,9 @@ def run(t):
     t.ck(grip.count() == 1, 'у таблицы состояния нет перегородки ширины')
     th = pg.locator('.vh-cond th[data-col="el"]')
     th.scroll_into_view_if_needed()
+    # Карточка въезжает с анимацией: тянуть, когда перегородка встала на место.
+    t.wait_until("""() => { const x = document.querySelector('.vh-cond [data-col-grip="el"]').getBoundingClientRect(), k = x.left + '|' + x.top;
+      const same = window.__gripAt === k; window.__gripN = same ? (window.__gripN || 0) + 1 : 0; window.__gripAt = k; return window.__gripN > 12; }""")
     w0 = th.bounding_box()['width']
     b = grip.bounding_box()
     pg.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2)
