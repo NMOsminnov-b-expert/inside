@@ -1,0 +1,307 @@
+/* Стиль E-state для десктопа макета: каркас и страницы. Контролы и переменные — набор app/kit/. */
+:root:root{--glass:rgb(255 255 255 / 44%);--glass-line:rgb(19 32 45 / 10%);--glass-sh:0 10px 28px rgb(26 42 58 / 10%);--card-sh:var(--shadow);--aurora:none;--ns-blur:blur(12px) saturate(150%);--ns-pop:#fff}
+:root:root[data-theme=dark]{
+  color-scheme:dark;
+  --fill-head:#202c3b;--fill-hover:#1e2937;--fill-pick:#1e3a5c;--ink-ctl:#d2dcea;--ink-icon:#7e90a6;--slate-400:#5d708a;--red-50:#33201f;--red-600:#ec7676;
+  --brand-600:#2fb39a;--brand-700:#7fd0bf;--brand-ink:#e6edf6;
+  --glass:rgb(22 30 41 / 52%);--glass-line:rgb(255 255 255 / 10%);--glass-sh:0 16px 42px rgb(0 0 0 / 55%),0 2px 8px rgb(0 0 0 / 40%),inset 0 1px 0 rgb(255 255 255 / 9%);
+  --ns-blur:blur(14px) saturate(140%);--ns-pop:#161e29;
+}
+
+/* Каркас: меню и шапка — стекло над мягким свечением фона */
+:root:root body{background:var(--bg)}
+:root:root body[data-page="osmotr"] .app{padding:0;gap:0}
+:root:root .goto-in:focus-within{border-color:var(--blue-500)}
+:root:root :is(.goto-list,.dd-menu){border-radius:16px;border-color:var(--line);background:var(--ns-pop);box-shadow:0 18px 48px rgb(15 23 42 / 28%)}
+
+/* Таблицы страниц — в вид таблиц набора */
+:root:root tbody th{background:var(--panel)}
+:root:root :is(thead th,.th){font-size:var(--t-caption);font-weight:700;letter-spacing:var(--tr-caps);text-transform:uppercase;color:var(--ink-strong);background:var(--surface-5)}
+/* Стрелку рисует сам список набора */
+:root:root .psel-value{background-image:none;padding-right:10px}
+:root:root .card{border-radius:16px;border-width:1px;border-color:var(--line)}
+:root[data-theme=dark] .maplibregl-canvas{filter:brightness(.72) saturate(.8)}
+
+/* Страницы лежат на общем фоне, без собственной подложки */
+:root:root body :is(.inst-page,.dc,.sc){background:none}
+:root:root body .docs-period.docs-period .input{min-height:0;height:28px;border:0;border-radius:0;background:none;box-shadow:none}
+:root:root body .ipanel.ipanel{border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+
+/* Осмотры: шапка раздела и рабочая область — E-state (.ins-*), своё — сетка, карта и панель назначения */
+body[data-page="inspections"] .content{pointer-events:auto}
+body[data-page="inspections"] .ins-screen{position:relative;z-index:1;height:100%;min-height:0}
+body[data-page="inspections"] .ins-main{position:relative;flex:1;min-height:0}
+body[data-page="inspections"] .ins-main>.ip-page{--isle-gap:0px;--scene-top:0px;height:100%}
+body[data-page="inspections"] .on-sheet .ip{background:none;box-shadow:none;border-radius:0;gap:12px}
+body[data-page="inspections"] .on-sheet .ip.ins-today{display:flex}
+body[data-page="inspections"] .ins-tools .ip-jump{position:relative}
+body[data-page="inspections"] .ip-isles{display:flex;gap:8px;position:static;margin-left:auto}
+body[data-page="inspections"] .ip-histsec>.ip-work{display:flex;flex-direction:column;min-height:0;padding:0;background:none}
+body[data-page="inspections"] [data-ip-hist]{flex:1;min-height:0}
+body[data-page="inspections"] .on-sheet .ip.ip-peoplesec{display:grid;grid-template-columns:var(--side-w,300px) minmax(0,1fr);overflow:visible}
+body[data-page="inspections"] .on-sheet .ip.ip-peoplesec.has-detail{grid-template-columns:var(--side-w,300px) minmax(0,1fr) var(--detail-w,360px)}
+body[data-page="inspections"] .on-sheet .ip.ip-peoplesec.ip-wide{grid-template-columns:minmax(0,1fr)}
+body[data-page="inspections"] .ins-directory{width:auto;min-width:0}
+body[data-page="inspections"] .ip-allcol{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:12px}
+body[data-page="inspections"] .ip-allcol>*{flex:none}
+body[data-page="inspections"] .ip-allcol .ip-card-body{padding:0;overflow:visible;background:none}
+body[data-page="inspections"] :is(.ip-histsec>.ip-pane,.ip-detail-pane,.ip-cadsec>.ip-people,.ip-peoplesec>.ip-card){background:var(--panel);border:1px solid var(--line);border-radius:var(--r-panel);box-shadow:var(--shadow);overflow:hidden;min-height:0}
+body[data-page="inspections"] .ip-card-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+body[data-page="inspections"] .ip-card-head .ip-card-title{flex:1 1 260px}
+body[data-page="inspections"] .ip-card-head .ins-tiles{order:3;flex:1 1 100%}
+body[data-page="inspections"] .ip-today-dq{display:block}
+body[data-page="inspections"] .ip-today-dq>*+*{margin-top:8px}
+body[data-page="inspections"] .on-scene .ip-assign .ip-board{top:0}
+
+/* Верхняя полоса нового оформления: режимы осмотров лежат ПОД прозрачной полосой, а её подложку рисует сам ряд режимов —
+   так окна настроек и профиля остаются поверх раздела. Путь и общий поиск здесь уступают место своим
+   (поиск раздела ищет и объект, и осмотрщика). */
+body[data-page="inspections"] .topbar{pointer-events:none}
+body[data-page="inspections"] .topbar .top-actions{pointer-events:auto}
+body[data-page="inspections"] .topbar-bar.glass-bar{background:none;box-shadow:none;border-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+body[data-page="inspections"] .topbar :is(.crumbs,.goto){display:none}
+body[data-page="inspections"] .topbar .top-actions{margin-left:auto}
+body[data-page="inspections"] .ip-topline{z-index:210}
+body[data-page="inspections"] .ip-topline::before{content:"";position:absolute;z-index:-1;inset:-7px calc(-1 * var(--bar-rest,0px)) -7px -12px;
+  border-radius:0 0 14px 14px;background:var(--panel);box-shadow:var(--shadow)}
+body[data-page="inspections"] .ip-histsec .ip-repexp{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;width:auto;flex:none}
+body[data-page="inspections"] .ip-histsec .ip-repexp .input{width:132px;min-width:0;flex:none}
+body[data-page="inspections"] .ip-people{border-radius:var(--r-panel);overflow:hidden}
+@media (max-width:1500px){
+  body[data-page="inspections"] .topbar .top-user-name{display:none}
+  body[data-page="inspections"] .topbar .view-as-chip{font-size:0}
+  body[data-page="inspections"] .topbar .top-sep{display:none}
+}
+
+/* Учреждения */
+body[data-page="institutions"] .inst-page:not(.cod-page){height:100%;min-height:0}
+body[data-page="institutions"] .inst-acts{display:flex;gap:8px;padding:0 0 8px}
+body[data-page="institutions"] .inst-table{display:flex;flex-direction:column;min-height:0;flex:1;padding:0;background:none}
+body[data-page="institutions"] .inst-table>[data-inst-table]{flex:1;min-height:0}
+body[data-page="institutions"] .imain>.ipane{border:0;box-shadow:none;border-radius:0}
+/* Справочники */
+body[data-page="dictionaries"] .dc-host{flex:1;min-height:0;display:flex;flex-direction:column}
+body[data-page="dictionaries"] .dc-host .kit-table-top{padding:10px 12px}
+body[data-page="dictionaries"] .dc-host .dtbl-plate{border-width:1px 0 0;border-radius:0;box-shadow:none}
+body[data-page="dictionaries"] .dc-new{display:flex;gap:8px;padding:8px 10px}
+body[data-page="dictionaries"] .dc-add{width:calc(100% - 20px);margin:8px 10px}
+body[data-page="dictionaries"] .dc-acts{display:flex;flex-wrap:wrap;gap:6px}
+body[data-page="dictionaries"] .dc-field{display:grid;gap:5px}
+
+/* Дата с календарём в строке документа: на узкой карточке — своя клетка */
+@container (max-width:620px){
+  body[data-module] .pd-urow .date-field{grid-column:1}
+}
+/* Карточка рядом с документом прокручивается сама — плашка её не перекрывает */
+body[data-module] .split .vh-nav{top:8px}
+body[data-module] .split .card-head .hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* До 1100 px дерево учреждений остаётся слева, а «Планирование» идёт столбцом */
+@media (min-width:768px) and (max-width:1100px){
+  body[data-page="institutions"] .inst-page:not(.cod-page){flex-direction:row;overflow:hidden}
+  body[data-page="institutions"] .inst-page:not(.cod-page)>.tpane{flex:0 0 280px;width:280px;height:auto;max-height:none}
+}
+@media (max-width:1100px){
+  body[data-page="inspections"] .ip-page.on-scene:has(.ip-assign .ip-board){display:block;padding:0;overflow:auto}
+  body[data-page="inspections"] .on-scene .ip.ip-assign:has(.ip-board){height:auto;min-height:0;margin:0;padding:0;overflow:visible}
+  body[data-page="inspections"] .on-scene .ip-assign .ip-board{position:relative;inset:auto;order:-1;flex:none;width:auto;height:420px}
+  body[data-page="inspections"] .on-scene .ip-assign:has(.ip-board) .ip-work{flex:none;height:440px}
+  body[data-page="inspections"] .on-scene .ip-assign:has(.ip-board) .ip-pane{flex:none}
+}
+body[data-module] .split .vh-acc-head{flex-wrap:nowrap}
+body[data-module] .split .vh-acc-head h3{flex:none}
+
+/* «Смотреть как»: в макете роль видна всегда, на телефоне — полосой сверху */
+.view-as-chip .view-as-open{display:inline-flex;align-items:center;gap:5px;width:auto;height:22px;border-radius:999px;background:none;font:inherit;white-space:nowrap}
+.view-as-chip.own{padding-right:8px;background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink-dim);box-shadow:none}
+.view-as-title{pointer-events:none}
+.view-as-does{margin:9px 2px 0;font-size:var(--t-label);line-height:1.4;color:var(--ink-dim)}
+.ns-role-bar{display:none}
+.nav-section[hidden],.nav-item[hidden]{display:none}
+@media (max-width:767px){
+  .view-as-chip{display:none}
+  body:not(:has(.om-app)) .ns-role-bar{display:flex;position:fixed;inset:0 0 auto;z-index:300;min-height:36px}
+  .ns-role-bar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ns-role-bar button{flex:none;white-space:nowrap}
+  .ns-role-bar{font-size:12px}
+  body:not(:has(.om-app)) .main{padding-top:32px}
+  body:not(:has(.om-app)) .topbar{top:32px}
+  body:not(:has(.om-app)) .sidebar{margin-top:32px;height:auto}
+}
+/* Действия, закрытые роли, — kernel/roles.js */
+body[data-no-del] #btnDelOc,body[data-no-del] [data-del-oi],
+body[data-no-edit] :is(#btnEditOc,#ddAddOi,.split .grow :is([data-dd-toggle],[data-pt-add],[data-pt-rm],[data-pd-pick],[data-pd-none],[data-pd-udel],[data-dq-new],[data-ct-del],[data-day-picker],[data-oc-map-get])),
+body[data-no-status] [data-status-go],
+body[data-no-docs] :is([data-vattach],[data-vlocal-dir]){display:none}
+.view-as-options .view-as-pill.on>i{display:none}
+.view-as-options .view-as-pill .chip-txt{overflow-wrap:normal}
+.view-as-options .view-as-pill.on{padding-inline:5px;gap:3px}
+.sidebar.collapsed .side-nav>.nav-section.ns-first:not(:first-child)>.nav-group::after{opacity:0}
+.top-actions .view-as-chip.own{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink-dim);border-color:transparent}
+[data-role-off]{display:none!important}
+/* Имена ip-map, ip-pin, ip-fields и ip-note в наборе заняты другим экраном E-state — здесь действуют правила страницы. */
+body[data-page="inspections"] :is(.ip-map,.ip-pin,.ip-fields,.ip-fields label,.ip-note),
+body[data-page="inspections"] .ip-pin::before,
+body[data-page="inspections"] .ip-pin::after,
+body[data-page="inspections"] .ip-pin span{all:revert-layer}
+@media (min-width:1101px){
+  body[data-page="inspections"] .on-sheet.on-route .ip.ip-peoplesec{grid-template-columns:var(--rp-w) var(--rc-w)}
+}
+@media (max-width:1100px){
+  body:has(.ip-page.on-scene) .ip-scene .maplibregl-ctrl-bottom-right{margin-bottom:calc(66vh - 230px)}
+}
+/* Экран системы лежит в области содержимого напрямую, как в самой системе */
+.sys-page{display:contents}
+
+/* Радиокнопка роли лежит поверх плашки: нажатие и клавиатура работают по ней самой */
+.view-as-pill{position:relative}
+.view-as-radio{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.view-as-pill:has(.view-as-radio:focus-visible){outline:2px solid var(--blue-600);outline-offset:1px}
+
+/* Таблица осмотрщиков: цвет раздела (ответственный) и подраздела (область) — из данных, общий фон строк-заголовков их не перекрывает */
+:root:root .kg-tbl tr.kg-g1 th{background:color-mix(in srgb,var(--g) 20%,var(--panel))}
+:root:root .kg-tbl tr.kg-g2 th{background:color-mix(in srgb,var(--g) 8%,var(--panel))}
+
+/* «Обзор дня» — по высоте экрана: прокрутка только внутри колонок */
+@media (min-width:1101px){
+  body[data-page="inspections"] .ip-tov .ip-card-body{overflow:hidden}
+  body[data-page="inspections"] .ip-tov .ip-card-body>.ip-today-body{flex:1 1 0;min-height:0}
+  body[data-page="inspections"] .ip-tov .ip-tov-cols{flex:1 1 0;min-height:0;align-items:stretch}
+  body[data-page="inspections"] .ip-tov .ip-tov-col{min-height:0;overflow:auto;padding:0 4px 8px;scrollbar-width:thin}
+  body[data-page="inspections"] .ip-tov .ip-tov-col>*{flex:none}
+}
+
+/* Реестр: высота строк — как задана в app/pages/ocMenu/table.js (rowH) */
+body[data-page="oc-menu"] .reg-view-box .reg-tr{height:48px}
+body[data-page="oc-menu"] .reg-view-box.compact .reg-tr{height:36px}
+
+/* Переключатель: нажатие по рисунку ползунка принимает сама подпись с полем */
+label>input[type=checkbox]+i{pointer-events:none}
+
+/* Просмотрщик карточки: открытые документы — вкладками над листом (перетаскивание, сравнение, «+»),
+   плавающие плашки набора — под полосой вкладок; «☰» открывает выбор документа или фото. */
+body[data-module] .viewer>.vtabs{position:relative;z-index:22;flex:none;order:-1;border-radius:var(--r-panel) var(--r-panel) 0 0;background:var(--surface-7);min-height:35px}
+body[data-module] .viewer>.vtabs .vtab-add.open{z-index:30}
+@media (min-width:768px){
+  body[data-module] .viewer.pills.pills:has(>.vtabs)>.vhead{top:35px}
+  body[data-module] .viewer.pills.pills:has(>.vtabs)>.vbody>.vrail{top:calc(var(--vp-row,89px) - 23px)}
+  body[data-module] .split>.viewer.pills.pills .vp-doc .vburger{display:flex!important;width:32px;height:32px;border:0;background:none}
+  body[data-module] .split>.viewer.pills.pills .vp-doc .vburger:hover{background:var(--blue-50)}
+  body[data-module] .split>.viewer.pills.pills .vp-doc .vburger.on{background:var(--blue-600)}
+  body[data-module] .split>.viewer.pills.pills>.vsb{display:flex!important;z-index:24}
+  body[data-module] .split>.viewer.pills.pills>.vstage{padding-top:64px}
+}
+.sidebar .side-version{text-overflow:ellipsis;white-space:nowrap}
+
+/* Шапка карточки ОЦ: сводка, вкладки и шкала статусов закреплены вместе (kernel/stickyHead.js) */
+body[data-module] .oc-pin.oc-pin{display:flex;flex-direction:column;flex:none}
+body[data-module] .oc-pin.oc-pin>.card-pad{padding:10px 14px;margin:0}
+body[data-module] .oc-pin.oc-pin>.card-nav{position:relative;top:auto;margin-bottom:0}
+body[data-module] .oc-pin.oc-pin>.card-nav>.st-flow{flex:1 1 auto;min-width:0;padding:8px 4px 0 22px}
+body[data-module] .scrolled .oc-pin.oc-pin{box-shadow:none;padding-bottom:6px;background:linear-gradient(var(--bg) 82%,transparent)}
+
+/* Свой список выбора (kernel/dropdown.js): строки не сжимаются, у кнопки — стрелка */
+.pick-menu .pick-list{display:block}
+.pick-menu .pick-opt{display:block;line-height:1.35}
+.pick-btn.pick-btn.pick-btn{padding-right:9px}
+.pick-btn::after{content:"";flex:none;width:10px;height:10px;margin-left:6px;background:var(--muted);-webkit-mask:var(--chev-down) center/contain no-repeat;mask:var(--chev-down) center/contain no-repeat}
+
+/* Сводка записи: короткие значения целиком, адрес и учреждение — до двух строк; не помещаются действия — второй строкой */
+body[data-module] .oc-pin.oc-pin .head-meta.head-meta{flex-wrap:wrap}
+body[data-module] .oc-pin.oc-pin .head-meta .hm{flex:0 0 auto;min-width:0}
+body[data-module] .oc-pin.oc-pin .head-meta .hm.hm-wide{flex:1 1 0;min-width:180px}
+body[data-module] .oc-pin.oc-pin .head-actions .btn{padding-inline:10px}
+
+/* Поля в таблицах карточки (развёртка, конструктив, пристройки): рамку рисует ячейка, а не поле — как задано в cards.css */
+:root:root:root body[data-module] :is(.fl-tbl,.struct-tbl,.ax-tbl) td :is(.input,.select,.ms-control,.ax-cell,.pick-btn),
+:root:root:root body[data-module] :is(.fl-tbl,.struct-tbl,.ax-tbl) td :is(.input,.select,.ms-control,.ax-cell,.pick-btn):is(:hover,:focus,:focus-visible){
+  border-color:revert-layer;background-color:revert-layer;box-shadow:revert-layer;outline:revert-layer}
+:root:root:root body[data-module] :is(.fl-tbl,.struct-tbl,.ax-tbl) td:focus-within{box-shadow:revert-layer}
+
+/* Ширину листа считает applyFit (viewer/state.js): предела в 1000px нет, увеличенный лист шире ленты */
+:is(body[data-module],body[data-page="docs"]) .viewer.viewer .vribbon .vpage-wrap{width:auto;max-width:none;flex-shrink:0}
+:is(body[data-module],body[data-page="docs"]) .viewer.viewer .vribbon .vpage{width:var(--fit-w,430px);max-width:none}
+:is(body[data-module],body[data-page="docs"]) .viewer.viewer .vribbon.fit-page .vpage:has(> .vimg){width:auto;max-width:var(--fit-w)}
+:is(body[data-module],body[data-page="docs"]) .viewer.viewer .vribbon.fit-page .vpage.photo-page:not(:has(> .vimg)){width:min(var(--fit-w),calc(var(--fit-h) * 4 / 3))}
+
+/* Лист «целиком» — по высоте ленты */
+:is(body[data-module],body[data-page="docs"]) .viewer.viewer .vribbon.fit-page .vpage:not(:has(> .vimg)):not(.photo-page){width:min(var(--fit-w),calc(var(--fit-h) / var(--ar,1.414)))}
+
+/* Раскрытие просмотрщика во всю высоту (клавиша F): документ — колонкой слева от карточки */
+@media (min-width:768px){
+  body[data-module].viewer-dock.viewer-dock #content{padding-left:calc(var(--dock-w) + 22px)}
+  body[data-module].viewer-dock.viewer-dock .split>.viewer.viewer:not(.is-full){position:fixed;top:10px;bottom:12px;left:calc(var(--dock-left) + 8px);
+    width:var(--dock-w)!important;height:auto!important;max-height:none;max-width:none;min-width:0;margin:0;z-index:60;animation:none}
+  body[data-module].viewer-dock.viewer-dock .split>.vsplit{display:none}
+  body[data-module].viewer-dock.viewer-dock .split>.grow{padding-left:0}
+  body[data-module].viewer-dock.viewer-dock .oc-pin.oc-pin .head-meta{flex-wrap:wrap}
+  /* Плита шапки кончается там же, где блоки карточки: справа у них полоса прокрутки */
+  body[data-module].viewer-dock.viewer-dock .oc-pin.oc-pin{margin-right:10px}
+  /* У просмотрщика свой слой: ручка ширины стоит от его края, а не от окна */
+  body[data-module].viewer-dock.viewer-dock .viewer>.vdock-grip{position:absolute;top:0;bottom:0;left:auto;right:0;z-index:61}
+  /* «На весь экран» (Shift+F) — просмотрщик занимает окно */
+  body[data-module] #content .split.split>.viewer.viewer.is-full{position:fixed;inset:10px;width:auto!important;height:auto!important;
+    max-width:none;max-height:none;min-width:0;margin:0;z-index:390;animation:none;background:var(--bg)}
+}
+
+
+/* Верхняя строка не шире окна: сначала сжимаются «Перейти» и подпись роли, следом путь */
+@media (min-width:640px){
+  body[data-module] .topbar .topbar-bar>.crumbs{flex:0 2 auto;min-width:64px}
+  body[data-module] .topbar .topbar-bar>.top-actions{flex:1 1 auto;min-width:0;justify-content:flex-end}
+  body[data-module] .topbar .top-actions>.goto{flex:0 4 250px;width:auto;min-width:34px}
+  body[data-module] .topbar .top-actions>.view-as-chip{flex:0 8 auto;min-width:32px;overflow:hidden}
+  body[data-module] .topbar .top-actions>:is(.icon-btn,.inbox,.top-set,.top-user,.top-sep){flex-shrink:0}
+}
+
+/* Закладки ящика («Заметки», «С осмотров») — столбиком друг под другом */
+.notes-drawer .drawer-tabs{position:absolute;left:auto;right:-10px;top:calc(var(--plate-h,0px) + 26px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:140;
+  transition:transform var(--dur-spring-ui) var(--spring-ui)}
+.notes-drawer.open .drawer-tabs{transform:translateX(calc(-1 * var(--drawer-w,340px) - 10px))}
+.notes-drawer .drawer-tabs>.notes-tab.notes-tab{position:relative;left:auto;right:auto;top:auto;transform:none;flex:none}
+.notes-drawer .notes-tab.notes-tab-teal{color:var(--teal-700)}
+
+/* Скрытые значки верхней строки и пункты меню */
+.top-actions>[hidden]{display:none!important}
+
+/* Перечень ОИ: длинное значение — второй строкой, а не за краем ячейки */
+body[data-module] .grow .oi-tree-tbl td:not(.oi-num){white-space:normal}
+
+.sidebar .nav-item .nav-label{flex:0 1 auto;min-width:0}
+.sidebar .nav-item .nav-count{margin-left:auto}
+body[data-module] .viewer .vp-doc>.vtitle{align-self:center;padding:0 12px 0 4px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-label);font-weight:600;color:var(--ink)}
+.viewer .vrail[hidden]{display:none!important}
+
+/* «Стоимость по литерам»: отступы и перенос — как заданы у таблицы, иначе числа не помещаются */
+:root:root body[data-module] .grow .cs-tbl :is(td,th){padding:revert-layer;white-space:revert-layer;overflow:revert-layer;font-size:revert-layer}
+:root:root body[data-module] .grow .cs-tbl{min-width:revert-layer;table-layout:revert-layer}
+
+/* Сетка полей: столбцов столько, сколько помещается без обрезки значений (cards.css) */
+body[data-module] .grid.grid.g-4:not(.vehicle-form *){grid-template-columns:repeat(auto-fit,minmax(max(220px,(100% - 36px)/4),1fr))}
+body[data-module] .grid.grid.g-3:not(.vehicle-form *){grid-template-columns:repeat(auto-fit,minmax(max(240px,(100% - 24px)/3),1fr))}
+
+/* Миниатюры уже: место в карточке — листу документа, он не меньше четверти экрана */
+@media (min-width:768px){
+  body[data-module] .split>.viewer.viewer.pills>.vbody>.vrail:not(.collapsed){left:8px;width:88px!important}
+  body[data-module] .split>.viewer.viewer.pills>.vbody>.vrail .vrail-toggle{padding:8px 6px 8px 8px!important;font-size:10.5px;gap:3px}
+  body[data-module] .split>.viewer.viewer.pills>.vbody>.vrail .vrail-list{padding:4px 7px 8px!important}
+  body[data-module] .split>.viewer.viewer.pills>.vbody:has(>.vrail:not(.collapsed))>.vstage{padding-left:102px;padding-right:8px}
+  body[data-module] .split>.viewer.viewer.pills>.vbody:has(>.vrail:is([hidden],.collapsed))>.vstage{padding-left:10px;padding-right:8px}
+}
+
+/* Осмотры: переключатель «Мои / Все» не обрезается; на узком окне режимы плотнее */
+body[data-page="inspections"] .ip-topline .ip-seg{flex:none}
+@media (max-width:1300px){
+  body[data-page="inspections"] .ip-topline{gap:6px}
+  body[data-page="inspections"] .ip-topline .itab{padding-inline:6px;font-size:12px}
+  body[data-page="inspections"] .ip-topline .ip-slice :is(.select,.pick-btn){max-width:112px}
+}
+
+/* Сканы: переключатели отбора — из токенов темы */
+body[data-page="scans"] .sc-seg.sc-seg{background:var(--panel)}
+body[data-page="scans"] .sc-back.btn.btn{display:revert-layer}
+body[data-page="inspections"] .ip-flag.ip-flag{padding:1px 6px}
+
+/* Закрытый ящик заметок не ловит клавишу Tab и программы чтения */
+.notes-drawer .drawer-inner{transition-property:transform,visibility}
+.notes-drawer:not(.open) .drawer-inner{visibility:hidden}
+:root:root body[data-page="docs"] .app .dd-meta-row>.muted:last-child{display:revert-layer}

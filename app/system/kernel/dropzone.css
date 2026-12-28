@@ -1,0 +1,10 @@
+
+.dz-active{
+  outline:2px dashed var(--blue-600);
+  outline-offset:-2px;
+  background-color:var(--blue-50);
+  transition:background-color var(--dur-fast) var(--ease-out), outline-color var(--dur-fast) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce){
+  .dz-active{transition:none}
+}

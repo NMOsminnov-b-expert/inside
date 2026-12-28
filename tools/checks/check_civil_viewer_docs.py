@@ -81,7 +81,7 @@ def run(t):
     t.open(OC, wait='.viewer')
 
     def focus_stage():
-        pg.locator('.vstage').click(position={'x': 40, 'y': 40})
+        pg.locator('.vstage').click(position={'x': 200, 'y': 200})
 
     # --- несколько файлов сразу ------------------------------------------------------
     t.ck(pg.locator('.vdrop-card [data-vattach]').count() == 1, 'в пустом просмотрщике нет зоны с кнопкой выбора')
@@ -212,6 +212,7 @@ def run(t):
     pg.click('[data-att-cancel]')
 
     # --- вынесенный просмотрщик: прикрепление в своём окне ----------------------------------
+    pg.locator('.viewer [data-vmore]').first.click()  # редкие действия — в меню «⋯» панели
     with pg.context.expect_page() as info:
         pg.click('[data-vpopout]')
     pop = info.value

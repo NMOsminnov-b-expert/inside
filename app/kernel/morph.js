@@ -172,6 +172,13 @@ function morphTree(root, html) {
           return false;
         }
         if (oldNode.nodeType === 1 && sameCanvas(oldNode, newNode)) return false;
+        // Шапку просмотрщика раскладывает по плашкам kit/kernel/viewerChrome.js — в шаблоне её вид другой,
+        // и сверка вернула бы полосу. Кладём свежее содержимое, плашки соберутся заново до кадра.
+        if (oldNode.nodeType === 1 && newNode.nodeType === 1 && oldNode.matches('.vhead')) {
+          syncAttributes(oldNode, newNode);
+          oldNode.replaceChildren(...[...newNode.childNodes].map((n) => n.cloneNode(true)));
+          return false;
+        }
         return true;
       },
     },

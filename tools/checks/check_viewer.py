@@ -86,7 +86,7 @@ def run(t):
     t.ck(pg.eval_on_selector('.viewer', 'e => getComputedStyle(e).display') == 'flex',
          'правило .viewer{display:flex} не применилось — стили просмотрщика '
          'не доехали до страницы (kernel/viewer.css без body[data-module])')
-    t.ck(pg.eval_on_selector('.vbar', 'e => getComputedStyle(e).display') == 'flex',
+    t.ck(pg.eval_on_selector('.viewer .vtoolbar', 'e => getComputedStyle(e).display') == 'flex',
          'панель просмотрщика без своих стилей')
 
     # Файл документа — вкладка: на странице их столько же, сколько файлов.

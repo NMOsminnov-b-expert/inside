@@ -1,0 +1,177 @@
+
+@media (max-width:767px){
+  :root{
+    --m-card:rgb(255 255 255 / 82%); --m-card-sub:rgb(22 60 110 / 7%);
+    --m-rim:inset 0 1px 0 rgb(255 255 255 / 95%), inset 0 0 0 .75px rgb(255 255 255 / 70%);
+    --m-pick:rgb(20 102 196 / 15%); --m-pick-ink:#0f4f9c; --m-pick-edge:rgb(20 102 196 / 30%);
+    --m-sheet-glass:rgb(233 240 249 / 88%); --m-sheet-card:rgb(255 255 255 / 92%); --m-solid:#f4f8fd; --m-solid-sub:#e6eef7; --m-solid-card:#fff;
+  }
+  :root:not([data-theme=dark]){--bg:#eef3f9; --m-top:#d6e4f3}
+  :root[data-theme=dark]{
+    --bg:#0b1017; --m-top:#13202f;
+    --m-card:rgb(56 76 106 / 30%); --m-card-sub:rgb(150 185 235 / 10%);
+    --m-rim:inset 0 1px 0 rgb(255 255 255 / 13%), inset 0 0 0 .75px rgb(170 200 240 / 12%);
+    --m-pick:rgb(70 140 225 / 32%); --m-pick-ink:#a9d0ff; --m-pick-edge:rgb(125 182 245 / 38%);
+    --m-sheet-glass:rgb(20 28 41 / 88%); --m-sheet-card:rgb(160 190 235 / 11%); --m-solid:#161e29; --m-solid-sub:#212c3a; --m-solid-card:#1f2937;
+  }
+  :root:root[data-glow=off]{--m-top:var(--bg)}
+  :root{--m-bar-1:82%; --m-bar-2:48%; --m-bar-blur:blur(14px) saturate(150%)}
+  :root:root[data-glass=clear]{
+    --m-card:rgb(255 255 255 / 42%); --m-sheet-glass:rgb(233 240 249 / 60%); --m-sheet-card:rgb(255 255 255 / 60%); --m-sheet-blur:blur(44px) saturate(180%) brightness(1.35);
+    --mg-fill:rgb(255 255 255 / 22%); --mg-fill-strong:rgb(250 252 255 / 48%); --mg-blur:blur(10px) saturate(150%);
+    --m-bar-1:56%; --m-bar-2:10%; --m-bar-blur:blur(12px) saturate(150%)}
+  :root:root[data-theme=dark][data-glass=clear]{
+    --m-card:rgb(120 155 205 / 13%); --m-sheet-glass:rgb(20 28 41 / 58%); --m-sheet-card:rgb(160 190 235 / 12%); --m-sheet-blur:blur(44px) saturate(190%);
+    --mg-fill:rgb(190 215 250 / 9%); --mg-fill-strong:rgb(26 36 50 / 48%)}
+  :root:root[data-glass=dense]{
+    --m-card:#fff; --m-sheet-glass:#e9f0f9; --m-sheet-card:#fff; --m-sheet-blur:none;
+    --mg-fill:#fff; --mg-fill-strong:#fff; --mg-blur:none; --m-bar-1:100%; --m-bar-2:100%; --m-bar-blur:none}
+  :root:root[data-theme=dark][data-glass=dense]{
+    --m-card:#1c2736; --m-sheet-glass:#141c29; --m-sheet-card:#222e3f;
+    --mg-fill:#26334a; --mg-fill-strong:#1f2a3b}
+  .mshell.mshell{--mpad:18px}
+  .mshell.mshell::before{background:linear-gradient(180deg, var(--m-top) 0, var(--m-top) 130px, var(--bg) 72%)}
+  .mshell.mshell .mlx-back{background:linear-gradient(180deg, var(--m-top) 0, var(--m-top) 130px, var(--bg) 72%); -webkit-backdrop-filter:none; backdrop-filter:none}
+  .mshell.mshell .mlx{--mlx-panel:var(--m-card)}
+  .mshell.mshell :is(.ps-top,.mtop,.mtop-mini,.pc-photonav,.pp-sec-h,.pc-segs){--bg:var(--m-top)}
+  .mshell.mshell .ps-top::before,.mshell.mshell .mtop-mini{
+    background:linear-gradient(color-mix(in srgb,var(--m-top) var(--m-bar-1),transparent),color-mix(in srgb,var(--m-top) var(--m-bar-2),transparent));
+    -webkit-backdrop-filter:var(--m-bar-blur); backdrop-filter:var(--m-bar-blur);
+    -webkit-mask-image:linear-gradient(#000 calc(100% - 26px), transparent); mask-image:linear-gradient(#000 calc(100% - 26px), transparent)}
+  .mshell.mshell .ps-top::before{bottom:-10px}
+  .mshell.mshell .ps-editing .ps-top-edit{background:none; -webkit-backdrop-filter:none; backdrop-filter:none; -webkit-mask-image:none; mask-image:none}
+  :root body .mshell.mshell .ps-top .ps-btn:not(.ps-ic,.ps-search){min-height:44px; padding-block:0; border-radius:999px}
+  .mshell.mshell :is(.pc-lt,.pc-lids) .chip{padding-inline-start:0; border-color:transparent; background:none}
+  .mshell.mshell #content{--panel:var(--m-card); --surface-5:var(--m-card-sub); --m-field:var(--m-card-sub); --m-soft:var(--m-card-sub)}
+  .mshell.mshell #content :is(.ld-dwrap,.ld-det,.ld-pop,.reg-facets-wrap,.reg-colpop,.reg-phone-search,.reg-mobile-filter-head,.notes-drawer,.ins-bulk,.ins-assigned-actions,.ins-month-picker,.ins-candidate,.ins-date-picker,.ins-pop,.ins-detail-body,.ins-norms :is(th,td),.ins-tabel :is(th,.nm),.nt-pop,.dc-plate,.iform-foot,.bld-rail,.bld-cpop,.cod-rep-bar,.cod-edit-tabs,.cod-tip,.inv-acts,.up-card,.up-filters summary,.upvs-matrix,.va-letters,.va-actions,.va-items-dock,.u-col-row,.vd-tip,.ap-preview,.ap-drawer,.cmp-sys .reg-body,.cmpm,.mv-footer,.mv-footer-edit,.st-segbar,.st-show,.st-sv,.st-tm-total,.st-pp-det,.dd-menu,.ms-drop,.tsr-drop,.ipick-drop,.yf-pick,.psel-drop,.pud-kinds-pop,.ft-pop,.dtbl-pg-picker,.dtbl-thead,.dtbl-grid th,.cod-scroll th,.cod-doc-scroll th,.inv-tbl :is(th,.inv-g td),.lc-explanation,.al-tbl,.oc-location .map-pop,.ph-selbar,.ml-review-bar,.pp-sec-h,.pc-editbar,.docs-detail,.pc-viewer,.voffice,.vdocx,.ict-decide,.icd-next,.icd-header,.ifm-pop,.vmore-menu,.vpk-pop,.reader-controls,.pmodal,.pp-where){
+    --panel:var(--m-solid); --surface-5:var(--m-solid-sub); --m-field:var(--m-solid-sub); --m-soft:var(--m-solid-sub); --m-card:var(--m-solid-card)}
+  .mshell.mshell #content :is(.ps-gl,.pc-strip,.mk-hero,.mtoday-tile,.card,.iv-counts,.ins-tiles,.reg-view-box,.nt-list,.pc-lsum,.pc-blank,.pc-list,.pc-rows,.us-tr,.st-card,.phc-day,.mwork-list){box-shadow:var(--m-rim)}
+  .mshell.mshell #content :is(.ps-gl,.card,.reg-view-box) :is(.ps-gl,.card){box-shadow:none}
+  .mshell.mshell :is(.ps-strip,.tabs,.seg,.insp-segs,.pc-segs-track,.pf-seg,.mlanguage-segments){
+    border:0; background:var(--mg-fill); box-shadow:inset 0 1px 0 var(--mg-edge), inset 0 0 0 .75px var(--mg-line), 0 6px 18px rgb(0 0 0 / 10%)}
+  .mshell.mshell .ld-seg{border:0; background:var(--mg-fill); box-shadow:inset 0 1px 0 var(--mg-edge), inset 0 0 0 .75px var(--mg-line)}
+  .mshell.mshell :is(.ld-seg button[aria-pressed=true], .ps-strip button[aria-pressed=true], .insp-seg[aria-selected=true], .pc-seg[aria-selected=true]),
+  .mshell.mshell :is(.tabs .tab,.seg .seg-btn,.pf-seg button,.mlanguage-segments button):is(.active,.on,[aria-selected=true],[aria-pressed=true]),
+  .mshell.mshell :is(.rps-chip.on,.us-slice.active,.pp-pill.on,.dc-chip[aria-pressed=true]){
+    background:var(--m-pick); color:var(--m-pick-ink); box-shadow:inset 0 1px 0 rgb(255 255 255 / 18%), inset 0 0 0 1px var(--m-pick-edge)}
+  .mshell.mshell :is(.rps-chip,.us-slice,.pp-pill,.dc-chip):not(.on,.active,[aria-pressed=true]){background:var(--m-card); box-shadow:var(--m-rim)}
+  .mshell.mshell #content .btn:not(.btn-primary,.btn-ok,.btn-danger,.link){background:var(--m-card); border:0; box-shadow:var(--m-rim)}
+  .mshell.mshell .btn-primary:enabled,.modal .btn-primary:enabled{
+    background:linear-gradient(rgb(255 255 255 / 12%),transparent 65%),linear-gradient(#1f74d6,#1760bb); color:#fff; border:0;
+    box-shadow:inset 0 1px 0 rgb(255 255 255 / 30%), inset 0 0 0 .75px rgb(255 255 255 / 12%), 0 6px 18px rgb(20 95 195 / 28%)}
+  .mshell.mshell [data-move-allow]{--action-fill:#1f74d6; color:#fff}
+  .mshell.mshell [data-move-refuse]{--action-fill:var(--m-card); background:var(--m-card) !important; color:var(--ink) !important; border:0; box-shadow:var(--m-rim)}
+  .mshell.mshell #content :is(.insp-seg,.pc-seg,.phc-modes .insp-seg,.seg-btn):is([aria-selected=true],[aria-pressed=true],.on),
+  body[data-page=inbox] .mshell.mshell.mshell [data-slices] .dtbl-slice.active,
+  .mshell.mshell :is(.ig-views,.reg-narrow,.st-ld-seg) button[aria-pressed=true]{
+    background:var(--m-pick); color:var(--m-pick-ink); box-shadow:inset 0 1px 0 rgb(255 255 255 / 18%), inset 0 0 0 1px var(--m-pick-edge)}
+  .mshell.mshell .ps-line a.btn{text-decoration:none}
+  .mshell.mshell #content :is(.us-tr .us-td,.ins-grp .ins-group-n){background:transparent}
+  .mshell.mshell #content .ins-directory h4{background:color-mix(in srgb,var(--bg) 88%,var(--tone-blue)); border-radius:10px}
+  .mshell.mshell .ins-bar:has(+* .ins-journal,~* .ins-journal) .ins-top,.mshell.mshell .ins-screen:has(.ins-journal) :is(.ins-bar,.ins-top,.ins-tools,.dtbl-count){background:none; border:0; box-shadow:none}
+  .mshell.mshell .ins-journal>.reg-facets-tab{width:auto !important; min-width:0; padding:0 16px !important; margin-inline:0 !important; border-radius:999px}
+  .mshell.mshell .ins-journal>.reg-facets-tab .reg-facets-tab-arrow{display:none}
+  .mshell.mshell :is(.ps-sq.ps-ico,.ps-sq.ps-num){
+    width:38px; height:38px; border-radius:11px; color:#fff;
+    background:linear-gradient(160deg,color-mix(in srgb,var(--c) 80%,#fff),color-mix(in srgb,var(--c) 88%,#000) 72%);
+    box-shadow:inset 0 1px 0 rgb(255 255 255 / 35%), 0 3px 9px color-mix(in srgb,var(--c) 34%,transparent)}
+  .mshell.mshell :is(.ps-sq.ps-ico,.ps-sq.ps-num) svg{width:21px; height:21px; color:#fff}
+  .mshell.mshell .mwork-row[data-tone]{--tone:var(--tone-blue)}
+  .mshell.mshell .mwork-row[data-tone=teal]{--tone:var(--tone-teal)}
+  .mshell.mshell .mwork-row[data-tone=violet]{--tone:var(--tone-violet)}
+  .mshell.mshell .mwork-row[data-tone=amber]{--tone:var(--tone-amber)}
+  .mshell.mshell .mwork-row[data-tone=danger]{--tone:var(--tone-rose)}
+  .mshell.mshell .mwork-row[data-tone=muted]{--tone:var(--tone-amber)}
+  .mshell.mshell .mwork-ico{
+    flex:0 0 38px; width:38px; height:38px; border-radius:11px; color:#fff;
+    background:linear-gradient(160deg,color-mix(in srgb,var(--tone) 80%,#fff),color-mix(in srgb,var(--tone) 88%,#000) 72%) !important;
+    box-shadow:inset 0 1px 0 rgb(255 255 255 / 35%), 0 3px 9px color-mix(in srgb,var(--tone) 34%,transparent)}
+  .mshell.mshell #content .pc-mv .mv-oc .card>.card-head>.card-idx:has(svg){width:34px !important; height:34px !important; border-radius:10px !important; position:relative; color:transparent !important; overflow:hidden;
+    background:linear-gradient(160deg,color-mix(in srgb,var(--c) 80%,#fff),color-mix(in srgb,var(--c) 88%,#000) 72%) !important; box-shadow:inset 0 1px 0 rgb(255 255 255 / 35%)}
+  .mshell.mshell .pc-mv .card-idx svg{position:absolute; inset:0; margin:auto; width:19px; height:19px; color:#fff}
+  .mshell.mshell #content .pc-mv:not([data-sec]) .mv-oc .card>.card-head,.mshell.mshell #content .pc-mv:not([data-sec]) .mv-oc .card{border-radius:0 !important; background:none !important; box-shadow:none !important}
+  .mshell.mshell .pc-mv:not([data-sec]) .mv-oc .card>.card-head{grid-template-columns:34px minmax(0,1fr) auto auto !important}
+  .mshell.mshell .reg-row>.ps-sq{width:32px; height:32px; border-radius:10px; margin:0}
+  .mshell.mshell .reg-row>.ps-sq svg{width:18px; height:18px}
+  .mshell.mshell .mwork .iv-counts{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:var(--m-card); border-radius:20px; overflow:hidden}
+  .mshell.mshell .mwork .iv-counts button{display:grid; gap:2px; align-content:center; min-height:64px; background:none; color:var(--ink-soft); border:0; padding:12px 3px; font:inherit; font-size:.8125rem; overflow-wrap:anywhere}
+  .mshell.mshell .mwork .iv-counts button+button{border-inline-start:.5px solid var(--line)}
+  .mshell.mshell .mwork .iv-counts b{font-size:1.375rem; line-height:1.2; font-variant-numeric:tabular-nums; color:var(--ink-accent)}
+  .mshell .ps-line{position:relative; display:grid; gap:4px}
+  .mshell .ps-line::before{content:""; position:absolute; left:18px; top:26px; bottom:26px; width:2px; border-radius:2px; background:linear-gradient(var(--tone-teal),var(--tone-blue) 45%,var(--line))}
+  .mshell.mshell .ps-line .ps-r{min-height:56px; padding:8px 6px 8px 0; background:none}
+  .mshell.mshell .ps-line .ps-r::before{display:none}
+  .mshell .ps-line .ps-r.past .ps-tx b{color:var(--ink-soft); font-weight:500}
+  .mshell .ps-node,.mshell.mshell .ps-line .ps-lb{position:relative; flex:none; width:38px; height:38px; display:grid; place-items:center; border-radius:50%; font:700 .9375rem/1 inherit; font-variant-numeric:tabular-nums}
+  .mshell .ps-node{color:var(--ink-soft); background:color-mix(in srgb,var(--ink) 12%,var(--bg)); box-shadow:inset 0 1px 0 rgb(255 255 255 / 16%)}
+  .mshell .ps-node svg{width:18px; height:18px}
+  .mshell .ps-node.ok{color:#fff; background:linear-gradient(160deg,#2fc4ab,#0c8172); box-shadow:inset 0 1px 0 rgb(255 255 255 / 40%)}
+  .mshell .ps-node.now{color:#fff; background:linear-gradient(160deg,#4a9bea,#1760bb); box-shadow:inset 0 1px 0 rgb(255 255 255 / 40%), 0 0 18px rgb(60 140 235 / 50%)}
+  .mshell .ps-node.now::after{content:""; position:absolute; inset:-4px; border-radius:50%; border:2px solid var(--tone-blue); opacity:0}
+  .mshell .ps-line .ps-dot{margin-inline:7px; background:var(--bg)}
+  .mshell .ps-line .ps-dot.on{background:var(--tone-green)}
+  .mshell .ps-nowstep{display:grid; grid-template-columns:38px minmax(0,1fr); gap:12px; align-items:start; padding:6px 0}
+  .mshell .ps-nowstep>.ps-node{margin-top:12px}
+  .mshell .ps-nowstep .mk-hero{margin:0; min-width:0}
+  .mshell .ps-nowstep .mk-hero-open{cursor:default}
+  .mshell .ps-nowstep button.mk-hero-open{cursor:pointer}
+  .mshell .ps-nowstep .iv-wide{margin:0}
+  .mshell .iv-phone-plan .ps-line .iv-plan-row{min-width:0}
+  .mshell.mshell .ict-phone .ict-ph-sum{display:flex; align-items:center; gap:14px; margin:10px 0 6px}
+  .mshell.mshell .ict-phone .icd-section{position:relative; border:0; background:none; overflow:visible}
+  .mshell.mshell .ict-phone .icd-section+.icd-section::before{content:""; position:absolute; left:18px; top:-14px; height:24px; width:2px; background:linear-gradient(var(--tone-teal),var(--tone-blue))}
+  .mshell.mshell .ict-phone .icd-section>:is(summary,.icd-select){min-height:56px; padding:8px 6px 8px 0; border:0; background:none}
+  .mshell.mshell .ict-phone .icd-index{position:relative; width:38px; min-width:38px; height:38px; padding:0; border-radius:50%; font-size:.875rem; color:#fff;
+    background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 80%,#fff),color-mix(in srgb,var(--accent) 88%,#000) 72%); box-shadow:inset 0 1px 0 rgb(255 255 255 / 35%)}
+  .mshell.mshell .ict-phone .icd-section:is(.selected,[open])>.icd-body{margin:2px 0 8px 50px; padding:12px; border-radius:22px; background:var(--m-card); box-shadow:var(--m-rim)}
+  .mshell.mshell .ict-phone .icd-body .ict-people{gap:0}
+  .mshell.mshell .ict-phone .icd-body .ict-person{padding:14px 0; border:0; border-radius:0; background:none}
+  .mshell.mshell .ict-phone .icd-body .ict-person:first-child{padding-top:2px}
+  .mshell.mshell .ict-phone .icd-body .ict-person+.ict-person{border-top:1px solid var(--line)}
+  .mshell.mshell .ict-phone .icd-body .ict-person .ict-pn{width:100%}
+  .mshell.mshell .ict-phone a.ict-more{display:flex; align-items:center; min-height:44px; color:var(--ink-accent); text-decoration:none}
+  .mshell.mshell .ps-stage,.mshell.mshell .ps-stage .ps-ring{width:46px; height:46px}
+  .mshell.mshell .ps-stage b{font-size:.75rem; font-weight:700}
+  .mshell .pc-titlerow{display:flex; align-items:flex-start; justify-content:space-between; gap:12px}
+  .mshell .pc-titlerow .pc-title{min-width:0; flex:1}
+  .mshell.mshell .pc-stage,.mshell.mshell .pc-stage .ps-ring{width:52px; height:52px}
+  .mshell .pc-titlerow+.pc-idrow~.pc-idrow .pc-stpill small{display:none}
+  .mshell.mshell .pc-hero2 .pc-title{font-size:1.75rem; line-height:1.12; letter-spacing:-.022em; text-wrap:balance}
+  .mshell.mshell .pc-stpill{background:color-mix(in srgb,var(--c) 20%,var(--m-card)); box-shadow:var(--m-rim), inset 0 0 0 1px color-mix(in srgb,var(--c) 28%,transparent)}
+  .mshell.mshell .pc-stpill i{box-shadow:0 0 10px var(--c)}
+  .mshell.mshell .pc-alert{background:color-mix(in srgb,var(--tone-amber) 17%,var(--m-card)); border:0; border-radius:22px; box-shadow:var(--m-rim), inset 0 0 0 1px color-mix(in srgb,var(--tone-amber) 24%,transparent)}
+  body:has(.mshell) .modal-back .modal.modal-sheet,.msheet-back>.msheet,.mshell .msheet,.psel-back .psel-sheet{
+    background:var(--m-sheet-glass) !important; border:0; border-radius:34px 34px 0 0;
+    -webkit-backdrop-filter:var(--m-sheet-blur, blur(30px) saturate(170%)) !important; backdrop-filter:var(--m-sheet-blur, blur(30px) saturate(170%)) !important;
+    box-shadow:inset 0 1px 0 var(--mg-edge), inset 0 0 0 .75px var(--mg-line), 0 -10px 40px rgb(0 0 0 / 22%)}
+  body:has(.mshell) .modal.iv-sheet :is(.iv-group,.pflow-body>.iv-in2){margin:10px 0 0; border-radius:22px; background:var(--m-sheet-card); box-shadow:var(--m-rim)}
+  body:has(.mshell) .modal.iv-sheet .pflow-body>.iv-in2{padding:10px 16px}
+  body:has(.mshell) .modal.iv-sheet .iv-group{overflow:hidden}
+  body:has(.mshell) .modal.iv-sheet .iv-group>*{position:relative; margin:0; padding:10px 16px; border-radius:0; background:none; box-shadow:none}
+  body:has(.mshell) .modal.iv-sheet .iv-group>*+*::before{content:""; position:absolute; top:0; left:16px; right:0; height:1px; background:var(--line)}
+  body:has(.mshell) .modal.iv-sheet .iv-in2 :is(input,textarea)::placeholder{color:var(--ink-faint); opacity:1}
+  body:has(.mshell) .modal.iv-sheet .pfl-h{margin:20px 16px 0}
+  body:has(.mshell) .modal.iv-sheet .pfl-h+*{margin-top:8px}
+  body:has(.mshell) .modal.iv-sheet .iv-pair{display:grid; grid-template-columns:minmax(0,1fr) 112px; gap:10px; align-items:center}
+  body:has(.mshell) .modal.iv-sheet .iv-toggle input[type=checkbox][role=switch]{min-height:31px; max-height:31px; min-width:51px; padding:0}
+  body:has(.mshell) .modal.iv-sheet .iv-reasons{background:var(--m-sheet-card); box-shadow:var(--m-rim)}
+  body:has(.mshell) .modal.iv-sheet .iv-reasons button{position:relative; padding-inline:16px; box-shadow:none}
+  body:has(.mshell) .modal.iv-sheet .iv-reasons button+button::before{content:""; position:absolute; top:0; left:16px; right:0; height:1px; background:var(--line)}
+  body:has(.mshell) .modal.iv-pel .pel-head{padding-top:20px}
+  body:has(.mshell) .modal.iv-pel .iv-sheet-in{padding-top:12px}
+  body:has(.mshell) .modal.iv-pel .pel-head b{text-wrap:balance; line-height:1.25}
+  body:has(.mshell) .modal.iv-pel .iv-in-text{border-radius:22px; background:var(--m-sheet-card); box-shadow:var(--m-rim)}
+  body:has(.mshell) .msheet:has(>.msheet-body:last-child){padding-bottom:0}
+  body:has(.mshell) .msheet>.msheet-body:last-child{padding-bottom:calc(20px + env(safe-area-inset-bottom, 0px))}
+  body:has(.mshell) .modal.iv-pel .iv-in-text textarea{border:0; outline:0; box-shadow:none; background:none; resize:none}
+  body:has(.mshell) :is(.modal.modal-sheet,.msheet) :is(.pf-gl,.pms-list,.pms-status,.pms-tile,.pfl-list,.pflow-line,.pel-opts,.msheet-group,.ps-gl){background:var(--m-sheet-card) !important; border:0; box-shadow:var(--m-rim)}
+}
+@media (max-width:767px) and (prefers-reduced-motion:no-preference){
+  .mshell .ps-node.now::after{animation:ps-node-pulse 2.2s ease-out 3}
+  .mshell .ps-node.ok svg{animation:ps-node-ok .4s cubic-bezier(.22,1,.36,1) backwards}
+}
+@keyframes ps-node-pulse{0%{transform:scale(.92); opacity:.9}100%{transform:scale(1.35); opacity:0}}
+@keyframes ps-node-ok{from{transform:scale(.4); opacity:0}}
+@media (max-width:767px) and (prefers-reduced-transparency:reduce), (max-width:767px) and (prefers-contrast:more){
+  :root:root:root:root{--m-card:var(--panel); --m-sheet-glass:var(--panel); --m-sheet-card:var(--surface-5); --m-sheet-blur:none; --mg-fill:var(--panel); --mg-fill-strong:var(--panel); --mg-blur:none; --m-bar-1:100%; --m-bar-2:100%; --m-bar-blur:none}
+}

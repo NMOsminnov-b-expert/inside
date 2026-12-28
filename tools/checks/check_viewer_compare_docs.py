@@ -101,7 +101,7 @@ def run(t):
     # на время реальное приближение падает» — отрисовки налезали друг на друга)
     warns = []
     pg.on('console', lambda m: 'same canvas' in m.text and warns.append(m.text))
-    pg.locator('.vstage').click(position={'x': 40, 'y': 40})
+    pg.locator('.vstage').click(position={'x': 200, 'y': 200})
     for _ in range(9):
         pg.keyboard.press('Control+Equal')
     t.wait_until("""() => { const cv = document.querySelector('.vstage canvas');
@@ -135,7 +135,7 @@ def run(t):
          'выбор в шапках не совпадает с колонками: %r / %r' % (pg.evaluate(PICK, 'left'), pg.evaluate(PICK, 'right')))
     t.ck(pg.locator('[data-cmp-drop="left"].cmp-focus').count() == 1, 'при входе в сравнение фокус не на колонке 1')
     t.ck(pg.locator('.vtabs-list .vtab').count() == 3, 'в сравнении не все вкладки')
-    t.ck('Два документа' in pg.inner_text('.vbar .vtitle'), 'заголовок сравнения не про два документа')
+    t.ck('Два документа' in pg.inner_text('.viewer .vtitle'), 'заголовок сравнения не про два документа')
 
     # --- щелчок по вкладке открывает в колонке в фокусе (1) ------------------------------
     pg.locator('.vtabs-list .vtab', has_text='Техпаспорт').click()

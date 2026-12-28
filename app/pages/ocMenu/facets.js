@@ -112,7 +112,7 @@ export function facetsHTML(state, facets) {
   const any = f.q || f.flags.length || f.staleDays || f.mine || f.keys || f.noResp || SECTIONS.some((x) => (f[x.key] || []).length);
   return `<div class="reg-facets-head">
       <b>Фильтры</b>
-      <button type="button" class="reg-facets-reset" data-facets-reset ${any ? '' : 'disabled'} title="Снять все фильтры и срез">Сбросить</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-facets-reset ${any ? '' : 'disabled'} title="Снять все фильтры и срез">Сбросить</button>
     </div>
     ${sections}
     <div class="reg-facet ${open.flags ? 'open' : ''}">
@@ -129,4 +129,13 @@ export function facetsHTML(state, facets) {
         </label>
       </div>
     </div>`;
+}
+
+// Значения столбца-списка для воронки в шапке — те же, что в панели.
+export function columnOptions(facets, key, selected) {
+  if (key === 'flags') return Object.keys(FLAG_LABELS).map((k) => ({ value: k, label: FLAG_LABELS[k], count: (facets.flags || {})[k] || 0 }));
+  const counts = facets[key] || {};
+  return Object.keys(counts).filter((v) => counts[v] || selected.includes(v))
+    .map((v) => ({ value: v, label: key === 'typeId' ? typeLabel(v) : v, count: counts[v] }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'ru'));
 }

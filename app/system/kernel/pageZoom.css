@@ -1,0 +1,9 @@
+
+@property --pzm-fade{syntax:'<number>';inherits:true;initial-value:1}
+.pzm{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;outline:none;
+  background:rgba(6,10,16,calc(.82 * var(--pzm-fade)));backdrop-filter:blur(calc(8px * var(--pzm-fade)))}
+.pzm-page{background:#fff;box-shadow:0 24px 70px rgba(0,0,0,calc(.55 * var(--pzm-fade)));border-radius:2px;transform-origin:center;will-change:transform;cursor:zoom-out}
+.pzm-canvas,.pzm-img{display:block;width:100%;height:100%;object-fit:contain}
+.pzm-close{position:absolute;top:14px;right:16px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  border:1px solid rgba(255,255,255,.18);background:rgba(20,28,40,.7);color:#e8eef6;opacity:var(--pzm-fade)}
+.pzm-close:hover{background:rgba(229,72,77,.25);border-color:#e5484d}

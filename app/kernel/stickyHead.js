@@ -25,7 +25,9 @@ export function bindStickyHead(scope) {
   const SHOW_AT = 20;
 
   const sync = () => {
-    const y = root.scrollTop;
+    // Страница карточки стоит на месте, а прокручивается её колонка рядом с просмотрщиком — берём ту прокрутку, что есть.
+    const col = root.querySelector('.split > .grow');
+    const y = Math.max(root.scrollTop, col ? col.scrollTop : 0);
     const on = root.classList.contains('scrolled');
     if (!on && y > HIDE_AT) root.classList.add('scrolled');
     else if (on && y < SHOW_AT) root.classList.remove('scrolled');
@@ -60,7 +62,7 @@ export function bindStickyHead(scope) {
   if (!root.dataset.stickyHeadBound) {
     root.dataset.stickyHeadBound = '1';
     const call = () => { if (root.syncStickyHeadFn) root.syncStickyHeadFn(); };
-    root.addEventListener('scroll', call);
+    root.addEventListener('scroll', call, true);
     window.addEventListener('resize', call);
   }
 

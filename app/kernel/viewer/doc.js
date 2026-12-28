@@ -110,7 +110,6 @@ export function tabsBarHTML(ctx, vd, mate = null, cmp = null) {
   </div>`;
 }
 
-// Пустая лента — зона для файлов: большая, с пунктирной рамкой и кнопкой
 // выбора рядом (практика: зона не должна быть только для перетаскивания).
 function dropHTML(ctx, text) {
   const rest = notOpened(ctx);
@@ -151,7 +150,7 @@ export function renderDocMode(ctx, vctx) {
   if (!d.pages.length) {
     return {
       tabsBar,
-      right: archive,
+      actions: archive,
       body: dropHTML(ctx, 'У документа нет файла'),
     };
   }
@@ -167,8 +166,9 @@ export function renderDocMode(ctx, vctx) {
   // parts/viewer/ctrl.js). Прятать миниатюры — кнопкой в панели: своя полоса
   // с надписью «« Миниатюры» занимала строку ленты.
   const sel = ctx.ui.pageSel || [];
+  // У документа из одной страницы миниатюры не нужны.
   const railOff = ctx.ui.railCollapsed === true;
-  const body = `<div class="vbody">${railOff ? '' : `<div class="vrail">
+  const body = `<div class="vbody"><div class="vrail ${railOff ? 'collapsed' : ''}"${d.pages.length < 2 ? ' hidden' : ''}><div class="vrail-toggle" data-vrail-toggle></div>
     <div class="vrail-list" data-vrail-list>
     ${d.pages.map((p, i) => `<div class="vthumb doc ${p.kind === 'pdf' ? 'real' : ''} ${i + 1 === dSt.page ? 'active' : ''} ${sel.includes(i + 1) ? 'sel' : ''}"
       data-vthumb="${i + 1}" ${can('editPages') ? 'draggable="true"' : ''}
@@ -176,12 +176,12 @@ export function renderDocMode(ctx, vctx) {
       ${p.kind === 'pdf' && d.file && d.file.dataUrl ? `<canvas class="vthumb-canvas" data-pdf-src="${p.src}" data-pdf-url="${esc(d.file.dataUrl)}" data-pdf-thumb="96"></canvas>` : ''}
       ${p.scan != null && p.kind === 'image' && d.scanPages && d.scanPages[p.scan] && d.scanPages[p.scan].dataUrl ? `<img class="vthumb-img" src="${esc(d.scanPages[p.scan].dataUrl)}" alt="" loading="lazy">` : ''}
       ${can('editPages') ? `<button class="vthumb-del" data-vdelpage="${i + 1}" title="Убрать страницу">×</button>` : ''}<span class="vthumb-num">${i + 1}</span></div>`).join('')}
-    </div></div>`}
+    </div></div>
     <div class="vstage" data-vstage><div class="vribbon" data-vribbon>
       ${d.pages.map((p, i) => `<div class="vpage-wrap" data-vpageblk="${i + 1}"><div class="vpage" data-vpageinner style="${pageArStyle(d, p)}transform:rotate(${dSt.rot}deg)">${docPageHTML(d, i + 1)}</div></div>`).join('')}
     </div></div></div>`;
 
-  return { tabsBar, tools, right: archive, body, rail: true };
+  return { tabsBar, tools, actions: archive, body, rail: true };
 }
 
 // Пропорция листа (высота к ширине) — для режима «страница целиком»: ширину

@@ -1,0 +1,49 @@
+
+body[data-module] :is(.album-loose,.oc-album) .card-head{padding:8px 12px;gap:8px;flex-wrap:wrap;min-height:44px}
+body[data-module] :is(.album-loose,.oc-album) .card-head h3{font-size:var(--t-body)}
+body[data-module] .album-loose .card-pad{padding:10px 12px}
+body[data-module] .oc-album #photoSections{padding:0}
+body[data-module] .oc-album #photoSearch{flex:1 1 150px;min-width:100px;max-width:230px!important;height:30px;font-size:var(--t-caption)}
+.album-count{display:inline-grid;place-items:center;min-width:23px;height:23px;border:1px solid var(--line);border-radius:99px;background:var(--surface-3);font-size:var(--t-caption);font-weight:700;padding:0 6px}
+.album-loose .up-actions{gap:8px}
+.album-loose .up-all{font-size:var(--t-caption)}
+.album-loose .up-grid,.album-strip,.album-line{display:flex;gap:9px}
+.album-loose .up-grid,.album-strip{overflow-x:auto;overscroll-behavior-x:contain;padding:4px;scrollbar-width:thin}
+.album-loose .up-item{flex:0 0 68px}
+.album-loose .up-thumb{height:55px}
+.album-loose .up-check{width:25px;height:25px}
+.album-owner{padding:12px 10px 6px}
+.album-owner+.album-owner{border-top:1px solid var(--line-soft)}
+.album-owner-head,.album-caption{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:var(--t-caption)}
+.album-owner-head{padding:0 4px 5px;flex-wrap:wrap}
+.album-owner-head b{color:var(--ink);font-size:var(--t-body);overflow-wrap:anywhere}
+.album-owner-head small{font-size:inherit}
+.album-owner-head button,.album-caption button{color:inherit;font:inherit;cursor:pointer;padding:2px 0;border:0;background:none}
+.album-owner-head button{margin-left:auto}
+.album-owner-head button:hover,.album-caption button:hover{color:var(--blue-700)}
+.album-category{flex:none;max-width:none}
+.album-caption{margin-top:4px;gap:2px;max-width:102px}
+.album-caption .note-anchor{position:static;flex:none}
+.album-caption button[data-tile-photo]{min-width:0;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.album-shot{width:90px;height:71px;flex:none;cursor:pointer;border:1px solid var(--line);padding:0;border-radius:var(--r-control);background:var(--surface-3);color:var(--muted);overflow:hidden}
+.album-shot img{display:block;width:100%;height:100%;object-fit:cover}
+.album-shot:hover,.album-loose .up-thumb:hover{border-color:var(--blue-500)}
+:is(.album-loose,.oc-album) [data-album-current]{box-shadow:inset 0 0 0 2px var(--blue-500);outline:2px solid var(--blue-500);outline-offset:0}
+.split:has(.oc-album)>.viewer:has(.album-preview)>:not(.album-preview){visibility:hidden;pointer-events:none}
+.split:not(:has(.oc-album)) .album-preview{display:none}
+.album-preview{position:absolute;inset:0;padding:12px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;container-type:inline-size}
+.album-tools{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.album-tools>*{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:24px;white-space:nowrap;font-size:var(--t-caption);color:var(--ink);font-weight:600}
+.album-name,.album-label{overflow:hidden;text-overflow:ellipsis;width:fit-content;max-width:100%;padding:7px 10px}
+.album-label{justify-self:end;color:var(--blue-700)}
+.album-preview.loose .album-label{color:var(--amber-700);background:var(--amber-50)}
+.album-page{display:flex;align-items:center;padding:2px;gap:6px;font-variant-numeric:tabular-nums}
+.album-page button,.album-close{width:32px;height:32px;cursor:pointer;font-size:20px;color:var(--muted)}
+.album-page button{border:0;border-radius:50%;background:transparent}
+.album-tools button:hover{background:var(--blue-50);color:var(--blue-700)}
+.album-large{min-height:0;min-width:0;width:100%;height:100%;padding:0 4px 12px;cursor:zoom-in;background:transparent;border:0}
+.album-large img{max-width:100%;max-height:100%;object-fit:contain;border-radius:var(--r-panel)}
+@container (max-width:410px){
+  .album-name{display:none}
+  .album-tools{grid-template-columns:auto minmax(0,1fr) auto}
+}

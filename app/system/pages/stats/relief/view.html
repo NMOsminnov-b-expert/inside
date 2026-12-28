@@ -1,0 +1,73 @@
+<div id="app">
+  <header class="bar">
+    <div class="brand">
+      <div class="logo" data-icon="map"></div>
+      <div><strong>Карта имущества</strong><small>Сводный реестр · 03.11.2026</small></div>
+    </div>
+    <div class="group" aria-label="Слой карты">
+      <button id="relief" class="on" data-icon="mountain">Рельеф</button><button id="density" data-icon="layers">По количеству</button
+      ><button id="models" data-icon="estate">3D</button>
+    </div>
+    <div class="actions">
+      <button class="btn play" id="tour" title="Автопоказ"></button
+      ><button id="theme" class="square" title="Сменить тему" data-icon="sun"></button
+      ><button id="full" class="square" title="На весь экран" data-icon="full"></button
+      ><button id="exitMap" class="square" title="Закрыть карту" data-icon="x"></button>
+    </div>
+  </header>
+  <main id="stage" aria-label="Карта Кыргызстана">
+    <div id="earth">
+      <img id="land" src="{{alpine.webp}}" alt="Рельеф Кыргызстана" /><img alt="" id="golden" src="{{dusk.webp}}" /><canvas
+        id="overlay"
+        width="2560"
+        height="1172"
+      ></canvas>
+    </div>
+    <div id="pins"></div>
+    <section id="stats" aria-live="polite">
+      <div class="loc"></div>
+      <div id="total"></div>
+      <div class="small"></div>
+    </section>
+    <div class="tools">
+      <button class="btn" id="timeOfDay"></button><button class="btn" id="rank" data-icon="bars">Регионы</button>
+    </div>
+    <div id="tools">
+      <div class="pair">
+        <button class="square" id="plus" title="Приблизить" data-icon="plus"></button
+        ><button class="square" id="minus" title="Отдалить" data-icon="minus"></button>
+      </div>
+      <button class="square" id="home" title="Вся страна" data-icon="home"></button
+      ><button class="square" id="show" title="Скрыть подписи" data-icon="tag"></button>
+    </div>
+    <div class="legend">
+      <div id="scale"></div>
+      <button id="unknown" aria-label="Регион не определён" title="Показать состав"></button>
+    </div>
+    <div id="towns"></div>
+    <section id="cinema" inert>
+      <div id="viewport" aria-label="Трёхмерная иллюстрация. Перетащите, чтобы повернуть"></div>
+      <button class="btn" id="backmap">← К карте</button>
+      <div id="summary3"></div>
+      <div id="foot3">3D-иллюстрация · Перетащите для поворота</div>
+    </section>
+  </main>
+  <footer>
+    <div class="title">
+      <div><strong id="heading"></strong> <span id="desc"></span></div>
+      <div class="actions">
+        <button class="btn" data-icon="bars" id="compare">Сравнить</button
+        ><button id="details" class="btn" data-icon="list">Состав имущества</button>
+      </div>
+    </div>
+    <div class="filters"></div>
+    <div class="meta">
+      <button id="info" data-icon="info">Об источнике</button><span>На карте показаны итоги по регионам и городам</span
+      ><span>E-State</span>
+    </div>
+  </footer>
+</div>
+<dialog>
+  <div class="title"><strong id="dtitle"></strong><button id="close" title="Закрыть" class="square" data-icon="x"></button></div>
+  <div id="body"></div>
+</dialog>

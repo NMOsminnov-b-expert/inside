@@ -129,7 +129,7 @@ def run(t):
     t.wait_for('[data-att-ok]')
     pg.click('[data-att-ok]')
     t.wait_for('.vstage canvas.ready', timeout=15000)
-    pg.locator('.vstage').click(position={'x': 40, 'y': 40})
+    pg.locator('.vstage').click(position={'x': 200, 'y': 200})
     pg.keyboard.press('Control+Equal')
     # Шаги по очереди, как у человека: масштаб применился и лента
     # перерисовалась — только потом переход на страницу.

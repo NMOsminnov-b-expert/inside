@@ -289,8 +289,8 @@ const NAV_COLS = [
   { key: 'n-obj', label: 'Объект', width: 180 },
   { key: 'n-st', label: 'Приёмка', width: 132 },
   { key: 'n-val', label: 'Знач.', width: 58, num: true, title: 'Значений осмотра' },
-  { key: 'n-ph', label: 'Снимк.', width: 62, num: true, title: 'Снимков' },
-  { key: 'n-vo', label: 'Голос.', width: 58, num: true, title: 'Голосовые заметки' },
+  { key: 'n-ph', label: 'Снимк.', width: 72, num: true, title: 'Снимков' },
+  { key: 'n-vo', label: 'Голос.', width: 70, num: true, title: 'Голосовые заметки' },
   { key: 'n-diff', label: 'Расх.', width: 56, num: true, title: 'Расхождений с карточкой' },
 ];
 // Четыре столбца в ширину правой панели (аудит этапа 1, 23.11.2026: «На осмотре» обрезалось, «В карточку» уходило за

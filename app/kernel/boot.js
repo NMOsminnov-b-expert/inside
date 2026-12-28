@@ -3,12 +3,17 @@ import { createScope } from './scope.js';
 import { esc } from './dom.js';
 import { closePopout } from './viewer/popout.js';
 import { start, parse, build, go, MENU_HREF, INST_HREF, DOCS_HREF } from './router.js';
-import { ensureStyle } from './css.js';
+import { ensureStyle, PHONE_MEDIA } from './css.js';
 import { toast } from './toast.js';
 import { takeLoadProblem } from './persist.js';
 import { confirmDialog, promptDialog, selectDialog, closeModals } from './dialog.js';
 import { installOverflowTip } from './overflowTip.js';
 import { installSelectWatcher } from './dropdown.js';
+import { installKit } from '../kit/index.js';
+import { seesRoute, homeOf } from './roles.js';
+import { openSystem } from '../system/open.js';
+import { installDayPickers } from './dayPickers.js';
+import { installPlateShape } from '../kit/kernel/plateShape.js';
 import { installDevNoteBounds } from './devNote.js';
 import { setInstitutionProbe } from './archive.js';
 import { allNodes } from './institutions.js';
@@ -29,6 +34,10 @@ import './glide.js';
 import { mountInspections } from '../pages/inspections/inspections.js';
 import { mountScans } from '../pages/scans/scans.js';
 import { mountOsmotr } from '../pages/osmotr/osmotr.js';
+
+// Телефонный слой набора: на узком экране — всегда (ширину проверяет сам стиль, css.js),
+// на компьютере — только у экрана осмотрщика
+const phoneKit = (on) => document.querySelectorAll('link[data-module-style*="kit/phone"]').forEach((l) => { l.media = on ? 'all' : PHONE_MEDIA; });
 
 let current = null;   // { kind: 'menu' | typeId, instance, scope }
 
@@ -159,6 +168,9 @@ function makeHost(route, scope, typeId) {
 // и если новый пришёл, пока старый ждал загрузки, старый не должен монтировать
 // экран: иначе на одном месте оказывались два экземпляра со своими
 // обработчиками.
+// Имя раздела, под которым его знают стили
+const SYSTEM_PAGE = { cod: 'institutions', inst: 'institutions', positions: 'users', approaches: 'valuation', dict: 'valuation' };
+
 let routeSeq = 0;
 
 function showRouteError(route, e) {
@@ -177,6 +189,24 @@ async function onRoute(route) {
   const stale = () => seq !== routeSeq;
   // Окно прежнего экрана с ним и уходит (kernel/dialog.js closeModals).
   closeModals();
+  // Экраны E-state целиком: код — app/system, данные — app/system/server.
+  if (route.name === 'system') {
+    // «Обзор» в E-state — экран телефона, на компьютере вместо него стартовый раздел роли
+    if (!seesRoute(route) || (route.section === 'work' && !matchMedia(PHONE_MEDIA).matches)) { location.replace(homeOf()); return; }
+    document.body.dataset.page = SYSTEM_PAGE[route.section] || route.section;
+    if (current && current.kind === 'system') { await current.instance.onRoute(route); return; }
+    unmount();
+    resetShellSlots();
+    document.body.dataset.page = SYSTEM_PAGE[route.section] || route.section;
+    const scope = createScope(contentRoot());
+    phoneKit(false);
+    const page = await openSystem(scope.root);
+    const instance = { onRoute: page.onRoute, destroy() { page.destroy(); } };
+    if (stale()) { instance.destroy(); scope.destroy(); return; }
+    current = { kind: 'system', instance, scope };
+    return;
+  }
+
   if (route.name === 'dicts') {
     // Раздел открыт всем: состав перечней полезно видеть и оценщику, чтобы
     // понимать, откуда взялся список. Правит только администратор — это
@@ -390,6 +420,9 @@ export function boot() {
   // Выпадающие списки — свои, а не нативные (kernel/dropdown.js): наблюдатель
   // подхватывает и те, что появляются мимо scope.setHTML.
   installSelectWatcher();
+  installKit({ selects: false });
+  installDayPickers();
+  installPlateShape();
   // Заметки «i» не должны уезжать за край экрана (kernel/devNote.js).
   installDevNoteBounds();
   // Архив спрашивает, живо ли учреждение (возврат объекта после каскада), но

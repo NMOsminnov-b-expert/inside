@@ -60,7 +60,7 @@ def run(t):
     # Один щелчок — на сколько строк выросла таблица (у строки может быть
     # больше одного tr).
     pg.evaluate(ADD)
-    t.ck(t.wait_until('(n) => document.querySelectorAll("#content tr").length > n', rows0), 'строка не добавилась')
+    t.ck(t.wait_until('([n]) => document.querySelectorAll("#content tr").length > n', [rows0]), 'строка не добавилась')
     t.wait(300)
     step = pg.evaluate(ROWS) - rows0
 
@@ -81,7 +81,7 @@ def run(t):
     for i in range(3):
         before = pg.evaluate(ROWS)
         pg.evaluate(ADD)
-        t.wait_until('(n) => document.querySelectorAll("#content tr").length > n', before)
+        t.wait_until('([n]) => document.querySelectorAll("#content tr").length > n', [before])
         t.wait(300)
         grows.append(pg.evaluate(ROWS) - before)
     t.ck(len(set(grows)) == 1 and 1 <= grows[0] <= step,
@@ -101,7 +101,7 @@ def run(t):
     for _ in range(3):
         before = pg.evaluate(ROWS)
         pg.evaluate(ADD)
-        t.wait_until('(n) => document.querySelectorAll("#content tr").length > n', before)
+        t.wait_until('([n]) => document.querySelectorAll("#content tr").length > n', [before])
         t.wait(300)
     after = listeners()
     t.ck(after - base < base * 0.3,
@@ -128,7 +128,7 @@ def run(t):
         t.wait_until("() => [...document.querySelectorAll('#content button')].some((b) => b.textContent.trim() === '+ Добавить строку')")
         rows = pg.evaluate(ARM)
         pg.evaluate(ADD)
-        t.wait_until('(n) => document.querySelectorAll("#content tr").length > n', rows)
+        t.wait_until('([n]) => document.querySelectorAll("#content tr").length > n', [rows])
         t.wait(300)
         t.ck(not pg.evaluate('() => window.__redrawInput.isConnected'),
              'выключатель inside.morph=off не вернул замену целиком')

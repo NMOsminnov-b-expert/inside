@@ -62,7 +62,7 @@ def run(t):
     go()
     finish_ask(pg, t)
     t.ck(t.wait_until("() => !!document.querySelector('.om-ask')"), '«Осмотр закончен» без подтверждения на месте')
-    t.ck(pg.locator('dialog[open], [role=dialog]').count() == 0, 'подтверждение — окном поверх экрана')
+    t.ck(pg.locator('dialog[open], #content [role=dialog]').count() == 0, 'подтверждение — окном поверх экрана')
     if t.ck(pg.locator('.om-ask li').count() > 0 and pg.locator('[data-finish="partial"]').count() == 1, 'у нового объекта нет незаполненного обязательного или кнопки «Остаток на …»'):
         nxt = pg.evaluate("async () => { const k = await import('./app/kernel/inspections.js'); const s = (await import('./app/kernel/session.js')).session.state; const d = new Date(); const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return k.nextWorkday(s.person, iso); }")
         t.ck(nxt[8:10] + '.' + nxt[5:7] in pg.locator('[data-finish="partial"]').inner_text(), 'на кнопке не дата следующего рабочего дня %s' % nxt)

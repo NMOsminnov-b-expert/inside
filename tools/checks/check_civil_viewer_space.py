@@ -79,9 +79,12 @@ def run(t):
     t.wait_for('.vstage canvas.ready', timeout=15000)
 
     # --- одна панель ---------------------------------------------------------------
-    t.ck(pg.locator('.viewer .vbar').count() == 1, 'над листом нет общей панели')
-    t.ck(pg.locator('.viewer .vmode, .viewer .vtoolbar').count() == 0,
-         'вернулись отдельные полосы режимов и инструментов')
+    # Режимы и инструменты лежат плавающими плашками одной шапки .vhead: место
+    # листа они не занимают, над лентой остаётся только строка вкладок.
+    t.ck(pg.locator('.viewer .vhead').count() == 1, 'над листом нет общей панели')
+    over = pg.evaluate("""() => document.querySelector('.vstage').getBoundingClientRect().top
+      - document.querySelector('.viewer').getBoundingClientRect().top""")
+    t.ck(over <= 48, 'полосы над лентой занимают %s px' % round(over))
     # Строка вкладок видна всегда — с «+» (требование пользователя 21.09.2026:
     # «нет возможности открыть ещё один документ»); она тонкая, 31px.
     t.ck(pg.locator('.viewer .vtabs .vtab').count() == 1 and pg.locator('.viewer .vtab-plus').count() == 1,
@@ -105,12 +108,12 @@ def run(t):
     pg.click('[data-vfit="width"]')
     t.wait_until("() => document.querySelector('.vribbon').classList.contains('fit-width')")
     before = pg.evaluate(GEOM)['stageW']
-    pg.click('.vbar [data-vrail-toggle]')
+    pg.click('.viewer [data-vrail-toggle]')
     t.wait_until("() => !document.querySelector('.vrail')")
     g = pg.evaluate(GEOM)
     t.ck(g['stageW'] > before + 80, 'лента не забрала место миниатюр: %s → %s' % (round(before), round(g['stageW'])))
     t.ck(abs(g['page']['w'] - g['stageW']) <= 2, 'после скрытия миниатюр лист не растянулся по ширине')
-    pg.click('.vbar [data-vrail-toggle]')
+    pg.click('.viewer [data-vrail-toggle]')
     t.wait_for('.vrail')
 
     # --- раскрытие: документ во всю высоту, карточка справа ----------------------------
@@ -130,7 +133,7 @@ def run(t):
     # Шапка и блоки карточки — по одному краю (замечание пользователя
     # 21.09.2026: «ширина не совпадает у блоков 01, 02, 03 и шапки»).
     edge = pg.evaluate("""() => {
-      const h = document.querySelector('[data-oc-head] .oc-head-top').getBoundingClientRect();
+      const h = document.querySelector('[data-oc-head]').getBoundingClientRect();
       const c = document.querySelector('.grow .card').getBoundingClientRect();
       return [Math.round(h.left), Math.round(c.left), Math.round(h.right), Math.round(c.right)];
     }""")
@@ -199,6 +202,7 @@ def run(t):
     # окно оставалось без вёрстки, лист не листался (поймано 23.10.2026; у людей
     # и без перехвата окно работает). Здесь подмены не нужны — снимаются.
     pg.context.unroute_all(behavior='ignoreErrors')
+    pg.locator('.viewer [data-vmore]').first.click()  # редкие действия — в меню «⋯» панели
     with pg.context.expect_page() as info:
         pg.click('[data-vpopout]')
     pop = info.value

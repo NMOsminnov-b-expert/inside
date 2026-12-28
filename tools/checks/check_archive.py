@@ -74,6 +74,7 @@ def run(t):
         arc = pg.locator('[data-varchive]')
         if not t.ck(arc.count() > 0, 'в просмотрщике нет кнопки «В архив»'):
             return
+        pg.locator('.viewer [data-vmore]').first.click()  # редкие действия — в меню «⋯» панели
         arc.first.click()
         t.wait(500)
         t.ck(pg.locator('.modal-head').count() > 0, 'архивация прошла без подтверждения')

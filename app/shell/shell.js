@@ -1,15 +1,24 @@
+import { phoneTitle } from './phoneShell.js';
 import { $, esc } from '../kernel/dom.js';
 import { testDataOn, setTestDataOn } from '../kernel/testData.js';
 import { createScope } from '../kernel/scope.js';
-import { MENU_HREF, ARCHIVE_HREF, DOCS_HREF, DICTS_HREF, INST_HREF, OSMOTR_HREF, INSPECTIONS_HREF, SCANS_HREF } from '../kernel/router.js';
-import { session, seesEverything, seesInspectors, myInstitutions, ROLES, roleLabel } from '../kernel/session.js';
+import { MENU_HREF, ARCHIVE_HREF, DOCS_HREF, DICTS_HREF, INST_HREF, OSMOTR_HREF, INSPECTIONS_HREF, SCANS_HREF, SYSTEM } from '../kernel/router.js';
+import { session, seesEverything, myInstitutions } from '../kernel/session.js';
+import { roleName, seesSection } from '../kernel/roles.js';
+import { installViewAs, viewAsHTML } from './viewAs.js';
 import { registerPersisted } from '../kernel/persist.js';
 import { scanCounts } from '../kernel/scanQueue.js';
 import { mountGoto } from './goto.js';
+import { toast } from '../kernel/toast.js';
 
 // Каркас окна. Ничего не знает про ОЦ/ОИ: рисует только то, что ему отдали.
 const state = { collapsed: false, drawer: null, drawerOpen: false, drawerTab: '', userExtra: null };
 let drawerScope = null;
+
+// Разделы E-state, которых в макете нет: экраны приехали вместе с оформлением и
+// живут на условных данных. В меню не показываются, открыты по адресу; убрать
+// ключ отсюда — раздел появится в меню.
+const SYSTEM_ONLY = new Set(['cod', 'cod-reports', 'photos', 'notes', 'stats', 'distribution', 'upvs', 'approaches', 'positions', 'bug-reports']);
 
 export function initShell() {
   bindSidebar();
@@ -17,6 +26,8 @@ export function initShell() {
   bindDrawerTab();
   bindNav();
   bindUserMenu();
+  bindSettings();
+  installViewAs(() => { if (!$('#userMenu').classList.contains('open')) $('[data-user-toggle]').click(); });
 }
 
 // --- Меню пользователя ---------------------------------------------------------
@@ -34,8 +45,7 @@ function userMenuHTML() {
   const st = session.state;
   const showInst = st.role !== 'admin' && st.role !== 'any';
   const extra = state.userExtra ? state.userExtra.html() : '';
-  return `<div class="um-h">Роль — только в макете</div>
-    ${ROLES.map((r) => `<label class="um-item" title="${esc(r.hint)}"><input type="radio" name="um-role" value="${esc(r.key)}" ${st.role === r.key ? 'checked' : ''}>${esc(r.label[0].toUpperCase() + r.label.slice(1))}</label>`).join('')}
+  return `${viewAsHTML()}
     ${showInst ? `<div class="um-h">Мои учреждения</div>
       <div class="um-pad"><input class="input" data-um-inst placeholder="через запятую" value="${esc((st.institutions || []).join(', '))}"
         title="Сотрудник видит в логе действий и архиве только объекты этих учреждений"></div>` : ''}
@@ -49,10 +59,9 @@ function userMenuHTML() {
 function renderUserMenu() {
   const box = $('[data-user-menu]');
   const role = $('[data-user-role]');
-  if (role) role.textContent = '· ' + roleLabel(session.state.role);
+  if (role) role.textContent = roleName();
   if (!box) return;
   box.innerHTML = userMenuHTML();
-  box.querySelectorAll('input[name="um-role"]').forEach((r) => r.onchange = () => session.set({ role: r.value }));
   const inst = box.querySelector('[data-um-inst]');
   if (inst) inst.onchange = () => session.set({ institutions: inst.value.split(',').map((x) => x.trim()).filter(Boolean) });
   const test = box.querySelector('[data-um-test]');
@@ -60,24 +69,42 @@ function renderUserMenu() {
   if (state.userExtra && state.userExtra.bind) state.userExtra.bind(box);
 }
 
+// Плашка под кнопкой шапки: щелчок мимо, Escape и крестик закрывают
+function bindPop(wrap, btn, onOpen = () => {}) {
+  const pop = wrap.querySelector('[role=dialog]');
+  const show = (open) => { wrap.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); pop.inert = !open; if (open) onOpen(); };
+  btn.onclick = () => show(!wrap.classList.contains('open'));
+  pop.querySelector('[data-pop-close]').onclick = () => { show(false); btn.focus(); };
+  document.addEventListener('click', (e) => { if (wrap.classList.contains('open') && e.target.isConnected && !wrap.contains(e.target)) show(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wrap.classList.contains('open')) { show(false); btn.focus(); } });
+}
+
+function bindSettings() {
+  const root = document.documentElement;
+  const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* приватный режим */ } };
+  const paint = () => document.querySelectorAll('[data-set-theme]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.setTheme === (read('ns-theme') || 'light'))));
+  document.querySelectorAll('[data-set-theme]').forEach((b) => { b.onclick = () => {
+    const mode = b.dataset.setTheme;
+    save('ns-theme', mode);
+    root.dataset.theme = mode === 'system' ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light') : mode;
+    paint();
+  }; });
+  const glow = $('[data-set-glow]');
+  const setGlow = (on) => { root.dataset.glow = on ? 'on' : 'off'; glow.setAttribute('aria-checked', String(on)); };
+  setGlow(read('ns-glow') !== 'off');
+  glow.onclick = () => { const on = root.dataset.glow === 'off'; save('ns-glow', on ? 'on' : 'off'); setGlow(on); };
+  bindPop($('#topSet'), $('[data-set-toggle]'), paint);
+  document.querySelectorAll('[data-no-mock]').forEach((b) => { b.onclick = () => toast(`${b.dataset.noMock}: в макете не показано`); });
+  document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { location.hash = b.dataset.go; }; });
+  $('[data-home]').onclick = () => { location.hash = MENU_HREF; };
+}
+
 function bindUserMenu() {
   const wrap = $('#userMenu');
   const btn = $('[data-user-toggle]');
   if (!wrap || !btn) return;
-  btn.onclick = (e) => {
-    e.stopPropagation();
-    const open = !wrap.classList.contains('open');
-    document.querySelectorAll('.dd.open').forEach((d) => d.classList.remove('open'));
-    wrap.classList.toggle('open', open);
-    btn.setAttribute('aria-expanded', String(open));
-    if (open) renderUserMenu();
-  };
-  document.addEventListener('click', (e) => {
-    if (!wrap.contains(e.target)) { wrap.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && wrap.classList.contains('open')) { wrap.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); btn.focus(); }
-  });
+  bindPop(wrap, btn, renderUserMenu);
   session.subscribe(() => renderUserMenu());
   renderUserMenu();
 }
@@ -106,20 +133,27 @@ function bindNav() {
       if (b.dataset.nav === 'insp') location.hash = INSPECTIONS_HREF;
       if (b.dataset.nav === 'insp-field') location.hash = OSMOTR_HREF;
       if (b.dataset.nav === 'scans') location.hash = SCANS_HREF;
+      // Экраны E-state: ключ меню совпадает с адресом
+      if (!['inst', 'users'].includes(b.dataset.nav) && SYSTEM.includes(b.dataset.nav)) location.hash = `#/${b.dataset.nav}`;
+      if (b.dataset.nav === 'cod-reports') location.hash = '#/cod?view=report';
     };
   });
 
-  // Пункт «Архив» виден только тем, кому есть что в нём смотреть: администратору,
-  // роли «любая» и сотруднику с закреплёнными учреждениями. Роль переключается
-  // на ходу, поэтому пересчитываем при каждом изменении сессии.
-  // Осмотрщику панель регионалов не нужна — у него свой пункт.
-  const rmBtn = $('[data-nav="insp"]');
-  if (rmBtn) {
-    // Экран «Регионалы» — только региональному менеджеру и администратору (kernel/session.js seesInspectors).
-    const syncRm = () => { rmBtn.hidden = !seesInspectors(); };
-    syncRm();
-    session.subscribe(syncRm);
-  }
+  // Раздел, закрытый роли, из меню исчезает — как в E-state (kernel/roles.js).
+  // Архив — ещё и по учреждениям: сотруднику без них смотреть там нечего.
+  const syncNav = () => {
+    document.querySelectorAll('.nav-item').forEach((el) => {
+      el.hidden = SYSTEM_ONLY.has(el.dataset.nav) || !seesSection(el.dataset.nav) || (el.dataset.nav === 'archive' && !(seesEverything() || myInstitutions().length > 0));
+    });
+    let first = true;
+    document.querySelectorAll('.nav-section').forEach((s) => {
+      s.hidden = !s.querySelector('.nav-item:not([hidden])');
+      s.classList.toggle('ns-first', !s.hidden && first);
+      if (!s.hidden) first = false;
+    });
+  };
+  syncNav();
+  session.subscribe(syncNav);
 
   // Число ждущих разбора на «Сканы с осмотров» (решение пользователя 06.11.2026 «В ленту и
   // число на меню»): пересчёт при правках осмотров и сканов, смене роли и переходах.
@@ -136,13 +170,6 @@ function bindNav() {
     session.subscribe(syncScans);
     setTimeout(syncScans, 0);
   }
-
-  const archiveBtn = $('[data-nav="archive"]');
-  if (archiveBtn) {
-    const sync = () => { archiveBtn.hidden = !(seesEverything() || myInstitutions().length > 0); };
-    sync();
-    session.subscribe(sync);
-  }
 }
 
 export function contentRoot() {
@@ -156,7 +183,7 @@ function bindSidebar() {
 
   const apply = () => {
     sidebar.classList.toggle('collapsed', state.collapsed);
-    toggle.textContent = state.collapsed ? '▶' : '◀';
+    toggle.setAttribute('aria-expanded', String(!state.collapsed));
     toggle.title = state.collapsed ? 'Развернуть меню' : 'Свернуть меню';
   };
 
@@ -206,10 +233,11 @@ export function openDrawerTab(key) {
 export function setCrumbs(items = []) {
   const box = $('#crumbs');
   if (!box) return;
+  phoneTitle(items);
 
   box.innerHTML = items.map((it, i) => {
-    const sep = i ? '<span>/</span>' : '';
-    if (it.current) return `${sep}<b>${esc(it.label)}</b>`;
+    const sep = i ? '<span class="crumb-sep" aria-hidden="true">/</span>' : '';
+    if (it.current) return `${sep}<b aria-current="page">${esc(it.label)}</b>`;
     return `${sep}<span data-crumb data-crumb-to="${esc(it.to || MENU_HREF)}">${esc(it.label)}</span>`;
   }).join('');
 
@@ -272,7 +300,7 @@ export function updateDrawer() {
       const n = t.count ? t.count() : 0;
       const on = state.drawerOpen && t.key === state.drawerTab;
       return `<button type="button" class="notes-tab${t.tone ? ' notes-tab-' + esc(t.tone) : ''}${on ? ' on' : ''}" data-drawer-tab="${esc(t.key)}" aria-pressed="${on}">
-        <span>${esc(t.label)}</span><span class="pill-mini ${n ? 'pill-pend' : 'pill-done'}">${n}</span></button>`;
+        <span class="notes-tab-label">${esc(t.label)}</span><span class="notes-tab-count pill-mini ${n ? 'pill-pend' : 'pill-done'}">${n}</span></button>`;
     }).join('');
   }
 }

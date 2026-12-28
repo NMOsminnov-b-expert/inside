@@ -121,7 +121,7 @@ def run(t):
       const s = IR.addResultScan(ty, oc, [new File([b], 'o.gif', { type: 'image/gif' })], { title: 'Скан одной страницы', by: 'Айдай' });
       return 'scan|' + ty + '|' + oc + '|' + s.id; }""" % GIF, ['civil', oc])
     t.open('#/scans?key=%s' % one.replace('|', '%7C'), wait='.sc-view')
-    t.ck(pg.locator('.sc-view .vrail').count() == 0, 'у одностраничного скана открыта колонка миниатюр')
+    t.ck(pg.locator('.sc-view .vrail:visible').count() == 0, 'у одностраничного скана открыта колонка миниатюр')
     k3 = pg.evaluate(MAKE, ['civil', oc, 'Скан двух страниц', None])
     t.open('#/scans?key=%s' % k3.replace('|', '%7C'), wait='.sc-view')
     t.ck(t.wait_for('.sc-view .vrail', timeout=5000), 'у многостраничного скана нет колонки миниатюр')

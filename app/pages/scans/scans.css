@@ -182,7 +182,7 @@ body[data-page="scans"] .sc-docarea > *{flex:1 1 auto;min-width:0}
 body[data-page="scans"] .sc-view{height:auto}
 body[data-page="scans"] .sc-side{display:flex;flex-direction:column;gap:14px;padding:12px 16px 14px}
 body[data-page="scans"] .sc-split-side{display:none}
-@container (min-width: 600px){
+@container (min-width: 560px){
   body[data-page="scans"] .sc-body{display:grid;grid-template-columns:minmax(0,1fr) 10px min(var(--sc-side,340px),45%);overflow:hidden}
   body[data-page="scans"] .sc-docarea{height:auto;min-height:0;padding:10px 0 10px 12px}
   body[data-page="scans"] .sc-split-side{display:block}
@@ -204,7 +204,7 @@ body[data-page="scans"] .sc-list{container-type:inline-size}
    колонка идёт под документом, подвал прилипает к низу прокрутки. */
 body[data-page="scans"] .sc-sidecol{display:flex;flex-direction:column;min-width:0}
 body[data-page="scans"] .sc-sidecol > .sc-foot{position:sticky;bottom:0;z-index:1}
-@container (min-width: 600px){
+@container (min-width: 560px){
   body[data-page="scans"] .sc-sidecol{min-height:0}
   body[data-page="scans"] .sc-sidecol > .sc-side{flex:1 1 auto}
   body[data-page="scans"] .sc-sidecol > .sc-foot{position:static;padding:10px 12px 12px 4px}
@@ -217,7 +217,7 @@ body[data-page="scans"] .sc-docarea{flex:1 1 auto;height:auto;min-height:260px}
 body[data-page="scans"] .sc-sidecol{flex:0 1 auto;max-height:52%;min-height:0;border-top:1px solid var(--line-soft)}
 body[data-page="scans"] .sc-sidecol > .sc-side{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-gutter:stable}
 body[data-page="scans"] .sc-sidecol > .sc-foot{position:static}
-@container (min-width: 600px){
+@container (min-width: 560px){
   body[data-page="scans"] .sc-sidecol{max-height:none;border-top:0}
 }
 /* Узкий перечень (до 460 px): в строке — документ и страницы; объект, ЕНИ и дата — строкой под названием. */
@@ -259,11 +259,11 @@ body[data-page="scans"] .sc-head > h2{grid-column:1;grid-row:1;margin:0;font-siz
 body[data-page="scans"] .sc-head > .sc-steps{grid-column:2;grid-row:1;margin:0}
 body[data-page="scans"] .sc-head > .sc-meta{grid-column:1 / -1;grid-row:2;margin:0}
 body[data-page="scans"] .sc-head > .sc-back{display:none}
-@container (min-width: 600px){
+@container (min-width: 560px){
   body[data-page="scans"] .sc-docarea{padding:0}
 }
 /* Узкая панель: строка названия над документом, документ, поля (до 38 % высоты), подвал. */
-@container (max-width: 599px){
+@container (max-width: 559px){
   body[data-page="scans"] .sc-sidecol{display:contents}
   body[data-page="scans"] .sc-head{order:-1;padding:8px 12px;grid-template-columns:auto minmax(0,1fr) auto auto}
   body[data-page="scans"] .sc-head > h2{grid-column:2}
@@ -290,7 +290,7 @@ body[data-page="scans"] .sc-side .sc-form .sc-f-wide{grid-column:1 / -1}
   body[data-page="scans"] .sc-head > h2{grid-row:auto}
 }
 /* Столбцы панели — явно: скрытый разделитель не должен сдвигать колонку полей. */
-@container (min-width: 600px){
+@container (min-width: 560px){
   body[data-page="scans"] .sc-body > .sc-docarea{grid-column:1}
   body[data-page="scans"] .sc-body > .sc-split-side{grid-column:2}
   body[data-page="scans"] .sc-body > .sc-sidecol{grid-column:3}

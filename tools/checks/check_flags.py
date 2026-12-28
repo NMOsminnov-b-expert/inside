@@ -32,7 +32,7 @@ def run(t):
       const rows = [...document.querySelectorAll('.reg-tr')];
       rows.forEach((r) => { if (r.querySelectorAll('.reg-badge.ml').length > 1) two++; });
       const sp = document.querySelector('.reg-badge.spec');
-      const ml = document.querySelector('.reg-badge.ml');
+      const ml = document.querySelector('.reg-badge.ml, .ml-pill');
       const bg = (el) => el ? getComputedStyle(el).backgroundColor : null;
       return {rows: rows.length, two, spec: bg(sp), ml: bg(ml)};
     }""")
@@ -79,10 +79,8 @@ def run(t):
 
     # --- выгрузка со столбцом «Теги» не падает ---
     before = len(t.console)
-    pg.locator('.reg-more [data-dd-toggle]').first.click()
-    t.wait(200)
     with pg.expect_download(timeout=20000) as dl:
-        pg.locator('.reg-more [data-export]').first.click()
+        pg.locator('[data-export]').first.click()
     path = dl.value.path()
     t.ck(bool(path), 'выгрузка не сформировалась')
     t.ck(len(t.console) == before, 'выгрузка со столбцом «Теги» дала ошибку в консоли')

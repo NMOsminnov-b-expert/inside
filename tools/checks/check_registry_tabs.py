@@ -131,7 +131,7 @@ def run(t):
     t.ck(not pg.locator('.reg-slices-menu').is_visible(), 'окно срезов открыто без нажатия')
     pg.click('.reg-slices-btn')
     pg.wait_for_selector('.reg-slices-menu', state='visible')
-    groups = pg.locator('.reg-sl-g h3').all_text_contents()
+    groups = pg.locator('.reg-sl-g h4').all_text_contents()
     t.ck(groups == ['Моя работа', 'Требуют внимания', 'Не назначены ответственные', 'Распознавание ML'], 'группы срезов не те: %s' % groups)
     n_notes = int(pg.locator('[data-slice="notes"] b').inner_text().replace(' ', '').replace(' ', ''))
     pg.click('[data-slice="notes"]')
@@ -165,11 +165,11 @@ def run(t):
 
     # --- плотность и «выбрать все» ---------------------------------------------------------
     pg.click('.reg-more [data-dd-toggle]')
-    pg.click('[data-dense="1"]')
+    pg.click('[data-density="compact"]')
     t.wait_until("() => Math.round(document.querySelector('.reg-tr').getBoundingClientRect().height) === 36")
-    pg.click('[data-dense="0"]')
+    pg.click('[data-density="normal"]')
     t.wait_until("() => Math.round(document.querySelector('.reg-tr').getBoundingClientRect().height) === 48")
-    pg.click('[data-dense="1"]')
+    pg.click('[data-density="compact"]')
     pg.locator('.reg-h1').click()
 
     pg.locator('[data-select]').nth(1).check()
@@ -181,10 +181,10 @@ def run(t):
     t.wait_until("() => !document.querySelector('.reg-bulkbar')")
 
     # --- меню пользователя: роль и демо-объём ------------------------------------------------
-    t.ck(pg.locator('[data-role], [data-bulk-count], .reg-foot').count() == 0, 'роль или демо-объём остались на главной')
+    t.ck(pg.locator('#content [data-role], #content [data-bulk-count]').count() == 0, 'роль или демо-объём остались на главной')
     t.set_role('insp')
     t.wait_until("() => !document.querySelector('[data-slice=\"my-appr\"]')")
-    t.ck(pg.locator('[data-user-role]').inner_text().strip() == '· осмотрщик', 'роль не видна в шапке')
+    t.ck('осмотрщик' in pg.locator('.view-as-chip').inner_text(), 'роль не видна в шапке')
     t.set_role('any')
     t.set_bulk(20000)
     est = total()

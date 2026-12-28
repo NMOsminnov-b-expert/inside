@@ -1,58 +1,4 @@
-/*
-  Каркас окна: сайдбар, топбар, крошки, ящик заметок.
-  Перенесено из styles/app.css без изменения значений.
-*/
-.app{display:flex;height:100vh}
-.sidebar{width:216px;background:#fff;border-right:1.5px solid var(--line);display:flex;flex-direction:column;flex-shrink:0}
-/* Знак и название стоят по геометрии самого знака, а не «примерно по центру»:
-   точка — на уровне средней полосы, «state» — высотой от средней полосы до
-   нижней и низом букв по нижней границе полос. Поэтому выравнивание идёт от
-   ВЕРХА (знак и первая строка начинаются вместе), а не по центру блока. */
-.side-logo{display:flex;gap:9px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid var(--line-soft)}
-.logo-mark{min-width:30px;width:30px;height:26px;flex:0 0 auto;fill:var(--brand-600);display:block}
-/* Знак и текст читаются одним словом: «E» живёт в квадрате, точка и
-   «state» — рядом. Поэтому точка того же цвета, что квадрат, а не
-   цвета текста: иначе она читается знаком препинания. */
-/* Высота строки равна высоте знака: так низ букв и низ нижней полосы сходятся
-   в одну линию, а точка встаёт ровно на среднюю полосу (её центр приходится на
-   середину знака). */
-.logo-text b{height:26px;display:flex;align-items:flex-end;font-size:13.5px;line-height:1;
-  letter-spacing:.2px;color:var(--brand-ink)}
-/* Компенсация нижнего выноса шрифта: строка резервирует место под «у» и «р»,
-   которых в слове нет, и без сдвига буквы висели бы выше полос. */
-/* font-size задаётся явно: общее правило .logo-text span (подпись, 10px)
-   иначе перебивает размер названия. */
-.logo-word{display:block;font-size:inherit;line-height:1;margin-bottom:3px}
-/* Точка — настоящий кружок, а не символ «•»: шрифтовая точка мелкая, сидит
-   выше середины строки и на разных системах разного размера. Кружок ставится
-   ровно по средней линии названия и не зависит от шрифта. */
-.logo-dot{align-self:center;flex:0 0 auto;width:5px;height:5px;border-radius:50%;
-  background:var(--brand-600);margin-right:4px}
-/* Прямой потомок — только подпись под названием: раньше правило цепляло и
-   то, что лежит внутри названия (точку и само слово), и сбивало им размер. */
-.logo-text > span{font-size:10px;color:var(--muted)}
-.side-nav{padding:8px 6px;display:flex;flex-direction:column;gap:2px;flex:1}
-.nav-item{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;color:#33445c;font-size:12.5px;width:100%;text-align:left;transition:background .12s}
-.nav-item:hover{background:var(--blue-50)}
-.nav-item.active{background:var(--blue-100);color:var(--blue-700);font-weight:600}
-.nav-ico{width:16px;text-align:center;color:#7d93a6}
-.nav-item.active .nav-ico{color:var(--blue-700)}
-.nav-soon{margin-left:auto;font-size:9.5px;color:#7d93a6;background:var(--blue-50);border-radius:4px;padding:1px 5px}
-.side-foot{padding:8px 14px;border-top:1px solid var(--line-soft);font-size:10.5px;color:var(--muted);display:flex;justify-content:space-between}
-.main{flex:1;display:flex;flex-direction:column;min-width:0}
-.main-row{display:flex;flex:1;min-height:0}
-.topbar{height:44px;background:#fff;border-bottom:1.5px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 18px;flex-shrink:0}
-.crumbs{font-size:11.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
-.crumbs b{color:var(--ink)}
-.crumbs [data-crumb]{cursor:pointer}
-.crumbs [data-crumb]:hover{color:var(--blue-700);text-decoration:underline}
-.top-user{margin-left:auto;position:relative;font-size:12px}
-/* Меню пользователя: кнопка-капсула с именем и ролью; меню — справа под ней. */
-.top-user-btn{display:flex;align-items:center;gap:6px;font:inherit;font-size:12px;color:var(--ink);background:#fff;
-  border:1px solid var(--line);border-radius:18px;padding:3px 4px 3px 10px;cursor:pointer}
-.top-user-btn:hover{border-color:var(--blue-300)}
-.top-user-btn:focus-visible{outline:2px solid var(--blue-600);outline-offset:2px}
-.top-user-role{color:var(--muted)}
+/* Каркас — из набора (app/kit/kit.css). Здесь только поиск «Перейти» и содержимое меню пользователя. */
 .top-user .user-menu{right:0;left:auto;top:calc(100% + 6px);width:280px;padding:6px;z-index:900;max-height:none;overflow:visible}
 .um-h{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-label);padding:8px 10px 4px}
 .um-item{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--ink);cursor:pointer}
@@ -61,168 +7,40 @@
 .um-pad{padding:2px 10px 8px}
 .um-pad .input{width:100%}
 .um-sep{height:1px;background:var(--line-soft);margin:6px 4px}
-.avatar{width:26px;height:26px;border-radius:50%;background:var(--teal-50);color:var(--teal-700);border:1px solid var(--teal-100);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
-.content{flex:1;overflow:auto;padding:14px 18px;min-width:0}
-.notes-drawer{position:relative;width:0;transition:width .25s ease;flex-shrink:0}
-.notes-drawer.open{width:340px}
-.notes-drawer.hidden{display:none}
-.notes-drawer:not(.open) .drawer-inner{display:none}
-.drawer-inner{position:absolute;left:0;top:0;bottom:0;width:340px;overflow:auto;background:#fff;border-left:1.5px solid var(--line);box-shadow:-8px 0 24px rgba(19,41,62,.08);padding:14px 16px}
-/* Закладка начинается ПОД закреплённой плашкой карточки: --plate-h ставит
-   bindStickyHead модуля. 26px — это отступ области контента (14px) плюс зазор:
-   плашка начинается не от края панели заметок, а ниже. Без плашки переменной
-   нет, и закладка встаёт на прежнее место.
-   Правый край закладки прижат к панели (right:0), а не отсчитан влево от неё:
-   при left:-30px закладка шириной 34px вылезала за окно на 4px, и внизу каждого
-   экрана висела горизонтальная полоса прокрутки. */
-.drawer-tabs{position:absolute;right:0;top:calc(var(--plate-h, 0px) + 26px);display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:40}
-.notes-tab{position:relative;writing-mode:vertical-rl;text-orientation:mixed;background:var(--amber-600);color:#fff;border:1px solid var(--amber-600);border-right:none;border-radius:8px 0 0 8px;padding:10px 6px;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:padding .15s,box-shadow .15s}
-.notes-tab.on{box-shadow:-3px 0 0 rgba(0,0,0,.18) inset}
-/* Общий отклик ядра (motion.css: scale при наведении и нажатии) — от правого края: закладка прижата к краю окна,
-   и увеличение от середины выдвигало её за окно — внизу появлялась полоса прокрутки. */
-.notes-tab{transform-origin:right center}
-/* Закладка «С осмотров» — тон осмотров (бирюзовый), рядом с жёлтыми «Заметками» */
-.notes-tab-teal{background:var(--teal-600);border-color:var(--teal-600)}
-.notes-tab-teal .pill-mini:not(.pill-pend):not(.pill-done){color:var(--teal-700)}
-/* Пилюля счётчика: белая, пока у неё нет классов pill-pend/pill-done.
-   Когда классы есть — цвет задают токены (как в исходном каскаде). */
-.notes-tab .pill-mini{writing-mode:horizontal-tb}
-.notes-tab .pill-mini:not(.pill-pend):not(.pill-done){background:#fff;color:var(--amber-700)}
-.drawer-head{font-size:12px;font-weight:700;color:var(--amber-700);text-transform:uppercase;letter-spacing:.5px;margin:0 0 12px}
-.sidebar{
-  position: relative;
-  overflow: hidden;
-  transition: width 0.18s ease;
-  will-change: width;
-}
-.sidebar.collapsed{
-  width: 56px;
-}
-.sidebar-toggle{
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  z-index: 2;
-
-  width: 30px;
-  height: 30px;
-
-  border-radius: 6px;
-  color: #7d93a6;
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  border: 1px solid transparent;
-  flex-shrink: 0;
-
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-}
-.sidebar-toggle:hover{
-  background: var(--blue-50);
-  color: var(--blue-700);
-  border-color: var(--line);
-}
-.logo-text,
-.nav-label,
-.nav-soon,
-.side-foot{
-  transition: opacity 0.18s ease, visibility 0.18s ease;
-  white-space: nowrap;
-}
-.sidebar.collapsed .logo-text,
-.sidebar.collapsed .nav-label,
-.sidebar.collapsed .nav-soon,
-.sidebar.collapsed .side-foot{
-  opacity: 0;
-  visibility: hidden;
-}
-.sidebar.collapsed .side-foot{
-  visibility: hidden;
-}
-.side-logo,
-.nav-item{
-  transition: padding 0.18s ease;
-}
-.sidebar.collapsed .nav-item{
-  padding: 7px 20px;
-}
-.sidebar.collapsed .nav-ico{
-  width: auto;
-}
-.side-logo{
-  overflow: hidden;
-}
-.side-nav{
-  overflow: hidden;
-}
-.side-foot{
-  padding-top: 20px;
-  overflow: hidden;
-  padding-right: 45px;
-  height: 50px;
-}
-.nav-label{
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Раздел реестра в меню пользователя: демо-объём сегментом, клавиши. */
+/* Закладки ящика столбиком: «Заметки» и «С осмотров» (тон осмотров); вид одной закладки — из набора. */
+.drawer-tabs{position:absolute;right:0;top:calc(var(--plate-h, 0px) + 26px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:140}
+.notes-drawer.open .drawer-tabs{right:calc(var(--drawer-w,340px) + 10px)}
+.app .drawer-tabs .notes-tab.notes-tab{position:relative;left:auto;right:0;top:auto;transform:none;height:auto;min-height:118px;padding:10px 0;writing-mode:horizontal-tb;cursor:pointer}
+.drawer-tabs .notes-tab-teal{--notes-tab:var(--teal-600);--notes-tab-hover:var(--teal-700)}
+.drawer-tabs .notes-tab.on{border-color:var(--notes-tab)}
 .um-seg{display:flex;gap:2px}
 .um-seg-b{flex:1;height:28px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:#33445c;cursor:pointer}
 .um-seg-b.on{background:var(--blue-600);border-color:var(--blue-600);color:#fff}
 .um-keys{font-size:12px;color:var(--muted);line-height:1.9}
 .um-keys kbd{font-family:Consolas,monospace;font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:#fff;color:#33445c}
-
-/* Число на пункте меню (ждут разбора): справа в строке, у свёрнутого меню — значком на иконке. */
-.nav-item{position:relative}
-.nav-count{margin-left:auto;min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:var(--amber-600);color:#fff;
-  font-size:11px;font-weight:600;line-height:18px;text-align:center;font-variant-numeric:tabular-nums;flex-shrink:0}
-.sidebar.collapsed .nav-count{position:absolute;top:2px;left:30px;margin:0;min-width:16px;height:16px;padding:0 4px;line-height:16px;font-size:10px}
-
-/* «Перейти» в шапке (решение 06.11.2026 «На всех экранах»): поле посередине шапки, список под ним. */
 .goto{position:relative;margin-left:auto;width:min(420px,40vw);flex:0 1 auto}
 .goto + .top-user{margin-left:0}
 .goto-in{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel, #fff);color:var(--muted)}
 .goto-in:focus-within{border-color:var(--blue-600);box-shadow:0 0 0 3px var(--blue-50)}
 .goto-in input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:12.5px;color:var(--ink)}
 .goto-kbd{font:inherit;font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;white-space:nowrap}
-.goto-list{position:absolute;top:34px;left:0;right:0;z-index:60;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid var(--line);
-  border-radius:10px;box-shadow:0 8px 24px rgba(20,40,70,.14);max-height:min(420px,70vh);overflow:auto}
+.goto-list{position:absolute;top:34px;left:0;right:0;z-index:60;margin:0;padding:4px;list-style:none;background:#fff;border:1px solid var(--line); border-radius:10px;box-shadow:0 8px 24px rgba(20,40,70,.14);max-height:min(420px,70vh);overflow:auto}
 .goto-list li[role=option]{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border-radius:6px;cursor:pointer;min-width:0}
 .goto-list li[role=option] b{font-weight:600;font-size:12.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .goto-list li[role=option] span{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .goto-list li.hi,.goto-list li[role=option]:hover{background:var(--blue-50)}
 .goto-sep{padding:6px 8px 2px;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
 .goto-none{padding:8px;font-size:12px;color:var(--muted)}
-body[data-page="inspections"] .goto{display:none}
-body[data-page="inspections"] .goto + .top-user{margin-left:auto}
-@media (max-width:900px){.goto-kbd{display:none}}
-.topbar > .top-user{flex-shrink:0}
-.top-user-btn{white-space:nowrap}
+@media (max-width:900px){
+.goto-kbd{display:none}
+}
 .goto{min-width:160px}
 .goto-list{right:auto;width:max(100%,340px);max-width:calc(100vw - 24px)}
-/* Шапка не шире экрана: крошки сжимаются первыми (многоточие), на узком — без роли в кнопке пользователя. */
-.crumbs{min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap}
 .goto{flex:0 1 420px;min-width:140px}
-@media (max-width:1000px){.top-user-role{display:none}}
-.crumbs [data-crumb]{min-width:3ch;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
-.crumbs > b{flex:none}
-.crumbs > span:not([data-crumb]){flex:none}
-@media (max-width:900px){.goto{flex:0 1 180px;min-width:120px}}
-
-/* Меню по группам — как в рабочей системе (23.11.2026): подпись группы капсом и линия до края; значки — линейные (SVG). */
-.side-nav{overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
-.nav-group{display:flex;align-items:center;gap:8px;padding:12px 10px 4px;font-size:10.5px;font-weight:700;letter-spacing:.06em;
-  text-transform:uppercase;color:var(--muted);white-space:nowrap}
-.nav-group:first-child{padding-top:4px}
-.nav-group::after{content:"";flex:1;height:1px;background:var(--line)}
-.nav-ico{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex-shrink:0}
-.nav-svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.nav-item.active{box-shadow:inset 3px 0 0 var(--blue-600)}
-/* Свёрнутое меню: вместо подписи группы — тонкий разделитель. */
-.sidebar.collapsed .nav-group{padding:8px 12px 4px;font-size:0;gap:0}
-.sidebar.collapsed .nav-group span{display:none}
+@media (max-width:900px){
+.goto{flex:0 1 180px;min-width:120px}
+}
+.goto{position:relative;margin:0;width:250px;min-width:140px;flex:0 1 250px}
+.goto-in{height:32px;padding:0 9px;border-radius:10px;gap:8px}
+.goto-kbd{padding:2px 5px;border-radius:5px}
+.user-pop .user-menu{position:static;display:block;border:0;box-shadow:none;background:none;padding:0;min-width:0}

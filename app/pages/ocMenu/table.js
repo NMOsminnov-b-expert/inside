@@ -3,35 +3,38 @@ import { esc } from '../../kernel/dom.js';
 import { inspectorsOf } from '../../kernel/inspectors.js';
 import { fmtNum, fmtInt, fmtEni } from '../../kernel/fmt.js';
 import {
-  orderedColumns, cellStyle, columnVarsStyle, headAttrs, resizeGripHTML,
-  colLabelHTML, columnsMenuHTML as kernelColumnsMenuHTML,
+  orderedColumns, cellStyle, columnVarsStyle, headAttrs, resizeGripHTML, colLabelHTML,
 } from '../../kernel/columns.js';
 import { colDefs, colOrder, colWidths } from './state.js';
-import { typeIconHTML } from './legend.js';
+import { fmtDate } from '../../kit/kernel/fmt.js';
+import { typeIconHTML } from '../../kit/kernel/typeIcons.js';
+import { chipHTML, statusTone } from '../../kit/kernel/chip.js';
+import { staffStackHTML } from '../../kit/kernel/staffGap.js';
+import { columnsMenuHTML as kitColumnsMenuHTML, densityCardsHTML } from '../../kit/kernel/columns.js';
 
-// Порядок статусов для реестра — общий на все типы ОЦ. В гражданском с
-// 21.09.2026 шкала как в рабочей системе (девять шагов и две ветки), у
-// остальных модулей пока прежние пять статусов с юридической экспертизой;
-// здесь перечислены и те и другие, в порядке конвейера.
-const STAGE_INDEX = new Map([
-  'В заполнении',
-  'Удостоверен по документам',
-  'Направлен на осмотр',
-  'Осмотрен',
-  'Удостоверен после осмотра',
-  'Готов к оценке',
-  'В процессе оценки',
-  'На проверке',
-  'Оценён',
-  'Не подлежит оценке',
-  'В архиве',
-].map((s, i) => [s, i]));
+// Статус записи → код статуса E-state: по нему chip.js выбирает цвет.
+const STATUS_ID = {
+  'В заполнении': 11, 'Удостоверен по документам': 12, 'Направлен на осмотр': 21, Осмотрен: 13, 'Удостоверен после осмотра': 14,
+  'Готов к оценке': 16, 'В процессе оценки': 22, 'На проверке': 23, Оценён: 20, 'Не подлежит оценке': 17, 'В архиве': 19,
+};
+export const statusChipHTML = (status) => chipHTML(status, { ...statusTone(STATUS_ID[status]), dot: true });
 
-// Виртуализированная таблица: в DOM живут только видимые строки,
-// запрос идёт ровно за тот срез, который сейчас на экране.
-// Две высоты строки: обычная — «Объект» в две строки (адрес и под ним тип ·
-// учреждение), плотная — в одну (выбор в меню «⋯», канва главной 01.10.2026).
-export const rowH = (state) => (state.dense ? 36 : 48);
+// Столбцы, у которых в шапке есть воронка: значения — из фасетов панели «Фильтры».
+export const COL_FACET = { typeLabel: 'typeId', status: 'status', institution: 'institution', city: 'city', insp: 'insp', tags: 'flags' };
+const FUNNEL = '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M1.5 2h9L7 6.2V10L5 9V6.2z" fill="currentColor"/></svg>';
+
+// Высота строки: обычная и плотная, как в реестре E-state.
+// На телефоне строка — в три линии: адрес, номер, статус (app/shell/phoneShell.css)
+export const rowH = (state) => (matchMedia('(max-width: 767px)').matches ? 74 : state.dense ? 36 : 48);
+
+// Пустые графы ответственных — человечком на роль перед адресом.
+export const REG_STAFF = ['cod', 'insp', 'appr'];
+const STAFF_NAME = { cod: 'оператор ЦОД', insp: 'осмотрщик', appr: 'оценщик' };
+function staffCell(s) {
+  const resp = s.resp || {};
+  const none = REG_STAFF.filter((k) => (k === 'insp' ? !inspectorsOf(s.typeId, s.id, resp).length : !resp[k]));
+  return staffStackHTML(none, { cls: 'reg-staff', title: none.length ? `Не назначены: ${none.map((k) => STAFF_NAME[k]).join(', ')}` : '' });
+}
 
 // Список значений в одну строку: полностью — в подсказке (Л1.4).
 function listCell(list) {
@@ -58,17 +61,17 @@ function cell(col, s) {
       const codes = s.eniAll || fmtEni(s.eni);
       return codes ? `<span class="mono ell" title="${esc(codes)}">${esc(codes)}</span>` : '<span class="muted">—</span>';
     }
-    // Объект: первая строка — адрес (у движимого — наименование), вторая —
-    // тип и учреждение; признаки — значками во второй строке.
+    // Объект: первая строка — адрес (у движимого — наименование), вторая, при обычной высоте строк, — тип и учреждение.
     case 'title': {
       const sub = [s.kindLabel || (s.landKind ? `${s.typeLabel} · ${s.landKind}` : s.typeLabel), s.institution].filter(Boolean).join(' · ');
-      // Значок вида ОЦ у адреса — как в рабочей системе (обозначения — в легенде под таблицей, legend.js).
-      return `<span class="reg-obj">
-        <span class="reg-obj-t"><span class="ell" title="${esc(s.title)}">${typeIconHTML(s.typeId)}${esc(s.title || '—')}</span>${flagBadgesHTML(s.flags)}</span>
-        <span class="reg-obj-s"><span class="ell" title="${esc(sub)}">${esc(sub)}</span></span>
-      </span>`;
+      return `<span class="reg-cell-title">
+      ${typeIconHTML(s.typeId, { title: esc(s.kindLabel || s.typeLabel) }).replace('reg-ico', 'reg-ico reg-ti')}
+      ${staffCell(s)}
+      <span class="reg-obj"><span class="ell" title="${esc(s.title)}">${esc(s.title || '—')}</span><span class="reg-obj-s"><span class="ell" title="${esc(sub)}">${esc(sub)}</span></span></span>
+      ${flagBadgesHTML(s.flags)}
+    </span>`;
     }
-    case 'status': return `<span class="reg-status st-${STAGE_INDEX.get(s.status) ?? 'x'}" title="${esc(s.status)}"><i></i><span class="ell">${esc(s.status)}</span></span>`;
+    case 'status': return statusChipHTML(s.status);
     case 'regNo': return s.regNo ? `<span class="ell" title="${esc(s.regNo)}">${esc(s.regNo)}</span>` : '<span class="muted">—</span>';
     case 'positions': return fmtInt((s.metrics || {}).positions || 0);
     case 'qty': return fmtInt((s.metrics || {}).qty || 0);
@@ -89,17 +92,11 @@ function cell(col, s) {
     // самом типе, отдельного столбца нет). Считается по участкам записи.
     case 'typeLabel': {
       const full = s.landKind ? `${s.typeLabel} · ${s.landKind}` : s.typeLabel;
-      // Приписка стоит отдельной частью ячейки и не сжимается: названия типов
-      // длинные, и в общей строке она первой уходила бы под многоточие —
-      // а ради неё столбец и читают.
-      return `<span class="reg-type" title="${esc(full)}">
-        <span class="ell">${esc(s.typeLabel)}</span>
-        ${s.landKind ? `<i class="reg-sub">${esc(s.landKind)}</i>` : ''}
-      </span>`;
+      return `<span class="ell" title="${esc(full)}">${esc(full)}</span>`;
     }
     case 'institution': return `<span class="ell" title="${esc(s.institution || '')}">${esc(s.institution || '—')}</span>`;
     case 'city': return `<span class="ell" title="${esc(s.city || '')}">${esc(s.city || '—')}</span>`;
-    case 'updatedAt': return `<span class="ell" title="${esc(s.updatedAt || '')}">${esc(s.updatedAt || '—')}</span>`;
+    case 'updatedAt': { const d = fmtDate(s.updatedAt) || '—'; return `<span class="ell" title="${esc(d)}">${esc(d)}</span>`; }
     case 'podved': return `<span class="ell" title="${esc(s.podved || '')}">${esc(s.podved || '—')}</span>`;
     case 'landArea': return s.metrics.landArea ? fmtNum(s.metrics.landArea) : '—';
     case 'owners': return listCell(s.owners);
@@ -126,23 +123,28 @@ export function tableVarsStyle(state) {
 export function tableHeadHTML(state, allSelected = false) {
   const cols = activeColumns(state);
 
-  return `<div class="reg-thead">
-    <div class="reg-th check"><input type="checkbox" data-select-page title="Выбрать все в выборке" aria-label="Выбрать все в выборке" ${allSelected ? 'checked' : ''}></div>
-    ${cols.map((c, i) => `<div class="reg-th ${c.align === 'right' ? 'right' : ''} ${c.sort ? 'sortable' : ''}"
+  return `<div class="reg-thead" role="row">
+    <div class="reg-th check" role="columnheader"><input type="checkbox" data-select-page title="Выбрать всю выборку" aria-label="Выбрать всю выборку" ${allSelected ? 'checked' : ''}></div>
+    ${cols.map((c, i) => {
+    const fk = COL_FACET[c.key];
+    const on = !!fk && (state.filter[fk] || []).length > 0;
+    return `<div role="columnheader" class="reg-th ${c.align === 'right' ? 'right' : ''} ${c.sort ? 'sortable' : ''} ${on ? 'filtered' : ''}"
       style="${cellStyle(c, colWidths(state))}" ${headAttrs(c)}
       ${c.sort ? `data-sort="${esc(c.sort)}"` : ''}
       title="${esc(c.hint || c.label)}${c.sort ? ' — клик сортирует' : ''}; перетащите, чтобы переставить">
       ${colLabelHTML(c)}
       ${state.sort.key === c.sort ? `<span class="reg-sort">${state.sort.dir === 'asc' ? '▲' : '▼'}</span>` : ''}
+      ${fk ? `<button type="button" class="reg-th-fun ${on ? 'on' : ''}" data-col-filter="${fk}" title="Фильтр столбца" aria-label="Фильтр столбца">${FUNNEL}</button>` : ''}
       ${resizeGripHTML(c, i === cols.length - 1)}
-    </div>`).join('')}
+    </div>`;
+  }).join('')}
   </div>`;
 }
 
 export function rowsHTML(state, rows, startIndex) {
   const cols = activeColumns(state);
 
-  return rows.map((s, i) => `<div class="reg-tr ${state.selected.has(s.id) ? 'sel' : ''} ${state.previewId === s.id ? 'peek' : ''}"
+  return rows.map((s, i) => `<div class="reg-tr ${(startIndex + i) % 2 ? 'odd' : ''} ${state.selected.has(s.id) ? 'sel' : ''} ${state.previewId === s.id ? 'peek' : ''}"
     data-row="${esc(s.typeId)}|${esc(s.id)}" data-index="${startIndex + i}" tabindex="-1">
     <div class="reg-td check"><input type="checkbox" data-select="${esc(s.id)}" ${state.selected.has(s.id) ? 'checked' : ''}></div>
     ${cols.map((c) => `<div class="reg-td ${c.align === 'right' ? 'right' : ''} ${c.mono ? 'mono' : ''}"
@@ -201,5 +203,9 @@ export function csvOf(state, rows) {
 }
 
 export function columnsMenuHTML(state) {
-  return kernelColumnsMenuHTML(colDefs(state), colOrder(state));
+  const density = densityCardsHTML({
+    value: state.dense ? 'compact' : 'normal', title: 'Строки',
+    options: [{ key: 'normal', label: 'Обычные', sub: '48 px', h: 6, gap: 3 }, { key: 'compact', label: 'Плотные', sub: '36 px', h: 4, gap: 2 }],
+  });
+  return kitColumnsMenuHTML(colDefs(state), colOrder(state), { densityHTML: density });
 }

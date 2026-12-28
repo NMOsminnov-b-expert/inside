@@ -8,7 +8,7 @@ export function toast(msg, type, { action = null, ms = 0 } = {}) {
   if (!wrap) return null;
 
   const el = document.createElement('div');
-  el.className = 'toast' + (type ? ' ' + type : '') + (action ? ' has-act' : '');
+  el.className = 'toast' + (type ? ` ${type} toast-${type}` : ' toast-info') + (action ? ' has-act' : '');
   const text = document.createElement('span');
   text.textContent = msg;
   el.appendChild(text);

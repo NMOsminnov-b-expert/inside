@@ -721,8 +721,14 @@ function bindViewerSurface(ctx) {
         // Колесо, щелчок, любая клавиша (стрелки листают ленту без смены
         // страницы через переход) — удержание снято, слушатели убраны.
         const doc = vstageEl.ownerDocument;
+        // Лента складывается и без прокрутки (листы получили размер, приехала
+        // шапка) — тогда события scroll нет, и к странице возвращает размер.
+        const RO = doc.defaultView.ResizeObserver;
+        const grow = RO ? new RO(() => { if (anchor && st.page === anchor) toAnchor(); }) : null;
+        if (grow) { grow.observe(ribbonEl); grow.observe(vstageEl); }
         const release = () => {
           anchor = 0;
+          if (grow) grow.disconnect();
           vstageEl.removeEventListener('wheel', release);
           vstageEl.removeEventListener('pointerdown', release);
           doc.removeEventListener('keydown', release, true);

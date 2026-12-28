@@ -67,10 +67,10 @@ def run(t):
     t.open(OC, wait='[data-status-flow]')
 
     # --- Г-образный блок --------------------------------------------------------
-    tabs = pg.eval_on_selector_all('[data-oc-head] .oc-head-tabs [data-tab]',
+    tabs = pg.eval_on_selector_all('[data-oc-head] .tabs [data-tab]',
                                    'els => els.map((e) => e.dataset.tab)')
     t.ck('general' in tabs and 'photo' in tabs, 'вкладок нет в шапке: %s' % tabs)
-    t.ck(pg.locator('#content .tabs').count() == 0,
+    t.ck(pg.locator('#content .tabs:not([data-oc-head] .tabs)').count() == 0,
          'под шапкой осталась отдельная полоса вкладок')
     t.ck(pg.locator('[data-oc-head] .pill-status').count() == 0,
          'статус снова плашкой среди действий — его несёт шкала')
@@ -124,18 +124,18 @@ def run(t):
     t.wait_until("() => document.querySelector('.st-full').offsetParent !== null")
 
     # --- прокрутка: шапка закреплена, шкала сжата --------------------------------
-    pg.evaluate("document.querySelector('#content').scrollTop = 900")
+    pg.evaluate("document.querySelector('.split > .grow').scrollTop = 900")
     t.wait_until("() => document.querySelector('#content').classList.contains('scrolled')")
     s = state()
     t.ck(s['miniShown'] and not s['fullShown'], 'при прокрутке шкала не сжалась в строку')
     top = pg.evaluate("Math.round(document.querySelector('[data-oc-head]').getBoundingClientRect().top"
-                      " - document.querySelector('#content').getBoundingClientRect().top)")
+                      " - document.querySelector('.topbar').getBoundingClientRect().bottom)")
     t.ck(abs(top) <= 20, 'шапка не закреплена при прокрутке: %s px от верха' % top)
 
     # --- реестр -----------------------------------------------------------------
     t.open('', wait='.reg-thead')
-    t.wait_until("() => [...document.querySelectorAll('.reg-status')].length > 0")
-    shown = pg.eval_on_selector_all('.reg-status', 'els => els.map((e) => e.textContent.trim())')
+    t.wait_until("() => [...document.querySelectorAll('.reg-tr .chip')].length > 0")
+    shown = pg.eval_on_selector_all('.reg-tr .chip', 'els => els.map((e) => e.textContent.trim())')
     t.ck('Не подлежит оценке' in shown, 'в реестре не виден новый статус записи')
 
     # --- та же шапка в остальных типах ОЦ ---------------------------------------
@@ -143,11 +143,11 @@ def run(t):
         t.open(route, wait='[data-status-flow]')
         kind = route.split('/')[2]
 
-        head = pg.eval_on_selector_all('[data-oc-head] .oc-head-tabs [data-tab]',
+        head = pg.eval_on_selector_all('[data-oc-head] .tabs [data-tab]',
                                        'els => els.map((e) => e.dataset.tab)')
         t.ck('general' in head and 'photo' in head,
              '%s: вкладки не в шапке ОЦ: %s' % (kind, head))
-        t.ck(pg.locator('.tabs [data-tab]').count() == 0,
+        t.ck(pg.locator('.tabs [data-tab]:not([data-oc-head] *)').count() == 0,
              '%s: под шапкой осталась отдельная полоса вкладок' % kind)
 
         st = state()

@@ -41,7 +41,7 @@ export function parse(hash = location.hash) {
   }
 
   // Справочники — тоже общий экран: перечни значений для полей всех типов ОЦ.
-  if (segs[0] === 'dicts') {
+  if (segs[0] === 'dicts' || (segs[0] === 'dict' && segs[1] !== 'cost')) {
     return { name: 'dicts', query };
   }
 
@@ -52,7 +52,7 @@ export function parse(hash = location.hash) {
 
   // Сканы с осмотров — очередь разбора (kernel/scanQueue.js); вкладка, отборы
   // и выбранный элемент — в query: ?state=&src=&who=&key=.
-  if (segs[0] === 'scans') {
+  if (segs[0] === 'scans' || segs[0] === 'inspection-scans') {
     return { name: 'scans', query };
   }
 
@@ -66,6 +66,8 @@ export function parse(hash = location.hash) {
   // 16.11.2026 («Прежний экран сноси»); его адреса из закладок и старых ссылок
   // ведут сюда же.
   if (segs[0] === 'osmotr' || segs[0] === 'insp') return { name: 'osmotr', query };
+
+  if (SYSTEM.includes(segs[0]) || segs[0] === 'dict') return { name: 'system', section: segs[0], query };
 
   if (segs[0] === 'oc' && segs[1]) {
     return {
@@ -106,6 +108,9 @@ export function start(onRoute) {
   if (!location.hash) history.replaceState(null, '', MENU_HREF);
   fire();
 }
+
+// Экраны, которые макет берёт из E-state целиком (app/system)
+export const SYSTEM = ['work', 'inbox', 'photos', 'notes', 'stats', 'distribution', 'users', 'positions', 'bug-reports', 'cod', 'inst', 'upvs', 'approaches'];
 
 export const OSMOTR_HREF = '#/osmotr';
 

@@ -1,0 +1,1987 @@
+
+.mlx{
+  position:fixed; inset:0; z-index:140;
+  --mlx-tint:rgb(232 239 247 / 62%); --mlx-panel:rgb(255 255 255 / 66%); --mlx-line:rgb(19 32 45 / 8%);
+  --mlx-hi:rgb(255 255 255 / 55%); --mlx-drop:rgb(30 50 80 / 10%);
+}
+:root[data-theme=dark] .mlx{
+  --mlx-tint:rgb(6 12 20 / 58%); --mlx-panel:rgb(34 46 63 / 58%); --mlx-line:rgb(255 255 255 / 7%);
+  --mlx-hi:rgb(255 255 255 / 9%); --mlx-drop:rgb(0 0 0 / 30%);
+}
+.mshell.sections-open .bnav.mtabbar{z-index:150}
+:root:has(.mshell.sections-open){overflow:hidden}
+.mlx-back{
+  position:absolute; inset:0; background:var(--mlx-tint);
+  -webkit-backdrop-filter:blur(28px) saturate(180%); backdrop-filter:blur(28px) saturate(180%);
+  opacity:calc(1 - var(--pull, 0) * .55);
+  animation:mlx-materialize 460ms var(--ease-drawer) both;
+}
+.mlx-body{
+  position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain;
+  display:flex; flex-direction:column; gap:20px;
+  padding:calc(env(safe-area-inset-top, 0px) + 16px) max(16px, env(safe-area-inset-right, 0px))
+    calc(112px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  transform-origin:88% 100%;
+  animation:mlx-grow 540ms var(--ease-drawer) both;
+  transition:transform 420ms var(--spring-sheet);
+}
+.mlx-body>*{flex-shrink:0}
+.mlx.leaving{pointer-events:none}
+.mlx.leaving .mlx-back{animation:mlx-fade-out 300ms cubic-bezier(.4,0,.6,1) both}
+.mlx.leaving .mlx-body{animation:mlx-shrink 300ms cubic-bezier(.4,0,.6,1) both}
+.mlx.leaving .mlx-row{animation:none}
+.mlx-head{display:flex; align-items:center; gap:12px; min-height:44px}
+.mlx-head h2{flex:1; margin:0; font-size:1.75rem; line-height:1.1; font-weight:700; letter-spacing:-.025em; color:var(--ink)}
+.mlx-avatar{
+  flex:0 0 auto; width:42px; height:42px; border-radius:50%; border:0; color:#fff;
+  font-weight:700; font-size:.9375rem; letter-spacing:.02em;
+  background:linear-gradient(150deg, var(--blue-500), var(--violet-600));
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 35%), 0 6px 16px var(--mlx-drop);
+  transition:transform 240ms var(--spring-ui);
+}
+.mlx-avatar:active{transform:scale(.9)}
+.mlx-search{
+  display:flex; align-items:center; gap:8px; height:46px; padding:0 16px; border-radius:999px;
+  background:var(--mlx-panel); border:1px solid var(--mlx-line); color:var(--ink-faint);
+  box-shadow:inset 0 1px 0 var(--mlx-hi);
+}
+.mlx .mlx-search input{flex:1; min-width:0; height:100%; padding:0; border:0; border-radius:0; background:none; box-shadow:none; outline:none; font-size:1.0625rem; color:var(--ink)}
+.mlx-search input::placeholder{color:var(--ink-faint)}
+.mlx-search:focus-within{border-color:color-mix(in srgb, var(--accent) 45%, transparent)}
+.mlx-group{display:flex; flex-direction:column; gap:8px}
+.mlx-h{margin:0 6px; font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+.mlx-panel{
+  background:var(--mlx-panel); border:1px solid var(--mlx-line); border-radius:22px;
+  box-shadow:inset 0 1px 0 var(--mlx-hi), 0 10px 28px var(--mlx-drop);
+}
+.mlx-list[data-tone],.mlx-icon.sm{--c:var(--tone-blue)}
+:is(.mlx-list,.mlx-icon.sm)[data-tone=teal]{--c:var(--tone-teal)}
+:is(.mlx-list,.mlx-icon.sm)[data-tone=amber]{--c:var(--tone-amber)}
+:is(.mlx-list,.mlx-icon.sm)[data-tone=violet]{--c:var(--violet-600)}
+:is(.mlx-list,.mlx-icon.sm)[data-tone=slate]{--c:var(--tone-slate)}
+.mlx-list[data-tone]{border-left:3px solid var(--c)}
+.mlx-icon.sm{display:grid; place-items:center; width:22px; height:22px; flex:0 0 auto; color:var(--c)}
+.mlx-icon.sm svg{width:20px; height:20px}
+.mlx-results{display:flex; flex-direction:column; gap:12px; animation:mlx-fade 180ms ease-out both}
+.mlx-list{display:flex; flex-direction:column; padding:0; overflow:hidden; border-radius:22px}
+.mlx-row{
+  position:relative; display:flex; align-items:center; gap:14px; width:100%; min-height:52px; padding:8px 14px 8px 14px;
+  border:0; background:none; color:var(--ink); font-size:1.0625rem; text-align:left;
+  animation:mlx-pop 520ms var(--ease-out) both; animation-delay:calc(min(var(--i, 0), 16) * 22ms + 90ms);
+  transition:background-color var(--dur-fast);
+}
+.mlx-row+.mlx-row::before{content:''; position:absolute; top:0; right:0; left:50px; height:1px; background:var(--mlx-line)}
+.mlx-row:active{background:var(--mlx-line)}
+.mlx-row:focus-visible{outline:var(--focus-ring); outline-offset:-3px; border-radius:22px}
+.mlx-row-label{flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.mlx-two{display:flex; flex-direction:column; gap:1px}
+.mlx-two b{font-size:.9375rem; font-weight:500; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.mlx-two small{font-family:var(--font-mono, ui-monospace, monospace); font-size:.6875rem; color:var(--ink-faint)}
+.mlx-count{flex:0 0 auto; font-size:.9375rem; color:var(--ink-faint); font-variant-numeric:tabular-nums}
+.mlx-chev{flex:0 0 auto; color:var(--ink-faint); opacity:.6}
+.mlx-icon.sm .reg-ico{width:18px; height:18px; background:none; border:0; color:inherit}
+.mlx-icon.sm .reg-ico svg{width:18px; height:18px}
+.mlx-me{min-height:76px; gap:14px}
+.mlx-me .mlx-avatar{width:54px; height:54px; font-size:1.0625rem; display:grid; place-items:center}
+.mlx-me-txt{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+.mlx-me-txt b{font-size:1.0625rem; font-weight:600; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.mlx-me-txt small{font-size:.8125rem; color:var(--ink-faint); overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.mlx-version{text-align:center; font-size:.6875rem; color:var(--ink-faint)}
+.mshell .mtab-ico{position:relative}
+.mshell .mtab .mtab-badge{
+  position:absolute; top:-5px; left:calc(50% + 5px); min-width:18px; height:18px; padding:0 5px; border-radius:9px;
+  display:grid; place-items:center; background:#ff3b30; color:#fff; font-size:.625rem; font-weight:700; line-height:1;
+  box-shadow:0 0 0 2px rgb(244 249 255); animation:mtab-badge 360ms var(--ease-out) both;
+}
+:root[data-theme=dark] .mshell .mtab .mtab-badge{box-shadow:0 0 0 2px rgb(13 23 36)}
+.mwork{display:flex; flex-direction:column; gap:20px; padding-block:6px 128px; max-width:640px}
+.mwork-who{display:flex; flex-direction:column; gap:2px; padding:0 4px}
+.mwork-who b{font-size:1.0625rem; color:var(--ink)}
+.mwork-who span{font-size:.8125rem; color:var(--ink-faint)}
+.mwork-group{--tone:var(--accent); display:flex; flex-direction:column; gap:7px}
+.mwork-group[data-tone=danger]{--tone:var(--danger)}
+.mwork-group[data-tone=teal]{--tone:var(--teal-600)}
+.mwork-group[data-tone=violet]{--tone:var(--violet-600)}
+.mwork-group[data-tone=amber]{--tone:var(--amber-600)}
+.mwork-group[data-tone=muted]{--tone:var(--ink-faint)}
+.mwork-h{margin:0 6px; font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+.mwork-list{background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--tone); border-radius:22px; overflow:hidden}
+.mwork-row{
+  display:flex; align-items:center; gap:12px; width:100%; min-height:58px; padding:10px 14px;
+  border:0; background:none; text-align:left; color:var(--ink); transition:background-color var(--dur-fast);
+}
+.mwork-row+.mwork-row{box-shadow:inset 50px 1px 0 -49px var(--panel), inset 0 1px 0 var(--line)}
+.mwork-row:active{background:var(--surface-5)}
+.mwork-ico{flex:0 0 22px; height:22px; display:grid; place-items:center; color:var(--tone)}
+.mwork-txt{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+.mwork-txt b{font-size:.9375rem; font-weight:600; line-height:1.25}
+.mwork-txt small{font-size:0.8125rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mwork-n{font-size:1.0625rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink)}
+.mwork-group[data-tone=danger] .mwork-row:not(.zero) .mwork-n{color:var(--danger)}
+.mwork-row.zero :is(.mwork-n,.mwork-txt b){color:var(--ink-faint); font-weight:500}
+.mwork-row.zero .mwork-ico{opacity:.45}
+.mwork-chev{flex:0 0 auto; color:var(--ink-faint); opacity:.7}
+.mwork-wait{display:inline-block; width:24px; height:12px; border-radius:6px; background:var(--surface-5); animation:mwork-wait 1.1s ease-in-out infinite alternate}
+.mwork-skel{height:252px; margin:0 0 14px; border-radius:22px; background:var(--panel); animation:mwork-wait 1.1s ease-in-out infinite alternate}
+.mwork.enter .mwork-row{animation:mwork-in 520ms var(--ease-out) both; animation-delay:calc(var(--i, 0) * 30ms)}
+.mwork-calm{display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:16px; border-radius:22px; background:var(--green-50); color:var(--ink)}
+.mwork-calm b{font-size:1.0625rem; color:var(--green-700)}
+.mwork-calm span{font-size:.8125rem; color:var(--ink-faint)}
+@media (prefers-reduced-motion:reduce){
+  .mlx-body,.mlx-row,.mwork.enter .mwork-row{animation:mlx-fade 160ms linear both}
+  .mlx.leaving .mlx-body{animation:mlx-fade-out 120ms linear both}
+  .mshell .mtab .mtab-badge{animation:none}
+}
+body[data-page=oc-menu] .mshell .reg-line.record-card.rl{
+  --rl-tone:var(--tone-blue);
+  display:flex; flex-direction:column; gap:5px; height:150px; min-height:150px; margin:0 0 8px;
+  padding:11px 14px 11px; border:1px solid var(--line); border-radius:22px; background:var(--panel);
+  box-shadow:0 1px 2px var(--sh-soft);
+}
+body[data-page=oc-menu] .mshell .reg-line.rl::before{display:none}
+body[data-page=oc-menu] .mshell .reg-line.record-card.rl[data-tone]{border-color:var(--line); align-items:stretch}
+body[data-page=oc-menu] .mshell .reg-line.rl[data-tone=amber]{--rl-tone:var(--tone-amber)}
+body[data-page=oc-menu] .mshell .reg-line.rl[data-tone=violet]{--rl-tone:var(--violet-600)}
+body[data-page=oc-menu] .mshell .reg-line.rl[data-tone=teal]{--rl-tone:var(--tone-teal)}
+body[data-page=oc-menu] .mshell .reg-line.rl[data-tone=green]{--rl-tone:var(--green-700)}
+body[data-page=oc-menu] .mshell .reg-line.rl[data-tone=slate]{--rl-tone:var(--tone-slate)}
+body[data-page=oc-menu] .mshell .reg-line.rl[data-tone=rose]{--rl-tone:var(--danger)}
+.mshell .rl-top{display:flex; align-items:center; gap:8px; min-height:22px}
+body[data-page=oc-menu] .mshell .rl .rl-eni{
+  flex:0 1 auto; min-width:0; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  font-family:var(--font-mono, ui-monospace, monospace); font-size:.8125rem; font-weight:700; letter-spacing:.01em;
+  color:var(--ink); font-variant-numeric:tabular-nums;
+}
+body[data-page=oc-menu] .mshell .rl .rl-eni.none{font-family:inherit; font-weight:500; color:var(--ink-faint)}
+body[data-page=oc-menu] .mshell .rl .rl-eni:not(.none){flex-shrink:0}
+body[data-page=oc-menu] .mshell .rl .rl-status{flex:1 1 0; min-width:0; max-width:none; margin:0; display:flex; justify-content:flex-end}
+body[data-page=oc-menu] .mshell .rl .rl-status .chip{max-width:100%; padding:3px 8px; border-radius:8px; font-size:.6875rem}
+body[data-page=oc-menu] .mshell .rl .rl-status .chip-txt{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+body[data-page=oc-menu] .mshell .rl .rl-title{
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; height:auto; min-height:0;
+  margin:0; padding:0; border:0; background:none; text-align:left; color:var(--ink);
+  font-size:.9375rem; line-height:1.3; font-weight:600; letter-spacing:-.01em;
+}
+.mshell .rl-meta{display:flex; align-items:center; gap:6px; min-width:0; font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .rl-kind{display:grid; place-items:center; flex:0 0 auto; color:var(--accent)}
+.mshell .rl-kind svg,.mshell .rl-kind .reg-ico{width:15px; height:15px; background:none; border:0}
+.mshell .rl-meta-txt{min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.mshell .rl-stage{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:3px; height:4px; margin-top:auto}
+.mshell .rl-stage i{border-radius:2px; background:var(--surface-5)}
+.mshell .rl-stage i.d{background:color-mix(in srgb, var(--rl-tone) 50%, transparent)}
+.mshell .rl-stage i.c{background:var(--rl-tone); box-shadow:0 0 6px color-mix(in srgb, var(--rl-tone) 55%, transparent)}
+.mshell .rl-stage[data-fork="17"] i.c{background:var(--danger)}
+.mshell .rl-stage[data-fork="19"] i{background:var(--surface-5)}
+.mshell .rl-flags{
+  display:flex; gap:5px; height:22px; overflow:hidden; flex-wrap:nowrap; min-width:0;
+  -webkit-mask-image:linear-gradient(90deg, #000 86%, transparent); mask-image:linear-gradient(90deg, #000 86%, transparent);
+}
+.mshell .rl-flag{
+  flex:0 0 auto; display:inline-flex; align-items:center; height:22px; padding:0 8px; border-radius:999px;
+  font-size:.6875rem; font-weight:600; white-space:nowrap; background:var(--surface-5); color:var(--ink-faint);
+}
+.mshell .rl-flag[data-tone=warn]{background:var(--amber-50); color:var(--amber-700)}
+.mshell .rl-flag[data-tone=bad]{background:color-mix(in srgb, var(--danger) 13%, transparent); color:var(--danger)}
+.mshell .rl-flag[data-tone=ml]{background:var(--violet-50); color:var(--violet-700)}
+.mshell .rl-flag[data-tone=note]{background:var(--blue-50); color:var(--blue-700)}
+.mshell .rl-why{display:flex; align-items:center; min-width:0; overflow:hidden}
+.mshell .reg-phone-slices{
+  display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding:2px 16px 8px; margin:0 -16px;
+  scroll-padding-inline:16px; overscroll-behavior-x:contain;
+}
+.mshell .reg-phone-slices::-webkit-scrollbar{display:none}
+.mshell .rps-chip{
+  --c:var(--blue-600);
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:999px;
+  border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:.8125rem; font-weight:600; white-space:nowrap;
+  transition:background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), transform 240ms var(--spring-ui);
+}
+.mshell .rps-chip:active{transform:scale(.94)}
+.mshell .rps-chip[data-tone=amber]{--c:var(--amber-600)}
+.mshell .rps-chip[data-tone=rose]{--c:var(--danger)}
+.mshell .rps-chip[data-tone=violet]{--c:var(--violet-600)}
+.mshell .rps-chip i{width:7px; height:7px; border-radius:50%; background:var(--c)}
+.mshell .rps-chip b{font-weight:700; color:var(--ink-faint); font-variant-numeric:tabular-nums}
+.mshell .rps-chip.on{background:var(--ink); border-color:var(--ink); color:var(--panel)}
+.mshell .rps-chip.on b{color:inherit; opacity:.75}
+.mshell .rps-chip.on i{box-shadow:0 0 0 2px var(--panel)}
+.mshell .pc-oc[data-seg]>.pc-sum{display:flex; flex-direction:column; gap:4px; padding:12px 14px; border-left-width:1px; border-radius:22px}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-title{font-size:1.0625rem; line-height:1.25}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-sub{font-size:.8125rem; margin:0}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-state:empty{display:none}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-state{max-width:none; margin:2px 0 0; justify-content:flex-start}
+.mshell .pc-oc[data-seg]>.pc-sum>*{align-self:stretch}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-kicker{font-size:0.8125rem; color:var(--ink-faint); text-align:left}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-kicker:empty{display:none}
+.mshell .pc-oc[data-seg]>.pc-sum>.pc-title{margin:2px 0 0}
+.mshell .pc-sum-top{display:flex; align-items:center; gap:8px; min-width:0}
+.mshell .pc-eni-top{
+  flex:1 1 auto; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  font-family:var(--font-mono, ui-monospace, monospace); font-size:0.9375rem; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums;
+}
+.mshell .pc-eni-top.none{font-family:inherit; font-weight:500; color:var(--ink-faint)}
+.mshell .pc-eni-top:not(.none){flex:0 0 auto}
+.mshell .pc-sum-status{flex:1 1 0; min-width:0; display:flex; justify-content:flex-end}
+.mshell .pc-sum-status .chip{max-width:100%; border-radius:8px}
+.mshell .pc-sum-status .chip-txt{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-stage{--rl-tone:var(--tone-blue); display:flex; align-items:center; gap:10px; margin-top:4px}
+.mshell .pc-stage .rl-stage{flex:1}
+.mshell .pc-stage[data-tone=amber]{--rl-tone:var(--tone-amber)}
+.mshell .pc-stage[data-tone=violet]{--rl-tone:var(--violet-600)}
+.mshell .pc-stage[data-tone=teal]{--rl-tone:var(--tone-teal)}
+.mshell .pc-stage[data-tone=green]{--rl-tone:var(--green-700)}
+.mshell .pc-stage[data-tone=slate]{--rl-tone:var(--tone-slate)}
+.mshell .pc-stage[data-tone=rose]{--rl-tone:var(--danger)}
+.mshell .pc-stage .rl-stage{height:5px; margin:0}
+.mshell .pc-stage>span{flex:0 0 auto; font-size:.6875rem; font-weight:600; color:var(--ink-faint); font-variant-numeric:tabular-nums}
+.mshell .pc-figs{display:flex; gap:0; margin:4px 0 0; padding-top:8px; border-top:.5px solid var(--line)}
+.mshell .pc-fig{flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:1px; padding:0 10px}
+.mshell .pc-fig:first-child{padding-left:0}
+.mshell .pc-fig+.pc-fig{border-left:.5px solid var(--line)}
+.mshell .pc-fig dt{font-size:.6875rem; color:var(--ink-faint)}
+.mshell .pc-fig dd{margin:0; font-size:.9375rem; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums}
+.mshell .pc-missing{border-radius:22px; background:var(--amber-50); border:.5px solid color-mix(in srgb, var(--amber-600) 30%, var(--line)); padding:0 14px}
+.mshell .pc-missing>summary{display:flex; align-items:center; gap:8px; min-height:44px; list-style:none; cursor:pointer; font-size:.8125rem; color:var(--ink)}
+.mshell .pc-missing>summary::-webkit-details-marker{display:none}
+.mshell .pc-missing>summary b{flex:0 0 auto; color:var(--amber-700)}
+.mshell .pc-missing>summary span{flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--ink-faint)}
+.mshell .pc-missing>summary::after{content:''; flex:0 0 auto; width:7px; height:7px; border-right:1.5px solid var(--ink-faint); border-bottom:1.5px solid var(--ink-faint); transform:rotate(45deg) translateY(-2px); transition:transform 280ms var(--ease-out)}
+.mshell .pc-missing[open]>summary::after{transform:rotate(225deg) translate(-2px, 0)}
+.mshell .pc-miss-row{display:flex; align-items:center; gap:10px; min-height:44px; font-size:0.9375rem; color:var(--ink); border-top:.5px solid color-mix(in srgb, var(--amber-600) 18%, transparent)}
+.mshell .pc-miss-row>span{flex:1; min-width:0}
+.mshell .pc-missing .pc-miss-row .btn{min-height:32px; padding:4px 14px; border-radius:999px; background:var(--mg-fill); border:.5px solid var(--mg-line); color:var(--accent); font-weight:600}
+.mshell .pc-dock.pc-dock-inline:not(.pc-editbar):not(.pc-dock-secondary){position:static; left:auto; right:auto; bottom:auto; width:auto; z-index:auto; display:flex; gap:8px; margin:0; padding:0; border:0; background:none; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none}
+.mshell .pc-dock.pc-dock-inline .pc-primary{flex:1; min-height:48px; border-radius:999px}
+.mshell .pc:has(.pc-dock-inline):not(:has(.pc-dock:not(.pc-dock-inline):not(.pc-editbar))){padding-bottom:0}
+.mshell .pc-facts>.pc-empties{grid-column:1/-1}
+.mshell .pc-empties>summary{font-size:.8125rem; color:var(--ink-faint); cursor:pointer; padding:2px 0; list-style:none}
+.mshell .pc-empties>summary::-webkit-details-marker{display:none}
+.mshell .pc-empties>summary::after{content:' ›'; display:inline-block; transition:transform var(--dur-fast)}
+.mshell .pc-empties[open]>summary::after{transform:rotate(90deg)}
+.mshell .pc-empties[open]{display:grid; grid-template-columns:1fr 1fr; gap:16px 12px}
+.mshell .pc-empties[open]>summary{grid-column:1/-1}
+.mshell .pc-empties>.pc-kv{display:flex; flex-direction:column; gap:6px}
+.mshell .pc-empties dt{font-size:0.8125rem; color:var(--muted)}
+.mshell .pc-empties dd{margin:0}
+.mshell .pc-seg .pc-seg-n{
+  display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; margin-left:6px; border-radius:999px;
+  background:var(--surface-6); color:var(--ink-faint); font-size:.6875rem; font-weight:700;
+}
+.mshell .pc-seg[aria-selected=true] .pc-seg-n{background:var(--blue-100); color:var(--blue-700)}
+.mshell .mv-sum{animation:mwork-in 420ms var(--spring-ui) both; animation-delay:calc(var(--i, 0) * 40ms)}
+.mshell .mv-sum .mv-row-copy{gap:6px}
+.mshell .mv-sum small{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.mshell .mv-sum .mv-big{font-size:1.0625rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink)}
+.mshell .mv-sum.head .mv-big{font-size:1.75rem; letter-spacing:-.015em}
+.mshell .mv-sum .mv-big span{font-size:.8125rem; font-weight:500; color:var(--ink-faint)}
+.mshell .mv-sum .mv-none{font-size:.9375rem; font-weight:500; color:var(--ink-faint)}
+.mshell .mv-delta{font-style:normal; font-weight:700; padding:1px 7px; border-radius:9px; background:var(--green-50); color:var(--green-700)}
+.mshell .mv-delta.down{background:color-mix(in srgb, var(--danger) 12%, transparent); color:var(--danger)}
+.mshell .mv-calc{display:flex; flex-direction:column; gap:5px; font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .mv-calc s{display:block; height:5px; border-radius:3px; background:var(--surface-5); overflow:hidden; text-decoration:none}
+.mshell .mv-calc s i{display:block; height:100%; border-radius:3px; background:var(--tone-blue); transition:width 600ms var(--spring-ui)}
+.mshell .mv-wait{display:block; width:140px; height:22px; border-radius:8px; background:var(--surface-5); animation:mwork-wait 1.1s ease-in-out infinite alternate}
+.mshell .pc-docs>li{animation:mwork-in 380ms var(--spring-ui) both; animation-delay:calc(var(--i, 0) * 30ms)}
+.mshell .pc-docs .pc-row{align-items:center; gap:12px}
+.mshell .pc-thumb{
+  --c:var(--tone-slate); position:relative; flex:0 0 46px; width:46px; height:58px; border-radius:8px; overflow:hidden;
+  display:grid; place-items:center; color:var(--c); background:color-mix(in srgb, var(--c) 12%, var(--panel));
+  border:1px solid color-mix(in srgb, var(--c) 28%, var(--line)); box-shadow:0 2px 6px var(--sh-soft);
+}
+.mshell .pc-thumb[data-tone=blue]{--c:var(--tone-blue)}
+.mshell .pc-thumb[data-tone=teal]{--c:var(--tone-teal)}
+.mshell .pc-thumb[data-tone=amber]{--c:var(--tone-amber)}
+.mshell .pc-thumb[data-tone=violet]{--c:var(--violet-600)}
+.mshell .pc-thumb[data-tone=rose]{--c:var(--danger)}
+.mshell .pc-thumb svg{width:20px; height:20px}
+.mshell .pc-thumb.pc-thumb-doc{background:none; border:0; box-shadow:none; overflow:visible}
+.mshell .pc-thumb.pc-thumb-doc .doc-ic > b{left:50%; right:auto; bottom:6px; padding:0 5px; font-size:9px; letter-spacing:.02em; background:var(--fc)}
+.mshell .pc-thumb b{position:absolute; left:0; right:0; bottom:0; padding:2px 0; font-size:.5625rem; font-weight:700; letter-spacing:.06em; text-align:center; color:#fff; background:var(--c)}
+.mshell .pc-thumb img{width:100%; height:100%; object-fit:cover}
+.mshell .pc-docs .pc-row-main{gap:3px}
+.mshell .pc-docs .pc-row-main .chip{align-self:flex-start; margin-top:3px}
+.mshell .pc-fab{
+  position:fixed; z-index:46; right:max(16px, env(safe-area-inset-right, 0px)); bottom:calc(96px + env(safe-area-inset-bottom, 0px));
+  display:inline-flex; align-items:center; gap:6px; height:48px; padding:0 20px 0 16px; border-radius:999px; border:0;
+  background:var(--blue-600); color:#fff; font-size:.9375rem; font-weight:700;
+  box-shadow:0 8px 22px color-mix(in srgb, var(--blue-600) 40%, transparent), inset 0 1px 0 rgb(255 255 255 / 25%);
+  animation:mtab-badge 460ms var(--spring-ui) both; transition:transform 240ms var(--spring-ui);
+}
+.mshell .pc-fab span{font-size:1.375rem; font-weight:400; line-height:1}
+.mshell .pc-fab:active{transform:scale(.94)}
+.mshell .pc-fab:disabled{opacity:.6}
+.mshell .pc:has(.pc-fab){padding-bottom:72px}
+.mshell .up-mlist{display:flex; flex-direction:column; border:1px solid var(--line); border-radius:22px; background:var(--panel); overflow:hidden; transition:opacity var(--dur-fast)}
+.mshell .up-mlist.busy{opacity:.55}
+.mshell .up-mrow{display:flex; align-items:center; gap:12px; min-height:66px; padding:12px 14px; color:var(--ink); cursor:pointer; animation:mwork-in 360ms var(--spring-ui) both; animation-delay:calc(min(var(--i, 0), 12) * 22ms)}
+.mshell .up-mrow+.up-mrow{border-top:1px solid var(--line)}
+.mshell .up-mrow:active,.mshell .up-mrow.sel{background:var(--surface-5)}
+.mshell .up-mrow-main{flex:1; min-width:0; display:flex; flex-direction:column; gap:3px}
+.mshell .up-mrow-main>b{font-size:.9375rem; font-weight:600; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.mshell .up-mrow-main>small{display:flex; align-items:center; gap:4px; flex-wrap:wrap; font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .up-mrow-main>.up-mrow-sec{display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden}
+.mshell .up-mrow-price{flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-end; gap:2px; text-align:right; max-width:42%}
+.mshell .up-mrow-price b{font-size:1.0625rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink)}
+.mshell .up-mrow-price b.none{font-size:.8125rem; font-weight:500; color:var(--ink-faint)}
+.mshell .up-mrow-price small{font-size:.6875rem; color:var(--ink-faint)}
+.mshell :is(.micon,.mback,.msheet-close.micon),.mshell .pc-dock .pc-more{
+  width:44px; height:44px; min-width:44px; min-height:44px; padding:0; margin:0; border-radius:50%;
+  display:inline-grid; place-items:center; flex:0 0 auto; font-size:0;
+  color:var(--ink); background:var(--mg-fill); border:.5px solid var(--mg-line);
+  box-shadow:inset 0 1px 0 var(--mg-edge), inset 0 -1px 0 rgb(0 0 0 / 4%), var(--mg-shadow);
+  -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur);
+  transition:transform 280ms var(--ease-out), background-color 200ms ease-out;
+}
+.mshell .pc-dock .pc-more span{font-size:1.0625rem; letter-spacing:.06em}
+.mshell :is(.micon,.mback,.msheet-close.micon) svg{width:20px; height:20px}
+.mshell .mback svg{width:22px; height:22px; stroke-width:2.2; margin-left:-2px}
+.mshell :is(.micon,.mback,.msheet-close.micon,.pc-more):active{transform:scale(.88); background:var(--mg-fill-strong); opacity:1}
+.mshell .mtop-acts{display:flex; align-items:center; flex:0 0 auto; border-radius:999px; background:var(--mg-fill); border:.5px solid var(--mg-line);
+  box-shadow:inset 0 1px 0 var(--mg-edge), var(--mg-shadow); -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur)}
+.mshell .mtop-acts:empty{display:none}
+.mshell .mtop-acts .micon{background:transparent; border:0; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none}
+.mshell .mtop-acts .micon::after{display:none}
+.mshell .mtop-acts .micon:active{transform:scale(.9); background:color-mix(in srgb, var(--mg-ink) 8%, transparent)}
+:root[data-theme] .mshell .bnav.mtabbar{
+  background:var(--mg-fill); border:.5px solid var(--mg-line);
+  box-shadow:inset 0 1px 0 var(--mg-edge), var(--mg-shadow);
+  -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur);
+}
+.mshell .pc-dock:not(.pc-editbar):not(.pc-dock-secondary){
+  background:var(--mg-fill-strong); border:.5px solid var(--mg-line); box-shadow:inset 0 1px 0 var(--mg-edge), var(--mg-shadow);
+  -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur);
+}
+:root[data-glass=solid] .mlx-back{background:var(--bg); -webkit-backdrop-filter:none; backdrop-filter:none}
+:root[data-glass=frost] .mlx{--mlx-tint:rgb(236 242 248 / 86%)}
+:root[data-theme=dark][data-glass=frost] .mlx{--mlx-tint:rgb(10 16 24 / 86%)}
+:root[data-glass=solid] .mshell .msheet{background:var(--panel); -webkit-backdrop-filter:none; backdrop-filter:none}
+.mshell .bnav.mtabbar.card-tabs{grid-template-columns:repeat(var(--n, 5), minmax(0, 1fr)); grid-auto-columns:auto}
+.mshell .mtabbar .mtab{animation:mtab-swap 440ms var(--ease-out) both; animation-delay:calc(var(--i, 0) * 24ms)}
+.mshell .card-tabs .mtab .mtab-badge{animation:none}
+.mshell:has(.mtabbar.card-tabs) .pc-oc>.pc-segs{display:none}
+html:has(.mshell),body:has(.mshell){overflow-x:clip; overscroll-behavior-x:none}
+.mshell :is(.reg-phone-slices,.pc-segs-track,.dtbl-plate,.up-scroll,.va-scroll,.tab-scroll,.lifecycle,.up-mxw,.apt-scroll,.ax-wrap){overscroll-behavior-x:contain}
+.mglass{display:flex; flex-direction:column; gap:8px; padding:10px 0}
+.mglass-h{font-size:.8125rem; color:var(--ink-faint)}
+.mglass-seg{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); padding:3px; border-radius:12px; background:var(--surface-5)}
+.mglass-seg button{min-height:36px; border:0; border-radius:9px; background:none; color:var(--ink); font-size:0.9375rem; font-weight:500; transition:background-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out)}
+.mglass-seg button.on{background:var(--panel); font-weight:600; box-shadow:0 1px 4px rgb(0 0 0 / 14%)}
+.mshell .rps-chip.rps-recent{color:var(--accent)}
+.mshell .rps-chip.rps-recent svg{flex:0 0 auto}
+.mrecent .msheet-item{gap:12px}
+.mrecent .msheet-ico{color:var(--tone-blue)}
+.mrecent .msheet-ico svg,.mrecent .msheet-ico .reg-ico{width:20px; height:20px; background:none; border:0; color:inherit}
+.mrecent-txt{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; text-align:left}
+.mrecent-txt b{font-weight:500; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.mrecent-txt small{font-family:var(--font-mono, ui-monospace, monospace); font-size:.6875rem; color:var(--ink-faint)}
+@media (prefers-reduced-motion:reduce){
+  .mshell .mtabbar .mtab{animation:none}
+  .mlx-back{animation:mlx-fade 160ms linear both}
+}
+.mshell .reg-kind-seg{
+  position:relative; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); margin:0 0 10px; padding:3px; border-radius:12px;
+  background:var(--surface-5); border:.5px solid var(--line);
+}
+.mshell .reg-kind-seg>i{
+  position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px) / 3); border-radius:9px;
+  background:var(--panel); box-shadow:0 1px 4px rgb(0 0 0 / 14%), 0 0 0 .5px var(--line);
+  transform:translateX(calc(var(--at, 0) * 100%));
+}
+.mshell .reg-kind-seg a{position:relative; display:grid; place-items:center; min-height:34px; font-size:.8125rem; font-weight:500; color:var(--ink); text-decoration:none; white-space:nowrap}
+.mshell .reg-kind-seg a.on{font-weight:600}
+html:has(.mshell){--surface:var(--panel); --line:var(--line-soft)}
+body:has(.mshell){background:var(--bg)}
+.mshell .bnav.mtabbar.ios{
+  display:flex; align-items:center; gap:10px; height:auto; padding:0; left:14px; right:14px; bottom:calc(14px + env(safe-area-inset-bottom, 0px));
+  background:none !important; border:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+}
+.mshell .mtab-cap{
+  flex:1; min-width:0; height:64px; padding:4px; border-radius:999px; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr);
+  background:var(--mg-fill); border:.5px solid var(--mg-line); box-shadow:inset 0 1px 0 var(--mg-edge), var(--mg-shadow);
+  -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur);
+}
+.mshell .mtab-cap .mtab{height:56px; min-height:0; border-radius:999px; padding:4px 2px; gap:2px; color:var(--ink)}
+.mshell .mtab-cap .mtab.active{color:var(--accent); background:color-mix(in srgb, var(--ink) 9%, transparent)}
+.mshell .mtab-cap .mtab .mtab-label{font-size:.65625rem; font-weight:600}
+.mshell .mtab-menu{
+  flex:0 0 64px; width:64px; height:64px; border-radius:50%; display:grid; place-items:center; color:var(--ink);
+  background:var(--mg-fill); border:.5px solid var(--mg-line); box-shadow:inset 0 1px 0 var(--mg-edge), var(--mg-shadow);
+  -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur); transition:transform 280ms var(--ease-out);
+}
+.mshell .mtab-menu:active{transform:scale(.9)}
+.mshell .mtab-menu.active{color:var(--accent)}
+:root[data-theme] .mshell .bnav.mtabbar.ios{background:none}
+.mtoday-date{margin:-6px 4px 2px; font-size:.9375rem; color:var(--ink-faint)}
+.mtoday-date::first-letter{text-transform:uppercase}
+.mtoday-tiles{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.mtoday-tile{
+  --tone:var(--accent); display:flex; flex-direction:column; gap:8px; padding:13px 14px 12px; border:0; border-radius:22px;
+  background:var(--panel); color:var(--ink); text-align:left; transition:transform 300ms var(--ease-out);
+  animation:mwork-in 520ms var(--ease-out) both; animation-delay:calc(var(--i, 0) * 40ms);
+}
+.mtoday-tile:active{transform:scale(.97)}
+.mtoday-tile[data-tone=danger]{--tone:var(--danger)}
+.mtoday-tile[data-tone=teal]{--tone:var(--teal-600)}
+.mtoday-tile[data-tone=violet]{--tone:var(--violet-600)}
+.mtoday-tile[data-tone=amber]{--tone:var(--amber-600)}
+.mtoday-tile[data-tone=muted]{--tone:var(--slate-500)}
+.mtoday-top{display:flex; justify-content:space-between; align-items:flex-start}
+.mtoday-ic{width:32px; height:32px; border-radius:50%; display:grid; place-items:center; color:#fff; background:var(--tone)}
+.mtoday-ic svg{width:18px; height:18px}
+.mtoday-top b{font-size:1.75rem; line-height:1; font-weight:700; font-variant-numeric:tabular-nums}
+.mtoday-l{font-size:.9375rem; font-weight:600; color:var(--ink-faint); line-height:1.2}
+.mwork-list{border:0 !important; border-radius:22px}
+.mwork-h{color:var(--ink-faint) !important; font-weight:600}
+.mshell .mavatar{font-size:.9375rem !important; font-weight:700; color:#fff !important; background:linear-gradient(145deg, #5e9cf5, #8b5cf6) !important; border:0 !important}
+.mshell .pc-oc[data-seg]>.pc-sum.pc-hero{background:none; border:0; box-shadow:none; padding:2px 4px 6px; gap:6px}
+.mshell .pc-hero .pc-kicker{font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+.mshell .pc-oc[data-seg]>.pc-sum.pc-hero>.pc-title{font-size:1.75rem; line-height:1.2; font-weight:700; letter-spacing:.01em; margin:0}
+.mshell .pc-oc[data-seg]>.pc-sum.pc-hero>.pc-sub{font-size:.9375rem; color:var(--ink-faint)}
+.mshell .pc-idrow{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:2px}
+.mshell .pc-eni-chip{display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 9px 0 10px; letter-spacing:-.02em; border:0; border-radius:999px; background:var(--surface-5); color:var(--ink); font-family:var(--font-mono, ui-monospace, monospace); font-size:.8125rem; font-weight:600; font-variant-numeric:tabular-nums}
+.mshell .pc-eni-chip svg{color:var(--ink-faint)}
+.mshell .pc-eni-chip.none{font-family:inherit; font-weight:500; color:var(--ink-faint)}
+.mshell .pc-stpill{
+  --c:var(--tone-blue); display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 9px 0 11px; border:0; border-radius:999px;
+  font-size:0.9375rem; font-weight:600; color:var(--c); background:color-mix(in srgb, var(--c) 16%, transparent); transition:transform 280ms var(--ease-out);
+}
+.mshell .pc-stpill:active{transform:scale(.95)}
+.mshell .pc-stpill i{width:7px; height:7px; border-radius:50%; background:var(--c)}
+.mshell .pc-stpill small{font-size:0.8125rem; font-weight:500; opacity:.8; font-variant-numeric:tabular-nums}
+.mshell .pc-stpill svg{opacity:.7}
+.mshell .pc-stpill[data-tone=amber]{--c:var(--tone-amber)}
+.mshell .pc-stpill[data-tone=violet]{--c:var(--violet-600)}
+.mshell .pc-stpill[data-tone=teal]{--c:var(--tone-teal)}
+.mshell .pc-stpill[data-tone=green]{--c:var(--green-700)}
+.mshell .pc-stpill[data-tone=slate]{--c:var(--tone-slate)}
+.mshell .pc-stpill[data-tone=rose]{--c:var(--danger)}
+.mshell .pc-hero .pc-figs{margin-top:8px; padding:12px 14px; border:0; border-radius:22px; background:var(--panel)}
+.mshell .pc-miss2 h3{margin:4px 6px 6px; font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+.mshell .pc-miss2-list{background:var(--panel); border-radius:22px; padding:0 14px}
+.mshell .pc-miss2 .pc-miss-row{border-top:0; min-height:50px; gap:12px}
+.mshell .pc-miss2 .pc-miss-row+.pc-miss-row{box-shadow:inset 0 .5px 0 var(--line)}
+.mshell .pc-miss-row>.pc-miss-ic{flex:0 0 8px; width:8px; height:8px; border-radius:50%; background:var(--tone-amber)}
+.mshell .pc-miss2 .pc-miss-row .btn{background:var(--surface-5); border:0; border-radius:22px; color:var(--accent); font-weight:600}
+.mshell.mshell-card .mtop-title{opacity:0}
+.mshell .micon.mtxt{width:auto !important; padding:0 16px !important; border-radius:22px !important; font-size:1.0625rem !important; font-weight:600; color:var(--accent) !important}
+.mshell .card-tabs .mtab-menu{flex-basis:56px; width:56px; height:56px}
+.mshell .card-tabs .mtab-cap .mtab .mtab-label{font-size:.625rem; letter-spacing:-.01em}
+.mshell .pc-idrow{flex-wrap:nowrap}
+.mshell .pc-idrow>*{flex:0 1 auto; min-width:0}
+.mshell .mtop-titles{position:relative}
+.mshell .mtop-kind{display:inline-flex; align-items:center; gap:6px; border:0; background:none; padding:0; color:var(--ink); text-align:left}
+.mshell .mtop-kind svg{color:var(--accent); flex:0 0 auto; margin-top:4px; transition:transform 300ms var(--ease-out)}
+.mshell .mtop-kind[aria-expanded=true] svg{transform:rotate(180deg)}
+.mshell .mtop-kind, .mshell .pc-eni-line{position:relative}
+.mshell .mtop-kind::after, .mshell .pc-eni-line::after{content:''; position:absolute; inset:-12px -6px}
+.mshell .card-head .note-target-add{position:relative}
+.mshell .card-head .note-target-add::after{content:''; position:absolute; inset:-6px}
+.mkind-scrim{position:fixed; inset:0; z-index:139}
+.mkind-menu{
+  position:absolute; z-index:140; top:calc(100% + 8px); left:0; width:240px; border-radius:22px; overflow:hidden;
+  background:color-mix(in srgb, var(--panel) 88%, transparent); border:.5px solid var(--mg-line);
+  -webkit-backdrop-filter:blur(30px) saturate(190%); backdrop-filter:blur(30px) saturate(190%); box-shadow:0 16px 48px rgb(0 0 0 / 35%);
+  transform-origin:top left; animation:mkind-in 380ms var(--ease-drawer) both;
+}
+.mkind-menu button{display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:0 16px; border:0; background:none; color:var(--ink); font-size:1.0625rem; text-align:left; position:relative}
+.mkind-menu button+button::before{content:''; position:absolute; top:0; left:0; right:0; height:.5px; background:var(--line)}
+.mkind-menu button:active{background:var(--surface-5)}
+.mkind-ck{width:16px; color:var(--ink); flex:0 0 auto}
+body[data-page=oc-menu] .mshell .reg-line.record-card.rl.rl2{
+  display:grid; grid-template-columns:38px minmax(0,1fr); column-gap:12px; align-items:start;
+  height:116px; min-height:116px; padding:12px 14px; border:0; border-radius:22px; background:var(--panel); box-shadow:none;
+}
+.mshell .rl-ring{--c:var(--tone-blue); position:relative; display:grid; place-items:center; width:38px; height:38px; margin-top:2px}
+.mshell .rl-ring svg{transform:rotate(-90deg)}
+.mshell .rl-ring-bg{stroke:var(--surface-5)}
+.mshell .rl-ring-fg{stroke:var(--c)}
+.mshell .rl-ring b{position:absolute; font-size:.6875rem; font-weight:700; color:var(--c); font-variant-numeric:tabular-nums}
+.mshell .rl-ring[data-tone=amber]{--c:var(--tone-amber)}.mshell .rl-ring[data-tone=violet]{--c:var(--violet-600)}
+.mshell .rl-ring[data-tone=teal]{--c:var(--tone-teal)}.mshell .rl-ring[data-tone=green]{--c:var(--green-700)}
+.mshell .rl-ring[data-tone=slate]{--c:var(--tone-slate)}.mshell .rl-ring[data-tone=rose]{--c:var(--danger)}
+.mshell .rl-body{display:flex; flex-direction:column; gap:3px; min-width:0}
+body[data-page=oc-menu] .mshell .rl2 .rl-title{font-size:1.0625rem; line-height:1.3; font-weight:600}
+.mshell .rl2 .rl-meta{gap:6px; font-size:.8125rem}
+body[data-page=oc-menu] .mshell .rl2 .rl-eni{flex:0 0 auto; font-size:.8125rem; font-weight:600; color:var(--ink-faint)}
+.mshell .rl2 .rl-meta-txt::before{content:'· '}
+.mshell .rl-foot{display:flex; align-items:center; gap:6px; min-width:0; overflow:hidden; margin-top:auto}
+body[data-page=oc-menu] .mshell .rl2 .rl-status{flex:0 0 auto; max-width:none}
+body[data-page=oc-menu] .mshell .rl2 .rl-status .chip{padding:0; border:0; background:none !important; font-size:.8125rem; font-weight:600}
+.mshell .rl2 .rl-flags{height:auto; display:flex; gap:5px; overflow:hidden; -webkit-mask-image:linear-gradient(90deg,#000 86%,transparent); mask-image:linear-gradient(90deg,#000 86%,transparent)}
+.mshell .rl2 .rl-flag{height:20px; padding:0 7px; font-size:.6875rem}
+.mshell .micon.mtxt-plain{color:var(--ink) !important; font-weight:500}
+.mshell .micon.mtxt-done{margin-left:auto}
+.mshell:has(.pc-edit) .mtop-title{opacity:0}
+.mshell .pc-edit .pc-editbar .btn{display:none}
+.mshell .pc-edit .pc-editbar:not([hidden]){
+  position:fixed; left:14px; right:14px; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); z-index:45;
+  display:flex; justify-content:center; height:52px; border-radius:999px; padding:0 16px;
+  background:var(--mg-fill-strong); border:.5px solid var(--mg-line); box-shadow:inset 0 1px 0 var(--mg-edge), var(--mg-shadow);
+  -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur);
+}
+.mshell .pc-edit .pc-save-status{color:var(--accent); font-weight:600}
+.mshell .pc-edit .pc-sum-compact{background:none; border:0; box-shadow:none; padding:2px 4px}
+.mshell .pc-edit .pc-sum-compact .pc-title{font-size:1.375rem; font-weight:700}
+.mshell .pc-form :is(input,select,textarea):is(:disabled,[readonly]){
+  color:var(--ink-faint); -webkit-text-fill-color:var(--ink-faint); padding-right:30px;
+  background:var(--surface-5) no-repeat right 10px center/14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'/%3E%3C/svg%3E");
+}
+.mshell .pc-ios h3{margin:4px 6px 6px; font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+.mshell .pc-ios-list{margin:0; background:var(--panel); border-radius:22px; padding:0 14px}
+.mshell .pc-ios-row{display:flex; align-items:flex-start; justify-content:space-between; gap:14px; padding:12px 0; min-height:46px}
+.mshell .pc-ios-row+.pc-ios-row{box-shadow:inset 0 .5px 0 var(--line)}
+.mshell .pc-ios-row dt{flex:0 0 auto; max-width:46%; font-size:.9375rem; color:var(--ink-faint)}
+.mshell .pc-ios-row dd{margin:0; flex:1; min-width:0; text-align:right; font-size:.9375rem; color:var(--ink); overflow-wrap:anywhere; display:flex; flex-direction:column; gap:2px}
+.mshell .pc-ios-row dd small{font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .pc-ios-row.empty dd{color:var(--ink-faint); opacity:.7}
+.mshell .pc-oi>.pc-sum{background:none; border:0; box-shadow:none; padding:2px 4px 6px; gap:6px}
+.mshell .pc-oi>.pc-sum .pc-kicker{font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+.mshell .pc-oi>.pc-sum .pc-title{font-size:1.75rem; line-height:1.2; font-weight:700; margin:0}
+.mshell .pc-oi>.pc-sum .pc-eni{display:inline-flex; align-self:flex-start; gap:6px; height:30px; align-items:center; padding:0 11px; border-radius:999px; background:var(--surface-5); border:0; margin:0}
+.mshell .pc-oi>.pc-sum .pc-eni b{font-family:var(--font-mono, ui-monospace, monospace)}
+.mshell .pc-oi>.pc-sum .pc-state .chip{border-radius:999px; height:30px; padding:0 11px}
+.mshell .pc-oi .pc-dock:not(.pc-editbar){border-radius:30px}
+.mshell .pc-oi .pc-dock .pc-primary{border-radius:22px}
+.mshell .pc-oi .pc-dock:not(.pc-editbar):not(:has(.pc-primary)){
+  left:auto !important; right:14px !important; width:auto !important; padding:0 !important;
+  background:none !important; border:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+}
+.mshell .pc-oi .pc-dock:not(:has(.pc-primary)) .pc-more{width:52px !important; height:52px !important}
+.mshell .bnav.mtabbar.ios{bottom:max(8px, calc(env(safe-area-inset-bottom, 0px) - 12px)) !important}
+.mshell .pc-dock:not(.pc-editbar):not(.pc-dock-secondary){bottom:calc(76px + max(8px, env(safe-area-inset-bottom, 0px) - 12px))}
+.mshell .pc-edit .pc-editbar:not([hidden]){bottom:max(8px, calc(env(safe-area-inset-bottom, 0px) - 12px))}
+.mshell .mtab-cap,.mshell .mtab-menu,.mshell .micon,.mkind-menu{position:relative; isolation:isolate}
+.mshell .mtab-cap::before,.mshell .mtab-menu::before,.mshell .micon::after,.mkind-menu::before{
+  content:''; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none; z-index:2;
+  background:linear-gradient(135deg, rgb(255 255 255 / 70%), rgb(255 255 255 / 8%) 38%, rgb(255 255 255 / 0%) 60%, rgb(255 255 255 / 28%));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+:root[data-theme=dark] .mshell .mtab-cap::before,:root[data-theme=dark] .mshell .mtab-menu::before,
+:root[data-theme=dark] .mshell .micon::after,:root[data-theme=dark] .mkind-menu::before{
+  background:linear-gradient(135deg, rgb(255 255 255 / 34%), rgb(255 255 255 / 4%) 38%, rgb(255 255 255 / 0%) 60%, rgb(255 255 255 / 14%));
+}
+:root[data-glass=solid] :is(.mshell .mtab-cap::before,.mshell .mtab-menu::before,.mshell .micon::after,.mkind-menu::before){display:none}
+.mshell .mtab-cap .mtab.active{background:none !important}
+.mshell .mtab-cap .mtab{position:relative; z-index:1}
+.mshell .mtab-drop{
+  position:absolute; z-index:0; top:4px; bottom:4px; left:4px; width:calc((100% - 8px) / var(--n, 4)); border-radius:30px;
+  background:color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 22%), inset 0 -1px 0 rgb(0 0 0 / 6%);
+  transform:translateX(calc(var(--at, 0) * 100%)); transition:transform 560ms var(--spring-sheet), width 420ms var(--ease-drawer);
+}
+.mshell .mtab-cap .mtab:active .mtab-ico{transform:scale(.86)}
+.mshell .bnav.mtabbar.ios .mtab-cap{flex:0 0 calc(100% - 74px); transition:flex-basis 460ms var(--ease-drawer), height 460ms var(--ease-drawer)}
+.mshell .bnav.mtabbar.ios{justify-content:center; transition:bottom 460ms var(--ease-drawer)}
+.mshell .bnav.mtabbar.ios .mtab-label{transition:opacity 220ms ease-out, max-height 380ms var(--ease-drawer); max-height:16px}
+.mshell .bnav.mtabbar.ios .mtab-menu{transition:width 460ms var(--ease-drawer), height 460ms var(--ease-drawer), flex-basis 460ms var(--ease-drawer), transform 280ms var(--ease-out)}
+.mshell .bnav.mtabbar.ios.compact .mtab-cap{flex-basis:calc(var(--n, 4) * 52px + 8px); height:52px}
+.mshell .bnav.mtabbar.ios.compact .mtab{height:44px}
+.mshell .bnav.mtabbar.ios.compact .mtab-label{opacity:0; max-height:0}
+.mshell .bnav.mtabbar.ios.compact .mtab-menu{flex-basis:52px; width:52px; height:52px}
+.mshell .bnav.mtabbar.ios.compact .mtab-badge{top:-2px}
+@media (prefers-reduced-motion:reduce){
+  .mshell .mtab-drop,.mshell .bnav.mtabbar.ios .mtab-cap,.mshell .bnav.mtabbar.ios .mtab-menu{transition:none}
+}
+body[data-page=docs] .mshell .docs-card.dc2{
+  display:grid !important; grid-template-columns:44px minmax(0,1fr); column-gap:14px; align-items:center;
+  height:auto; min-height:84px; margin:0 0 8px; padding:10px 14px; border:0 !important; border-radius:22px; background:var(--panel); box-shadow:none;
+  animation:mwork-in 420ms var(--ease-out) both; animation-delay:calc(min(var(--i, 0), 10) * 24ms);
+}
+body[data-page=docs] .mshell .docs-card.dc2::before{display:none}
+body[data-page=docs] .mshell .docs-card.dc2.sel{box-shadow:0 0 0 2px var(--accent)}
+.mshell .dc2-thumb{
+  --c:var(--tone-blue); position:relative; width:44px; height:56px; border-radius:8px; overflow:hidden; display:grid; place-items:center;
+  color:var(--c); background:color-mix(in srgb, var(--c) 14%, var(--panel)); border:.5px solid color-mix(in srgb, var(--c) 30%, var(--line));
+}
+.mshell .dc2-thumb[data-tone=teal]{--c:var(--tone-teal)}.mshell .dc2-thumb[data-tone=amber]{--c:var(--tone-amber)}
+.mshell .dc2-thumb[data-tone=violet]{--c:var(--violet-600)}.mshell .dc2-thumb[data-tone=rose]{--c:var(--danger)}.mshell .dc2-thumb[data-tone=slate]{--c:var(--tone-slate)}
+.mshell .dc2-thumb img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.mshell .dc2-thumb b{position:absolute; left:0; right:0; bottom:0; font-size:0.6875rem; font-weight:700; letter-spacing:.06em; line-height:13px; text-align:center; color:#fff; background:var(--c)}
+.mshell .dc2-thumb em{position:absolute; top:3px; right:3px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; font-style:normal; font-size:0.6875rem; font-weight:700; line-height:16px; text-align:center; color:#fff; background:rgb(0 0 0 / 45%)}
+.mshell .dc2-body{display:flex; flex-direction:column; gap:2px; min-width:0}
+body[data-page=docs] .mshell .dc2-name{min-height:var(--m-hit);font-size:.9375rem; font-weight:600; line-height:1.25; color:var(--ink); white-space:normal; min-width:0}
+body[data-page=docs] .mshell .dc2-name .dc2-nm{overflow-wrap:anywhere; display:block; white-space:normal}
+body[data-docs-pgrid][data-page=docs] .mshell .dc2-name .dc2-nm{display:inline; -webkit-line-clamp:none}
+.mshell .dc2-sub{font-size:.8125rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .dc2-foot{display:flex; align-items:center; gap:8px; font-size:0.8125rem; margin-top:2px}
+.mshell .dc2-ok{color:var(--green-700); font-weight:600}
+.mshell .dc2-wait{color:var(--amber-700); font-weight:600}
+.mshell .dc2-size{color:var(--ink-faint); white-space:nowrap}
+.mtop-mini{
+  position:fixed; z-index:131; top:0; left:0; right:0; height:calc(env(safe-area-inset-top, 0px) + 48px);
+  padding:env(safe-area-inset-top, 0px) 56px 0; display:flex; align-items:center; justify-content:center;
+  background:var(--mg-fill-strong); border-bottom:.5px solid var(--mg-line);
+  -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur);
+  opacity:0; transform:translateY(-8px); pointer-events:none;
+  transition:opacity 260ms ease-out, transform 360ms var(--ease-drawer);
+}
+.mshell .pc-idrow{flex-wrap:wrap; row-gap:6px}
+.mshell .pc-idrow>*{flex:0 0 auto; min-width:0; max-width:100%; white-space:nowrap}
+.mshell .pc-stpill{max-width:100%; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-oc[data-seg]>.pc-sum.pc-hero>.pc-state{margin:0; gap:6px}
+.mshell .pc-hero .pc-state .chip{height:26px; border-radius:999px}
+.mshell .pc-edit .pc-editbar{display:none !important}
+.mshell .micon.mtxt-done{opacity:.45; transition:opacity 200ms ease-out}
+.mshell:has(.pc-edit .pc-editbar:not([hidden])) .micon.mtxt-done{opacity:1}
+.mshell .pc-edit .pc-form .view-head{display:none}
+.mshell .pc-edit .pc-form :is(.grid, .g-3, .g-4, .inline-row){display:flex !important; flex-direction:column; gap:0 !important}
+.mshell .pc-edit .pc-form .card{border-radius:22px; background:var(--panel); margin:0 0 14px; overflow:hidden}
+.mshell .pc-edit .pc-form .card-pad{padding:0 16px 8px}
+.mshell .pc-edit .pc-form .field{display:flex; flex-direction:column; gap:5px; padding:10px 0; margin:0; border-top:.5px solid var(--line)}
+.mshell .pc-edit .pc-form .field:first-child{border-top:0}
+.mshell .pc-edit .pc-form :is(.field > label, .field > .lbl, .lbl){font-size:.8125rem; font-weight:500; color:var(--ink-faint); letter-spacing:0; text-transform:none}
+.mshell .pc-edit .pc-form :is(input:not([type=checkbox]):not([type=radio]), select, textarea, .input, .select){
+  width:100%; min-height:44px; padding:0 12px; border:0 !important; border-radius:12px; background:var(--surface-5);
+  font-size:1.0625rem; color:var(--ink); box-shadow:none;
+}
+.mshell .pc-edit .pc-form textarea{padding:10px 12px}
+.mshell .pc-edit .pc-form :is(input, select, textarea):focus{outline:none; box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent)}
+.mshell .pc-edit .pc-form :is(.hint, .field-hint){font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .pc-edit .pc-form .btn{min-height:40px; border-radius:999px}
+@media (max-width:767px){
+  .modal{
+    border:0 !important; border-radius:30px 30px 0 0; background:var(--modal-fill, color-mix(in srgb, var(--panel) 90%, transparent)) !important;
+    -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
+    box-shadow:0 -10px 40px rgb(0 0 0 / 30%); padding-bottom:max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .modal .modal-head{border:0; padding:18px 20px 6px; font-size:1.0625rem; font-weight:700; text-align:center; background:none}
+  .modal .modal-body{padding:4px 20px 12px; font-size:.9375rem; color:var(--ink-faint); text-align:center}
+  .modal .modal-foot{display:flex; flex-direction:column-reverse; gap:8px; padding:8px 16px 4px; border:0; background:none}
+  .modal .modal-foot .btn{width:100%; min-height:52px; border-radius:22px; font-size:1.0625rem; font-weight:600; justify-content:center}
+  .modal .modal-foot .btn-ghost{background:var(--surface-5); color:var(--blue-600); border:0}
+  .modal .modal-foot :is(.btn-ok, .btn-primary){background:var(--blue-600); color:#fff; border:0}
+  .modal .modal-foot .choice-danger{color:var(--danger)}
+  .modal.modal-sheet .sheet-acts{display:flex; flex-direction:column; padding:4px 16px 8px}
+  .modal.modal-sheet .sheet-act{min-height:54px; justify-content:center; align-items:center; font-size:1.0625rem; color:var(--blue-600); border:0; background:var(--surface-5); border-radius:0}
+  .modal.modal-sheet .sheet-act:first-child{border-radius:22px 22px 0 0}
+  .modal.modal-sheet .sheet-act:last-child{border-radius:0 0 22px 22px}
+  .modal.modal-sheet .sheet-act:only-child{border-radius:22px}
+  .modal.modal-sheet .sheet-act+.sheet-act{box-shadow:inset 0 .5px 0 var(--line)}
+  .modal.modal-sheet .sheet-act.danger{color:var(--danger)}
+}
+.modal.pc-more-sheet{padding:6px 0 max(14px, env(safe-area-inset-bottom, 0px)); text-align:left; touch-action:none; background:color-mix(in srgb, var(--bg) 88%, transparent) !important}
+.pc-more-sheet .pms-grab{width:38px; height:5px; margin:2px auto 8px; border-radius:3px; background:color-mix(in srgb, var(--ink) 28%, transparent)}
+.pc-more-sheet .pms-head{display:flex; flex-direction:column; gap:2px; min-width:0; padding:4px 22px 12px}
+.pc-more-sheet .pms-head :is(b, small){overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.pc-more-sheet .pms-head b{font-size:1.0625rem; font-weight:700; color:var(--ink)}
+.pc-more-sheet .pms-head small{font-size:.8125rem; color:var(--ink-faint); font-variant-numeric:tabular-nums}
+.pc-more-sheet .pms{display:flex; flex-direction:column; gap:10px; max-height:calc(100dvh - 170px); padding:0 14px; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y}
+.pc-more-sheet :is(.pms-status, .pms-tile, .pms-list){border:0; border-radius:20px; background:var(--panel)}
+.pc-more-sheet .pms-status{--c:var(--tone-blue); display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:64px; padding:10px 16px; font:inherit; text-align:left; cursor:pointer}
+.pc-more-sheet .pms-status:disabled{cursor:default}
+.pc-more-sheet .pms-status[data-tone=amber]{--c:var(--tone-amber)}
+.pc-more-sheet .pms-status[data-tone=violet]{--c:var(--violet-600)}
+.pc-more-sheet .pms-status[data-tone=teal]{--c:var(--tone-teal)}
+.pc-more-sheet .pms-status[data-tone=green]{--c:var(--green-700)}
+.pc-more-sheet .pms-status[data-tone=slate]{--c:var(--tone-slate)}
+.pc-more-sheet .pms-status[data-tone=rose]{--c:var(--danger)}
+.pc-more-sheet .pms-st{display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0}
+.pc-more-sheet .pms-st>small{font-size:.8125rem; font-weight:600; color:var(--ink-faint)}
+.pc-more-sheet .pms-pill{display:inline-flex; align-items:center; gap:6px; max-width:100%; height:28px; padding:0 11px; border-radius:999px; white-space:nowrap; font-size:.9375rem; font-weight:600;
+  color:var(--c); background:color-mix(in srgb, var(--c) 16%, transparent)}
+.pc-more-sheet .pms-pill i{flex:none; width:7px; height:7px; border-radius:50%; background:var(--c)}
+.pc-more-sheet .pms-pill small{font-size:.8125rem; font-weight:500; opacity:.8; font-variant-numeric:tabular-nums}
+.pc-more-sheet .pms-go{flex:none; font-weight:600; color:var(--blue-600)}
+.pc-more-sheet .pms-tiles{display:grid; grid-template-columns:repeat(var(--n), minmax(0, 1fr)); gap:8px}
+.pc-more-sheet .pms-tile{position:relative; min-height:80px; padding:8px 4px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px;
+  font:inherit; font-size:min(.8125rem, 3.6vw); font-weight:600; color:var(--ink); cursor:pointer}
+.pc-more-sheet .pms-tile>span:not(.pms-sq){max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.pc-more-sheet .pms-tile em{position:absolute; top:6px; right:8px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; display:grid; place-items:center;
+  font-style:normal; font-size:.6875rem; font-weight:700; color:#fff; background:var(--danger)}
+.pc-more-sheet .pms-sq{flex:none; width:32px; height:32px; border-radius:9px; display:grid; place-items:center; color:#fff; background:var(--c)}
+.pc-more-sheet .pms-sq svg{width:18px; height:18px}
+.pc-more-sheet .pms-tile .pms-sq{width:36px; height:36px; border-radius:10px}
+.pc-more-sheet .pms-list{overflow:hidden}
+.pc-more-sheet .pms-row{position:relative; width:100%; min-height:52px; padding:0 16px; display:flex; align-items:center; gap:12px; border:0; background:none;
+  font:inherit; font-size:1.0625rem; color:var(--ink); text-align:left; cursor:pointer}
+.pc-more-sheet .pms-row+.pms-row::before{content:""; position:absolute; top:0; left:60px; right:0; height:.5px; background:var(--line)}
+.pc-more-sheet .pms-row.danger{color:var(--danger)}
+.pc-more-sheet :is(.pms-status:not(:disabled), .pms-tile, .pms-row):active{background:color-mix(in srgb, var(--ink) 8%, var(--panel))}
+.mshell .pc-edit .pc-form .field{align-items:stretch}
+.mshell .pc-edit .pc-form .field>*{width:100%; max-width:100%; text-align:left; margin:0}
+.mshell .pc-edit .pc-form :is(.psel, .psel-value, .ipick, .ipick-value){width:100%; max-width:100%; justify-content:space-between; text-align:left}
+.mshell .pc-edit .pc-form .psel-value{min-height:44px; padding:0 12px; border:0; border-radius:12px; background:var(--surface-5); font-size:1.0625rem; color:var(--ink)}
+.mshell .pc-edit .pc-form .psel-value:disabled{color:var(--ink-faint)}
+.mshell .pc-edit .pc-form :is(.grid, .g-3, .g-4, .inline-row){flex-direction:column !important; flex-wrap:nowrap !important; grid-template-columns:none !important}
+.mshell .pc-edit .pc-form .field{width:100% !important; flex:0 0 auto !important; max-width:none !important}
+.mshell .pc-ios-row{padding:10px 0; min-height:44px}
+.mshell .pc-ios-row.long{flex-direction:column; align-items:stretch; gap:2px}
+.mshell .pc-ios-row.long dt{max-width:none; font-size:.8125rem}
+.mshell .pc-ios-row.long dd{text-align:left; line-height:1.35}
+body[data-page=oc-menu] .mshell .reg-line.record-card.rl.rl2{height:92px; min-height:92px; padding:11px 14px}
+body[data-page=oc-menu] .mshell .rl2 .rl-title{display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; -webkit-line-clamp:unset}
+.mshell .mtabbar:not(.card-tabs) .mtab{animation:none}
+.mshell .card-tabs .mtab{animation:mtab-rise 300ms var(--ease-out) both; animation-delay:calc(var(--i, 0) * 18ms)}
+.mshell .mtab .mtab-badge{animation:none}
+.mtoday-tile{animation:none}
+.mwork.enter .mtoday-tile{animation:mwork-in 520ms var(--ease-out) both; animation-delay:calc(var(--i, 0) * 40ms)}
+.mlx-list[data-tone]{border-left:0}
+.mlx-icon.sm[data-tone=indigo]{--c:#5e5ce6}
+.mlx-icon.sm[data-tone=orange]{--c:#f2780c}
+.mlx-icon.sm[data-tone=pink]{--c:#e5397a}
+.mlx-icon.sm[data-tone=yellow]{--c:#d9a300}
+.mlx-icon.sm[data-tone=green]{--c:#24a148}
+.mlx-icon.sm{
+  position:relative; width:32px; height:32px; border-radius:9px; overflow:hidden;
+  background:linear-gradient(160deg, color-mix(in srgb, var(--c) 30%, transparent), color-mix(in srgb, var(--c) 14%, transparent));
+  box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--c) 45%, transparent), inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+.mlx-icon.sm::after{content:''; position:absolute; inset:0 0 50% 0; background:linear-gradient(rgb(255 255 255 / 22%), transparent); pointer-events:none}
+.mlx-icon.sm svg{width:19px; height:19px; position:relative; z-index:1}
+.mlx-row+.mlx-row::before{left:60px}
+.mpull{position:fixed; z-index:60; left:50%; top:calc(env(safe-area-inset-top, 0px) + 8px); width:40px; height:40px; border-radius:50%;
+  display:grid; place-items:center; color:var(--ink); background:color-mix(in srgb, var(--panel) 70%, transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+  box-shadow:0 6px 18px rgb(0 0 0 / 18%), inset 0 0 0 .5px color-mix(in srgb, var(--ink) 14%, transparent);
+  transform:translate(-50%, -64px); opacity:0; pointer-events:none; transition:transform 320ms var(--ease-out), opacity 200ms}
+.mpull.on{opacity:calc(.3 + var(--k, 0) * .7)}
+.mpull svg{transition:transform 220ms var(--ease-out); transform:rotate(calc(var(--k, 0) * 0deg))}
+.mpull.armed svg{transform:rotate(180deg); color:var(--blue-600)}
+.mpull.spin{opacity:1}
+.mpull.spin svg{display:none}
+.mpull.spin::after{content:''; width:18px; height:18px; border-radius:50%; border:2.4px solid color-mix(in srgb, var(--ink) 18%, transparent); border-top-color:var(--blue-600); animation:mpull-spin 700ms linear infinite}
+@media (prefers-reduced-motion: reduce){ .mpull, .mpull svg{transition:none} .mpull.spin::after{animation-duration:1.6s} }
+.modal.modal-sheet.pslide{background:color-mix(in srgb, var(--panel) 72%, transparent) !important; -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
+  margin:0 10px 10px; border-radius:30px !important; box-shadow:0 20px 60px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 18%)}
+.mshell:not(.mshell-card) .mtop:not(:has(.mback)):not(:has(.mtxt-plain)){flex-wrap:nowrap; align-items:center; padding-bottom:4px; margin-bottom:4px}
+.mshell:not(.mshell-card) .mtop:not(:has(.mback)):not(:has(.mtxt-plain)) .mtop-titles{order:0; flex:1 1 auto; min-width:0}
+.mshell:not(.mshell-card) .mtop:not(:has(.mback)):not(:has(.mtxt-plain)) .mtop-title{font-size:1.375rem; line-height:1.2; letter-spacing:-.015em; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-line-clamp:1; line-clamp:1}
+.mshell .mtop-kind{gap:3px}
+.mshell .mtop-kind svg{width:16px; height:16px; margin-top:6px}
+.mtoday-tiles{gap:10px}
+.mtoday-tile{gap:8px; padding:12px 13px; border-radius:22px}
+.mtoday-top b{font-size:1.75rem}
+.mtoday-ic{width:30px; height:30px}
+.mtoday-l{font-size:.8125rem; font-weight:600; line-height:1.2}
+.mwork-row{min-height:48px; padding:8px 14px}
+.mwork-ico{flex:0 0 30px; width:30px; height:30px; border-radius:8px; background:var(--tone); color:#fff}
+.mwork-ico svg{width:18px; height:18px}
+.mwork-row.zero .mwork-ico{opacity:1}
+.mwork-row+.mwork-row{box-shadow:inset 56px 1px 0 -55px var(--panel), inset 0 .5px 0 var(--line)}
+.mwork-txt b{font-weight:500}
+.mwork-n{font-size:1.0625rem; font-weight:500; color:var(--ink-faint)}
+.mwork-group[data-tone=danger] .mwork-row:not(.zero) .mwork-n{font-weight:600}
+body[data-page=oc-menu] .mshell .reg-line.record-card.rl.rl2{height:86px; min-height:86px; padding:10px 13px; border-radius:22px; column-gap:11px; grid-template-columns:34px minmax(0,1fr)}
+.mshell .pc-miss2 .pc-miss-row .btn{background:none; padding:0 2px; min-height:32px; color:var(--blue-600); font-weight:600; box-shadow:none}
+.mshell .pc-hero .pc-figs{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; padding:0; background:none; border:0; margin-top:12px}
+.mshell .pc-hero .pc-fig{display:flex; flex-direction:column-reverse; gap:1px; padding:10px 11px; border-radius:22px; background:var(--panel); border:0; box-shadow:none}
+.mshell .pc-hero .pc-fig::before, .mshell .pc-hero .pc-fig+.pc-fig::before{display:none}
+.mshell .pc-hero .pc-fig dd{font-size:1.0625rem; font-weight:600}
+.mshell .pc-hero .pc-fig dt{font-size:0.8125rem}
+.mwork-group:not([data-tone]){--tone:var(--blue-600)}
+.mtoday-date{margin:-8px 2px 4px}
+body[data-page=oc-menu] .mshell .reg-toolbar{display:none}
+body[data-page=docs] .mshell .docs-count{display:flex; align-items:baseline; gap:4px; margin:0 2px 8px}
+body[data-page=docs] .mshell .docs-count b{font-size:.8125rem; font-weight:500; color:var(--ink-faint)}
+body[data-page=docs] .mshell .docs-count span{font-size:.8125rem; color:var(--ink-faint)}
+.mshell .card{--sec:var(--mobile-section, var(--tone-blue))}
+.mshell .card.t-blue{--sec:var(--tone-blue)}
+.mshell .card.t-teal{--sec:var(--tone-teal)}
+.mshell .card.t-amber{--sec:var(--tone-amber)}
+.mshell .card.t-slate{--sec:var(--tone-slate)}
+.mshell .card.t-green{--sec:var(--tone-green)}
+.mshell .card.t-violet{--sec:var(--tone-violet)}
+.mshell .card.t-rose{--sec:var(--tone-rose)}
+.mshell .card:has(> .card-head .card-idx){
+  border:1px solid color-mix(in srgb, var(--sec) 34%, transparent) !important; border-radius:22px !important;
+  box-shadow:0 1px 0 color-mix(in srgb, var(--sec) 10%, transparent) !important; padding:0;
+}
+.mshell .card:has(> .card-head .card-idx)::before{display:none !important}
+.mshell .card:has(> .card-head .card-idx) > .card-head{
+  display:flex; align-items:center; gap:10px; min-height:46px; margin:8px; padding:8px 12px 8px 8px; border-radius:22px !important;
+  background:color-mix(in srgb, var(--sec) 13%, transparent) !important;
+  border:1px solid color-mix(in srgb, var(--sec) 32%, transparent) !important; box-shadow:none !important;
+}
+.mshell .card.collapsed:has(> .card-head .card-idx){margin-bottom:10px}
+.mshell .card:has(> .card-head .card-idx) > .card-head .card-idx{
+  display:inline-grid !important; place-items:center; flex:0 0 auto; min-width:28px; height:24px; padding:0 7px; border-radius:8px;
+  background:var(--sec); color:#fff; font-size:.6875rem; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:.02em;
+}
+.mshell .card:has(> .card-head .card-idx):not(:is(.pc-oc[data-seg=general] .pc-pane *, .pc-lsecs *, .pc-mv .mv-oc *)) > .card-head :is(h3, .card-title){color:var(--sec) !important; font-size:.9375rem !important; font-weight:700 !important; margin:0; line-height:1.25}
+.mshell .card:has(> .card-head .card-idx) > .card-head .card-fold-sum{flex:1; min-width:0; font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .card:has(> .card-head .card-idx) > .card-head .chev{color:var(--sec); margin-left:auto}
+.mshell .card:has(> .card-head .card-idx) .card-pad{padding:0 16px 8px}
+.mshell .card:has(> .card-head .card-idx) > .card-head{display:grid; grid-template-columns:auto minmax(0,1fr) auto; column-gap:10px; row-gap:1px; align-items:center}
+.mshell .card:has(> .card-head .card-idx) > .card-head > *{grid-column:2; min-width:0}
+.mshell .card:has(> .card-head .card-idx) > .card-head > .card-idx{grid-column:1; grid-row:1}
+.mshell .card:has(> .card-head .card-idx) > .card-head > :is(h3, .card-title){grid-row:1}
+.mshell .card:has(> .card-head .card-idx) > .card-head > .chev{grid-column:3; grid-row:1}
+.mshell .card:has(> .card-head .card-idx) > .card-head > :is(.hint, .card-fold-sum){font-size:0.8125rem; font-weight:500; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin:0}
+.mshell .pc-edit .pc-form label.inline-row, .mshell .pc-form label.inline-row{display:flex !important; flex-direction:row !important; align-items:center !important; gap:12px; text-align:left}
+.mshell .pc-edit .pc-form label.inline-row > input[type=checkbox], .mshell .pc-form label.inline-row > input[type=checkbox]{flex:0 0 24px; width:24px !important; height:24px; min-height:24px; margin:0}
+.mshell .pc-edit .pc-form label.inline-row > :not(input){flex:1 1 auto; min-width:0; width:auto !important}
+.mshell .pc-form-sections{display:inline-flex; align-items:center; gap:6px; min-height:36px; margin:0 0 12px; padding:0 14px; border-radius:999px;
+  background:var(--surface-5); color:var(--blue-600); border:0; font-size:0.9375rem; font-weight:600}
+.mshell .card:has(> .card-head .card-idx) > .card-head{grid-template-columns:auto minmax(0,1fr) auto auto}
+.mshell .card:has(> .card-head .card-idx) > .card-head > .note-target-add{grid-column:3; grid-row:1; width:32px; height:32px; min-height:32px; display:grid; place-items:center; color:var(--sec)}
+.mshell .card:has(> .card-head .card-idx) > .card-head > .chev{grid-column:4}
+.mshell .card:has(> .card-head .card-idx) > .card-head > .sec-note-tools{grid-column:3; grid-row:1; display:flex; align-items:center; margin:0}
+.mshell .card:has(> .card-head .card-idx) > .card-head > :is(.hint, .card-fold-sum):empty{display:none}
+.mshell .pc-pane:has(.pc-sections){display:flex; flex-direction:column; gap:10px}
+.mshell .pc-sections{display:flex; flex-direction:column; gap:10px}
+.mshell .pc-sections > .card, .mshell .pc-basics{margin:0 !important}
+.mshell .pc-basics .pc-ios-list{background:none; padding:0}
+.mshell .pc-map{position:relative; display:block; width:100%; height:150px; padding:0; border:0; border-radius:22px; overflow:hidden; background:var(--surface-5); cursor:pointer}
+.mshell .pc-map-tiles{position:absolute; inset:0; overflow:hidden}
+.mshell .pc-map-tiles img{position:absolute; width:256px; height:256px; max-width:none; user-select:none; -webkit-user-drag:none}
+:root[data-theme=dark] .mshell .pc-map-tiles{filter:invert(.9) hue-rotate(180deg) brightness(.95) contrast(.9)}
+.mshell .pc-map-pin{position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-22px 0 0 -11px; border-radius:50% 50% 50% 4px; transform:rotate(-45deg);
+  background:var(--blue-600); box-shadow:0 0 0 3px #fff, 0 6px 14px rgb(0 0 0 / 35%)}
+.mshell .pc-map-copy{position:absolute; right:8px; bottom:6px; font-size:0.6875rem; color:#333; background:rgb(255 255 255 / 75%); padding:1px 5px; border-radius:6px}
+.mshell .pc-sections :is(.field > label, .field > .lbl, .lbl, .sec-h){text-transform:none !important; letter-spacing:0 !important; font-size:.8125rem !important; font-weight:500 !important; color:var(--ink-faint) !important}
+.mshell .pc-sections :is(.input, .select, .textarea, .psel-value, input:not([type=checkbox]):not([type=radio]), select, textarea){min-height:44px; border-radius:12px; font-size:1.0625rem}
+.mshell .pc-sections .field{gap:6px}
+.mshell .pc-sections :is(.row, .inline-row):has(> .btn + .hint, > .btn + .muted, > .btn + small){flex-wrap:wrap}
+.mshell .pc-sections .card-pad > :is(.row, .actions, .bal-actions){flex-wrap:wrap; gap:8px}
+.mshell .pc-map{height:132px; background:
+  linear-gradient(115deg, transparent 47%, color-mix(in srgb, var(--blue-600) 16%, transparent) 47% 53%, transparent 53%),
+  linear-gradient(20deg, transparent 60%, color-mix(in srgb, var(--ink) 7%, transparent) 60% 63%, transparent 63%),
+  repeating-linear-gradient(0deg, color-mix(in srgb, var(--ink) 6%, transparent) 0 1px, transparent 1px 28px),
+  repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 6%, transparent) 0 1px, transparent 1px 28px),
+  color-mix(in srgb, var(--tone-teal) 8%, var(--panel))}
+.mshell .pc-map-gps{position:absolute; left:10px; bottom:8px; font:600 .6875rem/1 var(--font-mono, ui-monospace, monospace); color:var(--ink); background:color-mix(in srgb, var(--panel) 80%, transparent); padding:5px 8px; border-radius:8px; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px)}
+.mshell .pc-map-go{position:absolute; right:10px; bottom:8px; font-size:.8125rem; font-weight:600; color:#fff; background:var(--blue-600); padding:6px 12px; border-radius:22px; box-shadow:0 4px 12px color-mix(in srgb, var(--blue-600) 40%, transparent)}
+.mshell .pc-map-copy{display:none}
+.mshell .card:has(> .card-head .card-idx) > .card-head > .oc-loc-readonly{justify-self:start; font-size:.6875rem; font-weight:600; color:var(--ink-faint); padding:0; background:none; border:0}
+.mshell .pc-map-copy{display:block; right:8px; top:6px; bottom:auto; font-size:0.6875rem; color:var(--ink-faint); background:color-mix(in srgb, var(--panel) 70%, transparent)}
+.mshell .card.collapsed:has(> .card-head .card-idx) > :not(.card-head){display:none !important}
+.mshell .pc-mv .mv-oc{display:flex; flex-direction:column; gap:10px}
+.mshell .pc-mv .mv-oc .card:has(> .card-head .card-idx){margin:0 !important; padding:0 !important}
+.mshell .pc-mv .mv-oc .card.collapsed:has(> .card-head .card-idx) > .card-head{margin:6px}
+.mshell .pc-mv .pc-hero .pc-figs{grid-template-columns:repeat(auto-fit, minmax(0, 1fr))}
+.mshell:has(.pc-mv) .mtop:not(:has(.mtxt-plain)) .mtop-title{opacity:0}
+.mshell .card:has(> .card-head .card-idx) > .card-head > :not(h3):not(.card-idx):not(.chev):not(.note-target-add):not(.hint):not(.card-fold-sum){justify-self:start; font-size:0.8125rem; color:var(--ink-faint); margin:0}
+.mshell .mtabbar.card-tabs{transition:transform 320ms cubic-bezier(.32,.72,0,1), opacity 200ms}
+.mshell:has(.pc.pc-dirty) .mtabbar.card-tabs{transform:translateY(140%); opacity:0; pointer-events:none}
+.mshell .pc-mv .pc-editbar:not([hidden]){position:fixed; left:12px; right:12px; bottom:max(14px, env(safe-area-inset-bottom, 0px)); z-index:140; display:flex; align-items:center; gap:8px; min-height:60px; padding:8px 8px 8px 16px; border-radius:999px;
+  background:color-mix(in srgb, var(--panel) 72%, transparent); -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:0 10px 30px rgb(0 0 0 / 25%), inset 0 0 0 .5px color-mix(in srgb, var(--ink) 14%, transparent)}
+.mshell .pc-mv .pc-editbar .pc-save-status{flex:1; font-size:.8125rem; color:var(--ink-faint)}
+.mshell .pc-mv .pc-editbar .btn{min-height:44px; border-radius:999px; padding:0 16px}
+.mshell .pc-mv .pc-editbar .pc-cancel{background:none; border:0; color:var(--blue-600)}
+.mshell .card:has(> .card-head .card-idx) > .card-head{position:relative !important; top:auto !important; z-index:auto !important}
+.mshell .card:has(> .card-head .card-idx) :is(.field > label, .field > .lbl, .lbl){text-transform:none !important; letter-spacing:0 !important; font-size:.8125rem !important; font-weight:500 !important; color:var(--ink-faint) !important}
+.mshell .pc-mv .pc-editbar .pc-save-status{display:none}
+.mshell .pc-mv .pc-editbar .btn{white-space:nowrap; flex:1 1 0}
+.mshell .pc-mv .pc-editbar{padding:8px}
+.mshell .pc-mv .pc-editbar .pc-cancel{flex:0 0 auto; padding:0 16px}
+.mshell .pc-mv .pc-editbar .pc-save{flex:1 1 auto; font-size:.9375rem}
+body[data-page=docs] .mshell .docs-card.dc2, .mshell .pc-docs>li, .mshell .up-mrow, .mshell .mv-sum{animation:none}
+.mshell .card > .card-head, .mshell .card .card-head{-webkit-backdrop-filter:none !important; backdrop-filter:none !important}
+.mpull:not(.on):not(.spin){-webkit-backdrop-filter:none !important; backdrop-filter:none !important}
+:root[data-theme=dark] .mshell .mtab-cap::before,:root[data-theme=dark] .mshell .mtab-menu::before,
+:root[data-theme=dark] .mshell .micon::after,:root[data-theme=dark] .mkind-menu::before{
+  background:linear-gradient(160deg, rgb(255 255 255 / 62%), rgb(255 255 255 / 8%) 34%, rgb(255 255 255 / 0%) 60%, rgb(255 255 255 / 22%));
+}
+.mshell .mtab-drop{background:var(--m-selected) !important; box-shadow:none !important}
+:root:not([data-theme=dark]) .mshell .mtab-drop{background:rgb(0 0 0 / 7%) !important; box-shadow:none !important}
+.mlx-icon.sm{width:26px; height:26px; border-radius:0; background:none !important; box-shadow:none !important; overflow:visible}
+.mlx-icon.sm::after{display:none}
+.mlx-icon.sm svg{width:23px; height:23px}
+.mlx-row+.mlx-row::before{left:54px}
+.mshell .pho-pview{display:inline-flex; padding:2px; border-radius:12px; background:var(--surface-5)}
+.mshell .pho-pview button{border:0; background:none; color:var(--ink); padding:6px 12px; border-radius:8px; font-size:.8125rem; font-weight:600; min-height:32px}
+.mshell .pho-pview button[aria-selected=true]{background:var(--panel); box-shadow:0 1px 4px rgb(0 0 0 / 18%)}
+.mshell .pho-ribbon{display:flex; flex-direction:column; gap:8px; min-width:0}
+.mshell .pho-ribbon-head{display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:10px; align-items:baseline; border:0; background:none; padding:0 2px; text-align:left; color:var(--ink)}
+.mshell .pho-ribbon-head b{font:600 .9375rem var(--font-mono, ui-monospace, monospace); letter-spacing:.01em}
+.mshell .pho-ribbon-head span{grid-column:1; font-size:.8125rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pho-ribbon-head em{grid-column:2; grid-row:1 / span 2; align-self:center; font-style:normal; font-weight:600; color:var(--blue-600); font-size:0.9375rem}
+.mshell .pho-ribbon-strip{display:flex; gap:8px; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none; margin:0 -12px; padding:0 12px}
+.mshell .pho-ribbon-strip::-webkit-scrollbar{display:none}
+.mshell .pho-ribbon-shot{flex:0 0 128px; height:160px; padding:0; border:0; border-radius:22px; overflow:hidden; background:var(--surface-5); scroll-snap-align:start}
+.mshell .pho-ribbon-shot img{width:100%; height:100%; object-fit:cover; display:block}
+.mshell .stack-card{inset:6px 34px 16px 4px; border-radius:22px; transform:translate3d(calc(var(--i) * 8px), var(--deck-lift, 0px), calc(var(--i) * var(--deck-depth, -22px))) scale(var(--deck-scale, 1))}
+.mshell .stack-cap b{font-size:0.9375rem}
+.mshell .stack-cap span{font-size:0.8125rem}
+.mshell :has(> .pho-count + .pho-tools){flex-wrap:wrap; row-gap:8px}
+.mshell .pho-tools{flex:1 0 100%; display:flex; justify-content:flex-start; gap:8px}
+.mshell .pho-select[disabled]{display:none}
+.mshell .pho-bar{flex-wrap:wrap; row-gap:8px} .mshell .pho-bar > .pho-tools{flex:1 0 100% !important; max-width:100%}
+body[data-page="photos"] .mshell .pho-light-phone{
+  background:color-mix(in srgb, #000 calc(var(--light-fade) * 100%), transparent);
+  -webkit-backdrop-filter:none; backdrop-filter:none; color:#fff;
+}
+.mshell .pho-light-phone .pl-top{
+  position:absolute; z-index:3; left:0; right:0; top:0;
+  padding:calc(env(safe-area-inset-top, 0px) + 10px) 12px 8px;
+  display:flex; align-items:center; gap:10px; opacity:var(--light-fade);
+}
+.mshell .pho-light-phone .pl-round,
+.mshell .pho-light-phone .pl-obj,
+.mshell .pho-light-phone .pl-strip{
+  background:rgb(40 40 44 / 46%); color:#fff;
+  -webkit-backdrop-filter:blur(14px) saturate(180%); backdrop-filter:blur(14px) saturate(180%);
+  box-shadow:inset 0 0 0 .5px rgb(255 255 255 / 28%), 0 6px 18px rgb(0 0 0 / 30%);
+}
+.mshell .pho-light-phone .pl-round{
+  width:44px; height:44px; flex:none; border:0; border-radius:999px;
+  display:grid; place-items:center; padding:0;
+}
+.mshell .pho-light-phone .pl-obj{
+  flex:0 1 auto; min-width:0; margin:0 auto; height:40px; padding:0 16px; border:0; border-radius:999px;
+  display:flex; align-items:center; gap:6px; font:inherit;
+}
+.mshell .pho-light-phone .pl-obj b{
+  font-family:var(--font-mono, ui-monospace, monospace); font-size:.9375rem; font-weight:600;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:.01em;
+}
+.mshell .pho-light-phone .pl-obj span{font-size:1.0625rem; opacity:.7}
+.mshell .pho-light-phone .pho-light-stage{padding:0 !important}
+.mshell .pho-light-phone .pho-light-stage img{border-radius:0; box-shadow:none; max-height:100%; max-width:100%}
+.mshell .pho-light-phone .pl-foot{
+  position:absolute; z-index:3; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom, 0px) + 14px);
+  display:flex; flex-direction:column; align-items:center; gap:8px; opacity:var(--light-fade);
+}
+.mshell .pho-light-phone .pl-count{
+  padding:5px 12px; border-radius:999px; font-size:.8125rem; font-weight:600; font-variant-numeric:tabular-nums; color:#fff;
+  background:rgb(30 31 36 / 70%); -webkit-backdrop-filter:blur(14px) saturate(180%); backdrop-filter:blur(14px) saturate(180%);
+  box-shadow:inset 0 0 0 .5px rgb(255 255 255 / 22%);
+}
+.mshell .pho-light-phone .pl-strip{
+  width:100%; box-sizing:border-box;
+  display:flex; gap:4px; padding:6px; border-radius:22px;
+  overflow-x:auto; scrollbar-width:none;
+  overscroll-behavior-x:contain;
+}
+.mshell .pho-light-phone{overscroll-behavior:none}
+.mshell .pho-light-phone .pl-strip::-webkit-scrollbar{display:none}
+.mshell .pho-light-phone .pl-thumb{
+  flex:none; width:40px; height:52px; padding:0; border:0; border-radius:8px; overflow:hidden;
+  background:rgb(255 255 255 / 10%); opacity:.62; transition:opacity .2s, transform .2s;
+}
+.mshell .pho-light-phone .pl-thumb img{width:100%; height:100%; object-fit:cover; display:block}
+.mshell .pho-light-phone .pl-thumb.on{opacity:1; width:48px; box-shadow:0 0 0 2px #fff}
+body[data-page=docs] .mshell .dgr{margin:0 0 14px}
+body[data-page=docs] .mshell .dgr-head{
+  display:flex; align-items:center; gap:8px; width:100%; min-width:0;
+  padding:6px 6px 8px; border:0; background:none; font:inherit; color:var(--ink); text-align:left;
+}
+body[data-page=docs] .mshell .dgr-eni{
+  flex:none; padding:3px 9px; border-radius:999px; background:var(--accent-soft, rgb(10 132 255 / 14%)); color:var(--accent);
+  font-family:var(--font-mono, ui-monospace, monospace); font-size:0.8125rem; font-weight:700; letter-spacing:.01em;
+}
+body[data-page=docs] .mshell .dgr-head b{flex:1; min-width:0; font-size:0.9375rem; font-weight:600; line-height:1.25; overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
+body[data-page=docs] .mshell .dgr-n{flex:none; font-size:.8125rem; color:var(--ink-faint); font-variant-numeric:tabular-nums}
+body[data-page=docs] .mshell .dgr-head i{flex:none; font-style:normal; font-size:1.0625rem; color:var(--ink-faint)}
+body[data-page=docs] .mshell .dgr-list{border-radius:22px; overflow:hidden; background:var(--panel)}
+body[data-page=docs] .mshell .dgr-list .docs-card.dc2{
+  height:auto; min-height:76px; margin:0; border-radius:0; background:none; position:relative;
+}
+body[data-page=docs] .mshell .dgr-list .docs-card.dc2 + .docs-card.dc2::after{
+  content:""; position:absolute; top:0; left:72px; right:0; height:.5px; background:var(--line, rgb(128 128 128 / 25%));
+}
+body[data-page=docs] .mshell .dgr-list .docs-card.dc2.sel{box-shadow:inset 0 0 0 2px var(--accent)}
+:is(body[data-module] .mshell .pc-viewer, body[data-page=docs] .mshell .docs-detail) .vtoolbar{
+  left:50% !important; right:auto !important; transform:translateX(-50%) !important; width:max-content !important; max-width:calc(100% - 24px) !important;
+  gap:2px !important; padding:5px 6px !important; border:0 !important; border-radius:999px !important;
+  background:var(--mg-fill) !important; -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur) !important;
+  box-shadow:var(--mg-shadow), inset 0 0 0 .5px var(--mg-edge) !important;
+}
+:is(body[data-module] .mshell .pc-viewer, body[data-page=docs] .mshell .docs-detail) .vtoolbar > .tool-group:has([data-vrot]){display:flex !important; gap:2px; padding:0; border:0; align-items:center}
+:is(body[data-module] .mshell .pc-viewer, body[data-page=docs] .mshell .docs-detail) .vtoolbar :is([data-vprev],[data-vnext],[data-vzoom-],[data-vzoom\+]){display:none !important}
+:is(body[data-module] .mshell .pc-viewer, body[data-page=docs] .mshell .docs-detail) .vtoolbar [data-vrot]{display:inline-grid !important}
+:is(body[data-module] .mshell .pc-viewer, body[data-page=docs] .mshell .docs-detail) .vtoolbar :is(.tool-btn, button.zoom-label){
+  width:44px !important; min-width:44px !important; height:44px; border:0 !important; border-radius:999px !important;
+  background:transparent !important; color:var(--ink) !important; place-items:center;
+}
+:is(body[data-module] .mshell .pc-viewer, body[data-page=docs] .mshell .docs-detail) .vtoolbar button:is(.mreader-pages,[data-reader-pages]){
+  width:auto !important; min-width:64px !important; padding:0 12px !important; font-size:.8125rem !important; font-weight:600;
+  font-variant-numeric:tabular-nums; background:var(--mg-fill-strong) !important;
+}
+:is(body[data-module] .mshell .pc-viewer, body[data-page=docs] .mshell .docs-detail) .vtoolbar button.zoom-label{width:auto !important; padding:0 8px !important; font-size:0.8125rem !important; color:var(--muted) !important}
+:is(body[data-module] .mshell .pc-viewer, body[data-page=docs] .mshell .docs-detail) .vtoolbar .tool-btn:active{background:var(--mg-fill-strong) !important}
+.mshell .pc .bal .bal-head{display:flex !important; flex-direction:column; gap:0}
+.mshell .pc .bal :is(.bal-head, .bal-object){
+  border-radius:22px; overflow:hidden; background:var(--surface-2, rgb(127 127 127 / 10%)); margin:0 0 10px;
+}
+.mshell .pc .bal :is(.bal-head, .bal-object) > .field{
+  display:grid !important; grid-template-columns:minmax(0,36%) minmax(0,1fr); align-items:center; column-gap:10px;
+  min-height:50px; margin:0 !important; padding:8px 14px; position:relative; width:100% !important; max-width:none !important; box-sizing:border-box;
+}
+.mshell .pc .bal :is(.bal-head, .bal-object) > .field + .field::before{
+  content:""; position:absolute; top:0; left:14px; right:0; height:.5px; background:var(--line, rgb(128 128 128 / 25%));
+}
+.mshell .pc .bal .field > .lbl{margin:0 !important; white-space:normal !important; overflow:visible !important; line-height:1.25; font-size:0.9375rem; color:var(--ink); text-transform:none; letter-spacing:0; font-weight:400}
+.mshell .pc .bal .field > .lbl .note-mark, .mshell .pc .bal .field > .lbl button{display:none}
+.mshell .pc .bal .field > .lbl .note-label-text{white-space:normal !important; overflow:visible; text-overflow:clip}
+.mshell .pc .bal .field .input{
+  height:38px; min-height:38px; padding:0 !important; border:0 !important; background:transparent !important; box-shadow:none !important;
+  text-align:right; font-size:.9375rem; color:var(--ink); width:100%; min-width:0;
+}
+.mshell .pc .bal .field input[type=date]{color:var(--accent); width:auto; justify-self:end}
+.mshell .pc .bal .field input[type=date]::-webkit-calendar-picker-indicator{display:none}
+.mshell .pc .bal .field input[type=date]::-webkit-date-and-time-value{text-align:right}
+.mshell .pc .bal .bal-rate{display:flex !important; align-items:center; gap:8px; min-width:0; flex-wrap:nowrap !important}
+.mshell .pc .bal .bal-rate .input{flex:1 1 auto}
+.mshell .pc .bal [data-bal-nbkr]{
+  flex:none; height:auto !important; min-height:0 !important; padding:0 !important; border:0 !important; background:none !important;
+  color:var(--accent) !important; font-size:.8125rem !important; font-weight:600; white-space:nowrap;
+}
+.mshell .pc .bal .bal-cur{flex:none; display:inline-flex; padding:2px; border-radius:9px; background:rgb(127 127 127 / 16%)}
+.mshell .pc .bal .bal-cur-b{
+  min-height:28px !important; height:28px; padding:0 9px !important; border:0 !important; border-radius:7px !important;
+  background:transparent !important; color:var(--muted) !important; font-size:0.8125rem !important; font-weight:600;
+}
+.mshell .pc .bal .bal-cur-b.on{background:var(--panel) !important; color:var(--ink) !important; box-shadow:0 1px 3px rgb(0 0 0 / 18%)}
+.mshell .pc .bal .field > .bal-note{grid-column:1 / -1; margin:2px 0 0; font-size:0.8125rem; color:var(--muted); text-align:right}
+.mshell .pc .bal .field > .bal-note:empty{display:none}
+.mshell .pc .bal .bal-toggle{
+  display:grid !important; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:10px;
+  min-height:50px; padding:8px 14px; margin:0 0 10px; border-radius:22px; background:var(--surface-2, rgb(127 127 127 / 10%));
+}
+.mshell .pc .bal .bal-toggle > input{grid-column:2; grid-row:1}
+.mshell .pc .bal .bal-toggle > span:first-of-type{grid-column:1; grid-row:1; font-size:.9375rem}
+.mshell .pc .bal .bal-toggle > .bal-note{grid-column:1 / -1; font-size:0.8125rem; color:var(--muted)}
+.mshell .pc .bal .bal-acts{display:flex !important; flex-direction:column; align-items:stretch; gap:6px}
+.mshell .pc .bal .bal-acts .btn{width:100%; min-height:48px; border-radius:999px}
+.mshell .pc .bal .bal-acts .bal-note{font-size:0.8125rem; color:var(--muted); text-align:center}
+.mshell .pc .dd:has(> .cols-btn){display:none}
+.mshell .pc .oc-location :is(.oc-loc-eni, .oc-loc-fields){
+  border-radius:22px; overflow:hidden; background:var(--surface-2, rgb(127 127 127 / 10%)); margin:0 0 10px; border:0 !important;
+}
+.mshell .pc .oc-location .oc-loc-eni{
+  display:grid !important; grid-template-columns:minmax(0,36%) minmax(0,1fr); align-items:center; column-gap:10px; padding:8px 14px !important;
+}
+.mshell .pc .oc-location .oc-loc-eni > .lbl{margin:0; font-size:0.9375rem; color:var(--ink); text-transform:none; letter-spacing:0}
+.mshell .pc .oc-location .oc-loc-eni-row{display:contents}
+.mshell .pc .oc-location .oc-loc-eni-row > b{
+  text-align:right; font-family:var(--font-mono, ui-monospace, monospace); font-size:.8125rem; font-weight:600; min-width:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.mshell .pc .oc-location .oc-loc-maps{grid-column:1 / -1; margin-top:4px}
+.mshell .pc .oc-location .oc-loc-maps > summary{
+  min-height:40px !important; padding:0 !important; border:0 !important; background:none !important; box-shadow:none !important;
+  color:var(--accent) !important; font-weight:600; justify-content:flex-start;
+}
+.mshell .pc .oc-location .oc-loc-fields{display:flex !important; flex-direction:column; gap:0 !important}
+.mshell .pc .oc-location .oc-loc-fields > .field{
+  display:grid !important; grid-template-columns:minmax(0,36%) minmax(0,1fr); align-items:center; column-gap:10px;
+  min-height:46px; margin:0 !important; padding:6px 14px; position:relative; width:100% !important; box-sizing:border-box;
+}
+.mshell .pc .oc-location .oc-loc-fields > .field + .field::before{
+  content:""; position:absolute; top:0; left:14px; right:0; height:.5px; background:var(--line, rgb(128 128 128 / 25%));
+}
+.mshell .pc .oc-location .oc-loc-fields > .field > .lbl{margin:0 !important; font-size:0.9375rem; color:var(--ink); text-transform:none; letter-spacing:0; font-weight:400}
+.mshell .pc .oc-location .oc-loc-fields > .field > .lbl .note-label-text{white-space:normal !important}
+.mshell .pc .oc-location .oc-loc-fields > .field > .lbl .note-target-add{display:none}
+.mshell .pc .oc-location .oc-loc-fields :is(.input, .psel-value, .addr-sum){
+  height:auto !important; min-height:0 !important; padding:0 !important; border:0 !important; background:transparent !important; box-shadow:none !important;
+  text-align:right; justify-content:flex-end; font-size:0.9375rem; color:var(--muted) !important; -webkit-text-fill-color:var(--muted); opacity:1 !important; width:100%; min-width:0;
+}
+.mshell .pc .oc-location .oc-loc-fields .psel{width:100%; min-width:0}
+.mshell .pc .oc-location .oc-loc-fields :is(.psel-caret, .psel-value::after){display:none !important}
+.mshell .pc .oc-location .oc-loc-fields .field-hint{grid-column:1 / -1; text-align:right; font-size:0.8125rem; color:var(--muted)}
+.mshell .pc .oc-location .oc-loc-eni{grid-template-columns:auto minmax(0,1fr)}
+.mshell .pc .oc-location .oc-loc-gps{display:contents !important}
+.mshell .pc .oc-location .oc-loc-gps > .field{
+  display:grid !important; grid-template-columns:minmax(0,36%) minmax(0,1fr); align-items:center; column-gap:10px;
+  min-height:46px; margin:0 !important; padding:6px 14px; position:relative; width:100% !important; box-sizing:border-box;
+}
+.mshell .pc .oc-location .oc-loc-gps > .field::before{
+  content:""; position:absolute; top:0; left:14px; right:0; height:.5px; background:var(--line, rgb(128 128 128 / 25%));
+}
+.mshell .pc .oc-location .oc-loc-gps > .field > .lbl{margin:0 !important; font-size:0.9375rem; color:var(--ink); text-transform:none; letter-spacing:0; font-weight:400}
+.mshell .pc .oc-location .oc-loc-gps > .field > .lbl .note-target-add{display:none}
+.mshell .pc .oc-location .oc-loc-gps .input{
+  height:auto !important; min-height:0 !important; padding:0 !important; border:0 !important; background:transparent !important; box-shadow:none !important;
+  text-align:right; font-size:0.9375rem; color:var(--muted) !important; -webkit-text-fill-color:var(--muted); opacity:1 !important; width:100%; min-width:0;
+}
+.modal.modal-sheet.pflow{display:flex; flex-direction:column; max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 16px)}
+.modal.modal-sheet.pflow > .pflow-body{flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y}
+.mshell{--glass-plate:var(--mg-fill); --glass-pop:var(--mg-fill); --pop-blur:var(--mg-blur)}
+.mshell .pc-dock:not(.pc-editbar):not(.pc-dock-secondary):not(.pc-dock-inline){
+  background:var(--mg-fill) !important; -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur) !important;
+  border:0 !important; box-shadow:var(--mg-shadow), inset 0 0 0 .5px var(--mg-edge);
+}
+.mshell .pp-dock:not(.pp-dock-sel){flex-direction:column !important; align-items:stretch !important; gap:8px}
+.mshell .pp-dock > .pp-cats{align-self:stretch; width:100%; max-width:100%; min-width:0; box-sizing:border-box}
+.mshell .pp-dock > .pp-acts{width:100%; min-width:0}
+.mshell .pp-dock .pp-shoot{height:48px}
+.mshell .pp-dock .pp-pick{height:48px; border-radius:22px; background:rgb(127 127 127 / 14%)}
+.mshell .pho-pview{display:none !important}
+.mshell .reg-row.rl2, .mshell .docs-card.dc2{touch-action:pan-y}
+.mshell:not(.mshell-card) .mtop:not(:has(.mback)):not(:has(.mtxt-plain)) .mtop-kind{min-width:0; max-width:100%}
+.mshell .st-head .st-title-row{display:none !important}
+.mshell .st-head .st-segbar{display:block;width:100%;position:static;padding:0;margin:0 0 10px;background:none;border:none;box-shadow:none}
+.mshell .st-head .st-fresh{font-size:0.8125rem; color:var(--muted); margin:-4px 2px 6px}
+.mprof-head{display:flex; flex-direction:column; align-items:center; gap:6px; padding:4px 12px 14px; text-align:center}
+.mprof-ava{width:76px; height:76px; border-radius:50%; display:grid; place-items:center; font-size:1.75rem; font-weight:700; color:#fff;
+  background:linear-gradient(140deg, #8e6cf0, #0a84ff); box-shadow:0 8px 24px rgb(10 132 255 / 25%)}
+.mprof-head .mprofile-name{font-size:1.375rem; line-height:1.2}
+.mprof-roles{display:flex; flex-wrap:wrap; justify-content:center; gap:6px}
+.mprof-roles .chip{font-size:0.8125rem}
+.mprof-h{margin:16px 14px 6px !important; font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+.mprof-row{display:flex !important; align-items:center; gap:10px}
+.mprof-dot{width:10px; height:10px; border-radius:50%; flex:none; background:var(--chip-fg, currentColor); padding:0; border:0}
+.mprof-check{margin-left:auto; color:var(--accent)}
+.mprof-ver{margin-left:auto; padding:2px 9px; border-radius:999px; background:var(--accent); color:#fff; font-size:0.8125rem; font-weight:600}
+.mprof-chev{color:var(--ink-faint); flex:none}
+.mprof-out{justify-content:center !important; color:var(--danger, #ff453a) !important; font-weight:600}
+.mshell .msheet-group + .mprof-h{margin-top:18px}
+.mprof-list{background:var(--surface, rgb(127 127 127 / 10%)) !important; border-radius:22px; overflow:hidden; padding:0 !important}
+.mprof-list .mprof-row{justify-content:flex-start !important; border-radius:0 !important; background:none !important; margin:0 !important; min-height:48px; padding:0 16px !important; text-align:left}
+.mprof-list .mprof-row + .mprof-row{border-top:.5px solid var(--line) !important}
+.mprof-list .mprof-row > span:nth-child(2){flex:1; text-align:left}
+.mprof-dot, .mprof-chip{--c:var(--tone-slate)}
+.mprof-dot[data-tone=blue], .mprof-chip[data-tone=blue]{--c:var(--tone-blue)} .mprof-dot[data-tone=teal], .mprof-chip[data-tone=teal]{--c:var(--tone-teal)}
+.mprof-dot[data-tone=violet], .mprof-chip[data-tone=violet]{--c:var(--tone-violet)} .mprof-dot[data-tone=amber], .mprof-chip[data-tone=amber]{--c:var(--tone-amber)}
+.mprof-dot[data-tone=green], .mprof-chip[data-tone=green]{--c:var(--tone-green)} .mprof-dot[data-tone=rose], .mprof-chip[data-tone=rose]{--c:var(--tone-rose)}
+.mprof-dot{background:var(--c)}
+.mprof-chip{padding:3px 10px; border-radius:999px; font-size:0.8125rem; font-weight:600; color:var(--c); background:color-mix(in srgb, var(--c) 16%, transparent)}
+body[data-page=docs] .mshell .docs-stack-grid{display:grid !important; grid-template-columns:repeat(2, minmax(0, 1fr)) !important; gap:10px !important}
+body[data-page=docs] .mshell .docs-stack-grid .stack-tile{min-width:0; border-radius:22px; padding:8px; background:var(--panel); border:0}
+body[data-page=docs] .mshell .docs-stack-grid .stack-face{height:150px; position:relative}
+body[data-page=docs] .mshell .docs-stack-grid .stack-card{inset:6px 30px 14px 4px !important; translate:calc(var(--i, 0) * 7px) 0}
+body[data-page=docs] .mshell .docs-stack-grid .stack-nav{display:none}
+body[data-page=docs] .mshell .docs-stack-grid .stack-cap{padding:6px 2px 2px; text-align:left; min-width:0}
+body[data-page=docs] .mshell .docs-stack-grid .docs-cod-cap b{font-family:var(--font-mono, ui-monospace, monospace); font-size:0.8125rem}
+body[data-page=docs] .mshell .docs-stack-grid .docs-cap-sub{font-size:.6875rem; color:var(--muted); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+body[data-page=docs] .mshell .docs-stack-grid .docs-cod-cap{display:flex; gap:4px; align-items:center; min-width:0; overflow:hidden; white-space:nowrap}
+body[data-page=docs] .mshell .docs-stacks{background:none !important; border:0 !important; box-shadow:none !important; padding:0 !important}
+body[data-page=docs] .mshell .docs-stack-grid .docs-cod-cap{flex-direction:column; align-items:flex-start; gap:3px; white-space:normal}
+body[data-page=docs] .mshell .docs-stack-grid .docs-cod-cap b{display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+body[data-page=docs] .mshell .dgr-eni{max-width:62%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.mshell .mreader-tabs{display:none !important}
+.mshell .mtab-search{color:var(--accent)}
+.mshell .micon{position:relative}
+.mshell .micon.micon-on{background:var(--accent) !important; color:#fff !important}
+.mshell .micon.micon-on circle{fill:var(--accent)}
+.mshell .micon-badge{position:absolute; top:-3px; right:-3px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; display:grid; place-items:center;
+  background:#fff; color:var(--accent); font-size:.6875rem; font-weight:700; box-shadow:0 0 0 2px var(--bg, #000)}
+.mshell .reg-facet-h{display:flex !important; align-items:center; gap:6px}
+.mshell .reg-facet-h .pill-mini{display:none}
+.mshell .reg-facet-val{display:block; margin-left:auto; max-width:55%; font-size:0.9375rem; font-weight:400; color:var(--ink-faint);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .reg-facet-val.on{color:var(--accent); font-weight:600}
+@media (max-width:767px){
+  .modal:has(> .modal-body .field){border-radius:30px 30px 0 0; padding-top:10px}
+  .modal:has(> .modal-body .field)::before{content:""; display:block; width:38px; height:5px; border-radius:3px; margin:0 auto 10px; background:rgb(127 127 127 / 35%)}
+  .modal:has(> .modal-body .field) > .modal-head{text-align:center; font-size:1.0625rem; font-weight:700; color:var(--ink); padding-bottom:6px}
+  .modal-body:has(> .grid > .field) > .grid{gap:0 !important; border-radius:22px; overflow:hidden; background:rgb(127 127 127 / 12%)}
+  .modal-body > .grid > .field{display:grid; grid-template-columns:minmax(0,40%) minmax(0,1fr); align-items:center; column-gap:10px;
+    min-height:52px; margin:0; padding:6px 14px; position:relative}
+  .modal-body > .grid > .field + .field::before{content:""; position:absolute; top:0; left:14px; right:0; height:.5px; background:var(--line, rgb(128 128 128 / 25%))}
+  .modal-body > .grid > .field > label{margin:0; font-size:.9375rem; font-weight:400; color:var(--ink); text-transform:none; letter-spacing:0}
+  .modal-body > .grid > .field > label .req{color:var(--danger, #ff453a); margin-left:2px}
+  .modal-body > .grid > .field > :is(.input, .select, .psel, .ipick){width:100%; min-width:0}
+  .modal-body > .grid > .field .input, .modal-body > .grid > .field .psel-value{
+    height:40px; min-height:40px; padding:0 !important; border:0 !important; background:transparent !important; box-shadow:none !important;
+    text-align:right; justify-content:flex-end; font-size:1.0625rem; color:var(--ink)}
+  .modal-body > .grid > .field .input::placeholder{color:var(--ink-faint)}
+  .modal-body > .grid > .field .ipick-value{width:100%; display:flex; align-items:center; justify-content:flex-end; gap:6px; min-height:40px; padding:0 !important;
+    border:0 !important; background:transparent !important; box-shadow:none !important; color:var(--accent); font-size:1.0625rem; text-align:right}
+  .modal-body > .grid > .field .ipick-name{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .modal-body > .grid > .field .ipick-caret{font-style:normal; color:var(--ink-faint); transform:rotate(-90deg)}
+  .modal-body > .grid > .field:has(textarea), .modal-body > .grid > .field:has(.ipick-tree, .ipick.open){grid-template-columns:1fr; row-gap:6px}
+  .modal-body > .grid > .field:has(textarea) textarea{border:0; background:rgb(127 127 127 / 10%); border-radius:12px}
+  .modal-body > .grid > .field > :not(label):not(.input):not(.select):not(.psel):not(.ipick):not(textarea){grid-column:1 / -1}
+  .modal:has(> .modal-body .field) > .modal-foot{display:flex; flex-direction:column-reverse; gap:8px; padding-top:14px}
+  .modal:has(> .modal-body .field) > .modal-foot .btn{width:100%; min-height:50px; border-radius:22px; font-size:1.0625rem}
+  .modal:has(> .modal-body .field) > .modal-foot .btn-ghost{min-height:40px; background:none !important; border:0 !important; color:var(--accent)}
+}
+body[data-page=inbox] .mshell .ibx-top, body[data-page=inbox] .mshell .reg-facets-tab,
+body[data-page=inbox] .mshell .reg-section-h, body[data-page=inbox] .mshell .ibx-toolbar{display:none !important}
+body[data-page=inbox] .mshell .reg-section-body{display:block !important; height:auto !important; overflow:visible !important}
+body[data-page=inbox] .mshell [data-slices] .dtbl-slice b{font-size:0.8125rem; color:var(--accent)}
+body[data-page=inbox] .mshell [data-slices] .dtbl-slice b.zero{display:none}
+body[data-page=inbox] .mshell .ibx-ghead.ibx-dhead{padding:10px 6px 6px; border:0; background:none}
+body[data-page=inbox] .mshell .ibx-day{font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+body[data-page=inbox] .mshell .ibx-cards > .ibx-group{margin:0 0 6px}
+body[data-page=inbox] .mshell .ibx-card{display:grid !important; grid-template-columns:34px minmax(0,1fr); gap:10px; align-items:start;
+  padding:11px 14px; margin:0 0 6px; border:0 !important; border-radius:22px; background:var(--panel); position:relative}
+body[data-page=inbox] .mshell .ibx-card .ibx-c-act{display:none !important}
+body[data-page=inbox] .mshell .ibx-card .ibx-c-mark{position:relative; display:block}
+body[data-page=inbox] .mshell .ibx-card .ibx-c-mark .ibx-ico{width:34px; height:34px; border-radius:12px; display:grid; place-items:center}
+body[data-page=inbox] .mshell .ibx-card .ibx-dot{position:absolute; top:-3px; left:-3px; width:10px; height:10px; border-radius:50%; background:transparent}
+body[data-page=inbox] .mshell .ibx-card.unread .ibx-dot{background:#ef332a; box-shadow:0 0 0 2px var(--panel)}
+body[data-page=inbox] .mshell .ibx-card .ibx-c-main{min-width:0; display:flex; flex-direction:column; gap:3px}
+body[data-page=inbox] .mshell .ibx-card .ibx-c-top{display:flex; align-items:baseline; gap:8px; min-width:0}
+body[data-page=inbox] .mshell .ibx-card .ibx-c-top .ibx-obj{flex:1; min-width:0; display:flex; gap:6px; align-items:baseline; overflow:hidden; white-space:nowrap}
+body[data-page=inbox] .mshell .ibx-card .ibx-eni{font-family:var(--font-mono, ui-monospace, monospace); font-size:.8125rem; font-weight:700; color:var(--ink); text-decoration:none}
+body[data-page=inbox] .mshell .ibx-card .ibx-place{font-size:0.8125rem; color:var(--ink-faint); overflow:hidden; text-overflow:ellipsis}
+body[data-page=inbox] .mshell .ibx-card time{flex:none; margin-left:auto; font-size:0.8125rem; color:var(--ink-faint)}
+body[data-page=inbox] .mshell .ibx-card .ibx-text{font-size:0.9375rem; line-height:1.35; color:var(--ink); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+body[data-page=inbox] .mshell .ibx-card:not(.unread) .ibx-text{color:var(--ink-faint)}
+body[data-page=inbox] .mshell .ibx-card .ibx-c-foot{font-size:0.8125rem; color:var(--ink-faint)}
+body[data-page=inbox] .mshell .ibx-card .ibx-c-foot .ibx-ava{display:none}
+body[data-page=inbox] .mshell .ibx-mail{grid-template-columns:40px minmax(0,1fr) !important}
+body[data-page=inbox] .mshell .ibx-m-ava{position:relative; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-size:0.9375rem; font-weight:700; color:#fff; background:var(--tone-slate)}
+body[data-page=inbox] .mshell .ibx-m-ava.tone-blue{background:var(--tone-blue)} body[data-page=inbox] .mshell .ibx-m-ava.tone-teal{background:var(--tone-teal)}
+body[data-page=inbox] .mshell .ibx-m-ava.tone-amber{background:var(--tone-amber)} body[data-page=inbox] .mshell .ibx-m-ava.tone-violet{background:var(--tone-violet)}
+body[data-page=inbox] .mshell .ibx-m-ava.tone-rose{background:var(--tone-rose)}
+body[data-page=inbox] .mshell .ibx-m-ava i{position:absolute; right:-4px; bottom:-4px; width:20px; height:20px; border-radius:50%; display:grid; place-items:center; box-shadow:0 0 0 2px var(--panel); font-style:normal}
+body[data-page=inbox] .mshell .ibx-m-ava i svg{width:11px; height:11px}
+body[data-page=inbox] .mshell .ibx-m-top{display:flex; align-items:baseline; gap:8px}
+body[data-page=inbox] .mshell .ibx-m-who{flex:1; min-width:0; font-size:.9375rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+body[data-page=inbox] .mshell .ibx-mail > .ibx-dot{position:absolute; top:12px; left:4px; width:8px; height:8px; border-radius:50%}
+body[data-page=inbox] .mshell .ibx-mail.unread > .ibx-dot{background:#ef332a}
+body[data-page=inbox] .mshell .ibx-cgroup{border-radius:22px; background:var(--panel); padding:4px 0; margin:0 0 10px}
+body[data-page=inbox] .mshell .ibx-cgroup .ibx-ghead{display:flex; align-items:center; gap:8px; padding:8px 12px; border:0; background:none}
+body[data-page=inbox] .mshell .ibx-cgroup .ibx-gtitle{flex:1; min-width:0; display:flex; flex-direction:column}
+body[data-page=inbox] .mshell .ibx-cgroup .ibx-addr{font-size:0.8125rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+body[data-page=inbox] .mshell .ibx-cgroup .ibx-gmeta .ibx-avas{display:none}
+body[data-page=inbox] .mshell .ibx-cgroup .ibx-card{margin:0; background:none; border-radius:0; border-top:.5px solid var(--line) !important}
+body[data-page=inbox] .mshell .ibx-cgroup .ibx-gbadge{background:#ef332a; color:#fff; border-radius:999px; padding:1px 7px; font-size:0.8125rem}
+body[data-page=inbox] .mshell :is(.reg-bar, .reg-section, .reg-section-body, .ibx-feed, .reg-body, .ibx-cards){background:none !important; border:0 !important; box-shadow:none !important; padding-left:0 !important; padding-right:0 !important}
+body[data-page=inbox] .mshell .ibx-cgroup .ibx-card .ibx-eni{display:none} body[data-page=inbox] .mshell .ibx-cgroup .ibx-ghead .ibx-eni{font-family:var(--font-mono, ui-monospace, monospace); font-size:0.9375rem; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-decoration:none} body[data-page=inbox] .mshell .ibx-cgroup .ibx-gmeta time{font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .pc .card.collapsed .mu-pager button{display:none}
+.mshell .pc .card .mu-pager{display:flex; align-items:center; gap:4px; grid-column:2 / -1}
+.mshell .pc .card.collapsed .mu-pager{background:none; padding:0}
+.mshell .pc .card.collapsed .mu-pos{font-size:.8125rem; font-weight:400; color:var(--ink-faint)}
+.mshell .bnav.mtabbar.ios{left:14px; right:14px; justify-content:center}
+.mshell .bnav.mtabbar.ios .mtab-cap{flex:1 1 auto; max-width:100%; height:60px; padding:4px; border-radius:999px; touch-action:pan-y;
+  transition:max-width 320ms var(--ease-out), height 320ms var(--ease-out)}
+.mshell .bnav.mtabbar.ios .mtab-cap .mtab{height:52px; border:0; border-radius:999px; padding:0; color:var(--ink); animation:none}
+.mshell .bnav.mtabbar.ios .mtab-cap .mtab.active{color:var(--m-accent)}
+.mshell .bnav.mtabbar.ios .mtab-cap .mtab .mtab-ico{transition:transform 240ms var(--ease-out)}
+.mshell .bnav.mtabbar.ios .mtab-cap .mtab.active .mtab-ico svg{stroke-width:2.1}
+.mshell .bnav.mtabbar.ios .mtab-label{display:none}
+.mshell .bnav.mtabbar.ios .mtab-drop{top:4px; bottom:4px; border-radius:999px;
+  transform:translateX(calc(var(--at, 0) * 100%));
+  transition:transform 420ms cubic-bezier(.3,1.25,.4,1), scale 160ms var(--ease-out), top 240ms var(--ease-out), bottom 240ms var(--ease-out), box-shadow 240ms}
+.mshell .bnav.mtabbar.ios .mtab-drop.stretch{scale:1.32 1}
+.mshell .bnav.mtabbar.ios .mtab-cap.held .mtab-drop{transform:translateX(var(--dx, 0)); transition:transform 0s, top 240ms var(--ease-out), bottom 240ms var(--ease-out);
+  top:-6px; bottom:-6px; background:rgb(255 255 255 / 26%) !important;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / 55%), inset 0 0 0 1px rgb(255 255 255 / 20%), 0 12px 26px rgb(0 0 0 / 40%) !important}
+:root:not([data-theme=dark]) .mshell .bnav.mtabbar.ios .mtab-cap.held .mtab-drop{background:rgb(255 255 255 / 70%) !important}
+.mshell .bnav.mtabbar.ios .mtab-cap.held .mtab .mtab-ico{transform:scale(.94)}
+.mshell .bnav.mtabbar.ios .mtab-cap.held .mtab.under .mtab-ico{transform:scale(1.18)}
+.mshell .bnav.mtabbar.ios.compact .mtab-cap{max-width:calc(100% - 88px); height:50px}
+.mshell .bnav.mtabbar.ios.compact .mtab{height:42px}
+.mshell .bnav.mtabbar.ios.compact .mtab .mtab-ico svg{width:21px; height:21px}
+.mshell .bnav.mtabbar.ios.compact .mtab-drop{border-radius:999px}
+.mshell .bnav.mtabbar.ios .mtab-badge{top:-4px}
+@media (prefers-reduced-motion:reduce){
+  .mshell .bnav.mtabbar.ios .mtab-cap,.mshell .bnav.mtabbar.ios .mtab-drop{transition:none}
+}
+.mwork-ico{flex:0 0 26px; width:26px; height:26px; border-radius:0; background:none !important; color:var(--tone)}
+.mwork-ico svg{width:21px; height:21px}
+.mwork-txt small{display:none}
+.mshell .reg-facet-h .chev{order:9; flex:none; margin-left:2px; transform:rotate(-90deg); color:var(--ink-faint); font-size:0.8125rem}
+.mshell .reg-facet.open .reg-facet-h .chev{transform:none}
+.mshell .reg-facet-val{max-width:58%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.mshell .ibx-card.ibx-who-first{display:grid; grid-template-columns:32px minmax(0,1fr) 10px; column-gap:10px; align-items:start; padding:12px 14px}
+.mshell .ibx-who-first .ibx-m-ava{width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font-size:0.8125rem; font-weight:700; color:#fff}
+.mshell .ibx-who-first .ibx-m-top{display:flex; align-items:baseline; gap:6px; min-width:0}
+.mshell .ibx-who-first .ibx-m-who{font-size:.9375rem; flex:none}
+.mshell .ibx-who-first .ibx-m-sub{flex:1; min-width:0; font-size:0.8125rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .ibx-who-first time{flex:none; font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .ibx-who-first .ibx-text{margin-top:2px; font-size:.9375rem; color:var(--muted); line-height:1.35}
+.mshell .ibx-who-first .ibx-dot{margin-top:6px}
+.mshell .ibx-who-first:not(.unread) .ibx-dot{visibility:hidden}
+.mshell .ibx-cgroup .ibx-eni{font-family:inherit; font-weight:600}
+.mshell a.ibx-gmore{display:block; padding:10px 14px 12px 56px; color:var(--accent); font-size:0.9375rem; text-decoration:none}
+.mglass-pick{display:grid !important; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; padding:10px !important}
+.mglass-s{display:flex; flex-direction:column; align-items:center; gap:6px; padding:0; border:0; background:none; font:inherit; font-size:.8125rem; font-weight:600; color:var(--ink-faint)}
+.mglass-s i{position:relative; width:100%; height:62px; border-radius:12px; overflow:hidden; background:linear-gradient(135deg,#c7b89a,#53606e)}
+.mglass-s i::before{content:""; position:absolute; left:8px; right:8px; top:18px; height:24px; border-radius:999px; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px)}
+.mglass-s[data-g=clear] i::before{background:rgb(30 31 36 / 46%)}
+.mglass-s[data-g=mid] i::before{background:rgb(30 31 36 / 68%)}
+.mglass-s[data-g=dense] i::before{background:rgb(30 31 36 / 88%)}
+.mglass-s.on{color:var(--accent)}
+.mglass-s.on i{box-shadow:0 0 0 2px var(--accent)}
+.mglass-note{grid-column:1 / -1; margin:2px 2px 0; font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .pc-idrow{flex-wrap:wrap; gap:6px}
+.mshell .pc-state-inline{display:inline-flex; align-items:center; gap:6px; margin:0; padding:0; border:0}
+.mshell .pc-tiles{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-top:10px}
+.mshell .pc-tile{display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:10px 12px; border:0; border-radius:22px; background:var(--panel); font:inherit; color:var(--ink); text-align:left}
+.mshell .pc-tile b{font-size:1.375rem; font-weight:700; line-height:1.1}
+.mshell .pc-tile small{font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .pc-tile:active{transform:scale(.97)}
+.mshell .pc-oc[data-seg=general] .pc-pane .pc-sections{border-radius:22px; overflow:hidden; background:var(--panel); display:flex; flex-direction:column; gap:0}
+.mshell .pc-oc[data-seg=general] .pc-pane .pc-sections > .card,
+.mshell .pc-oc[data-seg=general] .pc-pane > .pc-basics{margin:0 !important; border:0 !important; border-radius:0 !important; background:none !important; box-shadow:none !important}
+.mshell .pc-oc[data-seg=general] .pc-pane > .pc-basics{border-radius:22px !important; background:var(--panel) !important; margin-bottom:12px !important}
+.mshell .pc-oc[data-seg=general] .pc-pane .pc-sections > .card + .card{border-top:.5px solid var(--line) !important}
+.mshell .pc-oc[data-seg=general] .pc-pane .card-head{display:grid !important; grid-template-columns:30px minmax(0,1fr) auto auto; grid-template-rows:auto auto; column-gap:12px; align-items:center;
+  min-height:56px; padding:8px 14px !important; background:none !important; border:0 !important}
+.mshell .pc-oc[data-seg=general] .pc-pane .card-head .card-idx{grid-row:1 / 3; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; font-size:0.8125rem; font-weight:700}
+.mshell .pc-oc[data-seg=general] .pc-pane .card-head h3{grid-column:2; margin:0; font-size:1.0625rem; font-weight:600; color:var(--ink) !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-oc[data-seg=general] .pc-pane .card-head .hint{grid-column:2; grid-row:2; margin:0; font-size:.8125rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-oc[data-seg=general] .pc-pane .card-head .hint:empty{display:none}
+.mshell .pc-oc[data-seg=general] .pc-pane .card-head .pc-lock{grid-column:3; grid-row:1 / 3; color:var(--ink-faint); display:grid}
+.mshell .pc-oc[data-seg=general] .pc-pane .card-head .chev{grid-column:4; grid-row:1 / 3}
+.mshell .pc-oc[data-seg=general] .pc-pane .card-head :is(.oc-loc-readonly,.dd,.note-target-add){display:none !important}
+.mshell .pc-oc:not([data-seg=general]) > .pc-hero{display:none}
+.mshell .pc-lsearch{width:100%; min-height:40px; margin:0 0 10px; padding:0 12px; border:0; border-radius:12px; background:var(--surface-5); color:var(--ink); font:inherit; font-size:1.0625rem}
+.mshell .pc-lh{margin:12px 4px 6px; font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+.mshell .pc-lrows{list-style:none; margin:0; padding:0; border-radius:22px; overflow:hidden; background:var(--panel)}
+.mshell .pc-lrows li + li .pc-lrow::before{content:""; position:absolute; top:0; left:58px; right:0; height:.5px; background:var(--line)}
+.mshell .pc-lrow{position:relative; display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:8px 14px; border:0; background:none; font:inherit; color:var(--ink); text-align:left}
+.mshell .pc-lrow:active{background:var(--surface-5)}
+.mshell .pc-lb{flex:none; width:32px; height:32px; border-radius:9px; display:grid; place-items:center; font-family:var(--font-mono, ui-monospace, monospace); font-weight:700;
+  background:color-mix(in srgb, var(--accent) 18%, transparent); color:var(--accent)}
+.mshell .pc-lb.plot{background:color-mix(in srgb, var(--tone-green, #30d158) 18%, transparent); color:var(--tone-green, #30d158)}
+.mshell .pc-lt{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px}
+.mshell .pc-lt b{font-size:1rem; font-weight:600; overflow-wrap:anywhere}
+.mshell .pc-lt small{font-size:.84rem; color:var(--muted); overflow-wrap:anywhere}
+.mshell .pc-lt .chip{align-self:flex-start; margin-top:3px}
+.mshell .pc-ln{flex:none; display:inline-flex; align-items:center; gap:4px; font-size:0.9375rem; color:var(--ink-faint); font-variant-numeric:tabular-nums}
+.mshell .pc-ln.none{color:var(--tone-amber, #ff9f0a)}
+.mshell .pc-ldock{display:flex; padding:8px}
+.mshell .pc-ldock .btn{flex:1; min-height:46px}
+.mshell .pc-oc[data-seg=items] .pc-pane{padding-bottom:140px}
+.mshell .mv-empty-card{display:flex; flex-direction:column; align-items:center; gap:8px; margin-top:12px; padding:18px 18px 22px; text-align:center}
+.mshell .mv-empty-ic{width:56px; height:56px; border-radius:16px; display:grid; place-items:center; background:color-mix(in srgb, var(--tone-teal, #40c8b0) 18%, transparent); color:var(--tone-teal, #40c8b0)}
+.mshell .mv-empty-card b{font-size:1.0625rem}
+.mshell .mv-empty-card p{margin:0; font-size:0.9375rem; color:var(--ink-faint); line-height:1.4}
+.mshell .mv-create{display:flex; flex-direction:column; gap:12px; width:100%}
+.mshell .mv-date-row{display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; padding:0 8px 0 16px; border-radius:22px; background:var(--panel); font-size:1.0625rem; color:var(--ink)}
+.mshell .mv-date-row>span{white-space:nowrap}
+.mshell .mv-date{min-width:0; min-height:44px; border:0; background:none; font:inherit; color:var(--ink); text-align:right}
+.mshell .mv-create .btn{width:100%; min-height:50px; border-radius:14px; justify-content:center; font-size:1.0625rem}
+.mshell .mv-panel .mv-date-row{background:var(--surface-5)}
+.mshell .mv details.mv-panel{display:block; padding:4px 16px}
+.mshell .mv details.mv-panel[open]{padding-bottom:16px}
+body[data-docs-pgrid][data-page=docs] .mshell [data-spacer]{height:auto !important}
+body[data-docs-pgrid][data-page=docs] .mshell [data-rows]{position:static !important; transform:none !important}
+body[data-docs-pgrid][data-page=docs] .mshell .dgr-list{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px}
+body[data-docs-pgrid][data-page=docs] .mshell .docs-card.dc2{display:flex !important; flex-direction:column; height:auto; min-height:0; margin:0; padding:0; background:none; gap:4px}
+body[data-docs-pgrid][data-page=docs] .mshell .docs-card.dc2 .dc2-thumb{width:100%; height:auto; aspect-ratio:3/4; border-radius:12px}
+body[data-docs-pgrid][data-page=docs] .mshell .docs-card.dc2 .dc2-body{min-width:0}
+body[data-docs-pgrid][data-page=docs] .mshell .docs-card.dc2 .dc2-name{font-size:.8125rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; max-width:100%}
+body[data-docs-pgrid][data-page=docs] .mshell .docs-card.dc2 .dc2-foot{display:none}
+body[data-docs-pgrid][data-page=docs] .mshell .docs-card.dc2 .dc2-sub{font-size:.6875rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-lhero{display:flex; flex-direction:row !important; align-items:center; gap:14px}
+.mshell .pc-lhero-lb{flex:none; width:56px; height:56px; border-radius:22px; display:grid; place-items:center; font-family:var(--font-mono, ui-monospace, monospace); font-size:1.75rem; font-weight:700;
+  background:color-mix(in srgb, var(--accent) 18%, transparent); color:var(--accent)}
+.mshell .pc-lhero-tx{min-width:0; display:flex; flex-direction:column; gap:2px}
+.mshell .pc-lhero .pc-title{font-size:1.375rem; margin:0}
+.mshell .pc-lhero .pc-sub{margin:0; font-size:0.9375rem; color:var(--ink-faint)}
+.mshell .pc-lids{display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0}
+.mshell .pc-eni-none{display:inline-flex; align-items:center; height:26px; padding:0 10px; border-radius:999px; font-size:.8125rem; font-weight:600;
+  background:color-mix(in srgb, var(--tone-amber, #ff9f0a) 18%, transparent); color:var(--tone-amber, #ff9f0a)}
+.mshell .pc-tile.warn b{color:var(--tone-amber, #ff9f0a)}
+.mshell .pc-oi .vopen-tab,.mshell .pc-oi .note-target-add{display:none !important}
+.mshell .pc-lsecs:not([data-sec]) .oi-stack{border-radius:22px; overflow:hidden; background:var(--panel)}
+.mshell .pc-lsecs:not([data-sec]) .oi-stack > .card{margin:0 !important; border:0 !important; border-radius:0 !important; background:none !important; box-shadow:none !important}
+.mshell .pc-lsecs:not([data-sec]) .oi-stack > .card + .card{border-top:.5px solid var(--line) !important}
+.mshell .pc-lsecs:not([data-sec]) .oi-stack > .card > .card-body-wrap{display:none !important}
+.mshell .pc-lsecs .oi-stack > .card > .card-head{display:grid !important; grid-template-columns:30px minmax(0,1fr) auto; grid-template-rows:auto auto; column-gap:12px; align-items:center; min-height:56px; padding:8px 14px !important; background:none !important; border:0 !important}
+.mshell .pc-lsecs .oi-stack > .card > .card-head .card-idx{grid-row:1 / 3; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; font-size:0.8125rem; font-weight:700}
+.mshell .pc-lsecs .oi-stack > .card > .card-head h3{grid-column:2; margin:0; font-size:1.0625rem; font-weight:600; color:var(--ink) !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-lsecs .oi-stack > .card > .card-head .hint{grid-column:2; grid-row:2; margin:0; font-size:.8125rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-lsecs .oi-stack > .card > .card-head .hint.warn{color:var(--tone-amber, #ff9f0a)}
+.mshell .pc-lsecs .oi-stack > .card > .card-head .chev{grid-column:3; grid-row:1 / 3; transform:rotate(-90deg)}
+.mshell .pc-lsecs .oi-stack > .card > .card-head > :not(.card-idx):not(h3):not(.hint):not(.chev){display:none !important}
+.mshell .pc-lsecs[data-sec] > :is(.pc-lhero,.pc-lids,.pc-tiles,.pc-miss2,.pc-segs){display:none !important}
+.mshell .pc-lsecs[data-sec] .oi-stack > .card:not(.pc-sec-on){display:none !important}
+.mshell .pc-lsecs[data-sec] .oi-stack > .card.pc-sec-on{margin:0 !important; border:0 !important; background:none !important; box-shadow:none !important}
+.mshell .pc-lsecs[data-sec] .oi-stack > .card.pc-sec-on > .card-head{display:none !important}
+.mshell .pc-lsecs[data-sec] .card-pad{padding:0 !important; display:flex; flex-direction:column; gap:12px}
+.mshell .pc-lsecs[data-sec] .card-pad .grid{display:flex !important; flex-direction:column; gap:0; border-radius:22px; overflow:hidden; background:var(--panel)}
+.mshell .pc-lsecs[data-sec] .card-pad .grid > .field{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,46%); align-items:center; column-gap:10px; min-height:48px; margin:0; padding:6px 14px; position:relative}
+.mshell .pc-lsecs[data-sec] .card-pad .grid > .field + .field::before{content:""; position:absolute; top:0; left:14px; right:0; height:.5px; background:var(--line)}
+.mshell .pc-lsecs[data-sec] .card-pad .grid > .field > label{margin:0; font-size:.9375rem; color:var(--ink); font-weight:500}
+.mshell .pc-lsecs[data-sec] .card-pad .grid > .field > :is(input,select){border:0 !important; background:none !important; box-shadow:none !important; text-align:right; text-align-last:right; font-size:1.0625rem; color:var(--ink-faint); min-height:36px; padding:0}
+.mshell .pc-lsecs[data-sec] .card-pad .grid > .field > :is(input,select):focus{color:var(--ink)}
+.mshell .pc-lsecs[data-sec] .card-pad .grid > .field > :not(label):not(input):not(select){grid-column:1 / -1; font-size:0.8125rem}
+.mshell .pc-oi .pc-photonav:has(.pc-secback){
+  display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center;
+  text-align:center; gap:0 8px; padding:calc(env(safe-area-inset-top,0px) + 6px) 12px 8px;
+  min-height:58px; height:auto; margin-inline:calc(-1 * var(--mpad,14px));
+  background:color-mix(in srgb,var(--bg) 72%,var(--mg-fill-strong));
+  -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur);
+}
+.mshell .pc-oi .pc-photonav :is(.pc-secback,.pc-secdone){
+  grid-row:1 / 3; min-height:44px; min-width:44px; border:0; border-radius:22px;
+  background:var(--panel); color:var(--ink); box-shadow:0 1px 4px #0001; font-size:1.5rem;
+}
+.mshell .pc-oi .pc-photonav:has(.pc-secback) b{
+  grid-column:2; line-height:1.15; white-space:normal; overflow-wrap:anywhere; font-size:1rem;
+}
+.mshell .pc-oi .pc-photonav:has(.pc-secback):not(:has(span)) b{grid-row:1 / 3}
+.mshell .pc-oi .pc-photonav:has(.pc-secback) span{grid-column:2}
+.mshell .pc-oi .pc-photonav .pc-secdone{
+  grid-column:3; font:inherit; font-size:1rem; font-weight:600; padding:0 14px;
+  background:#168348; color:white;
+}
+.mshell .pc-lsecbar{display:flex; gap:8px; padding:8px; bottom:max(8px, calc(env(safe-area-inset-bottom, 0px) - 12px)) !important}
+.mshell .pc-lsecbar .pc-secprev{flex:none; width:48px}
+.mshell .pc-lsecbar .pc-secnext{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.mshell .pc-oi .pc-primary small{display:block; font-size:0.8125rem; font-weight:500; opacity:.8}
+.mshell .pc-oi .pc-ldock .pc-more{display:none}
+.mshell .pc-oi .pc-ldock .pc-primary{flex:1; min-height:50px; flex-direction:column}
+.mshell:has(.pc-lsecs[data-sec]) .mtabbar{display:none}
+.mshell .pc-lsecs[data-sec] .pc-dock:not(.pc-lsecbar){display:none}
+.mshell .pc-oi{padding-bottom:150px}
+.mkind-menu.mkind-sheet{position:fixed !important; left:0 !important; right:0 !important; top:auto !important; bottom:0 !important; width:auto !important; max-width:none !important; transform:none !important;
+  z-index:400; display:flex; flex-direction:column; gap:10px; padding:8px 14px calc(18px + env(safe-area-inset-bottom, 0px)) !important; border-radius:22px 22px 0 0 !important;
+  background:var(--mg-fill-strong); -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur); box-shadow:0 -10px 40px rgb(0 0 0 / 35%);
+  animation:mkind-up 320ms cubic-bezier(.32,.72,0,1) both}
+.mkind-grab{width:36px; height:5px; border-radius:3px; background:var(--line); margin:0 auto}
+.mkind-head{display:grid; grid-template-columns:1fr auto 1fr; align-items:center}
+.mkind-head b{grid-column:2; font-size:1.0625rem}
+.mkind-head button{grid-column:3; justify-self:end; border:0; background:none; color:var(--accent); font:inherit; font-weight:600}
+.mkind-list{border-radius:22px; overflow:hidden; background:var(--panel)}
+.mkind-sheet .mkind-list button{display:flex !important; align-items:center; gap:12px; width:100%; min-height:58px; padding:8px 14px !important; border:0; background:none; font:inherit; color:var(--ink); text-align:left; position:relative}
+.mkind-sheet .mkind-list button + button::before{content:""; position:absolute; top:0; left:50px; right:0; height:.5px; background:var(--line)}
+.mkind-ic{flex:none; width:24px; display:grid; place-items:center}
+.mkind-sheet [data-tone=blue] .mkind-ic{color:var(--tone-blue, #64a8ff)}
+.mkind-sheet [data-tone=violet] .mkind-ic{color:var(--tone-violet, #a78bfa)}
+.mkind-sheet [data-tone=amber] .mkind-ic{color:var(--tone-amber, #ff9f0a)}
+.mkind-tx{flex:1; min-width:0; display:flex; flex-direction:column}
+.mkind-tx b{font-size:1.0625rem; font-weight:600}
+.mkind-tx small{font-size:.8125rem; color:var(--ink-faint)}
+.mkind-sheet .mkind-ck{flex:none; width:20px; color:var(--accent)}
+.mkind-note{margin:0 4px; font-size:0.8125rem; color:var(--ink-faint)}
+.mkind-scrim{background:rgb(0 0 0 / 45%) !important}
+.mkind-head button{width:auto !important; padding:0 12px !important; color:var(--m-accent)}
+.mkind-head button::before{display:none !important}
+html body .mshell .pc-oc[data-seg=general] .pc-pane .card-head h3,html body .mshell .pc-oc[data-seg=general] .pc-pane .card-head h3 *{color:var(--ink) !important}
+.mshell .pc-oc[data-seg=general] .pc-pane > .pc-basics{margin-bottom:0 !important; border-radius:22px 22px 0 0 !important}
+.mshell .pc-oc[data-seg=general] .pc-pane > .pc-basics + .pc-sections{border-radius:0 0 22px 22px !important; border-top:.5px solid var(--line)}
+html body .mshell .pc-lsecs .oi-stack > .card > .card-head :is(h3, h3 *){color:var(--ink) !important}
+.mshell .pc-oc[data-seg=general] .pc-pane > .pc-basics + .pc-sections{margin-top:-10px !important}
+.mshell .pc-oi > .pc-segs,.mshell .pc-oi > .pc-form-sections{display:none !important}
+.mshell .pc-lhero .pc-title::first-letter{text-transform:uppercase}
+.mshell .pc-oi .pc-ldock .pc-primary small{color:#fff}
+.mtop-mini{will-change:opacity, transform; transition:opacity 200ms ease-out, transform 280ms var(--ease-drawer)}
+.mshell::before{transform:translateZ(0)}
+.mshell .bnav.mtabbar.ios{transform:translateZ(0); -webkit-backface-visibility:hidden; backface-visibility:hidden}
+html:has(.mshell){background:var(--bg)}
+.mshell .bnav.mtabbar.ios .mtab-label{display:block !important; margin-top:1px; font-size:.625rem; font-weight:600; letter-spacing:-.01em; line-height:1.1; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  opacity:1; transition:opacity 180ms ease-out}
+.mshell .bnav.mtabbar.ios .mtab-cap .mtab{flex-direction:column; gap:1px; height:52px}
+.mshell .bnav.mtabbar.ios .mtab-cap{height:62px}
+.mshell .bnav.mtabbar.ios .mtab-cap .mtab .mtab-ico svg{width:22px; height:22px}
+.mshell .bnav.mtabbar.ios.compact .mtab-label{display:none !important}
+.mshell .bnav.mtabbar.ios.compact .mtab-cap .mtab{height:var(--m-hit)}
+.mshell .bnav.mtabbar.ios .mtab-cap .mtab.active .mtab-label{color:var(--m-accent)}
+.mshell .pc-hero2{gap:4px !important; padding-bottom:4px}
+.mshell .pc-hero2 .pc-kicker{font-size:.6875rem}
+.mshell .pc-hero2 .pc-title{font-size:1.375rem; line-height:1.15; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-hero2 .pc-idrow{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.mshell .pc-eni-line{display:inline-flex; align-items:center; gap:4px; border:0; background:none; padding:0; color:var(--ink); font-family:var(--font-mono, ui-monospace, monospace); font-size:.8125rem; font-weight:700}
+.mshell .pc-eni-line svg{color:var(--ink-faint)}
+.mshell .pc-eni-line.none{color:var(--ink-faint); font-family:inherit; font-weight:500}
+.mshell .pc-strip{display:flex; margin-top:10px; padding:8px 4px; border-radius:22px; background:var(--panel)}
+.mshell .pc-strip button{flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:1px; border:0; background:none; font:inherit; color:var(--ink-faint); position:relative}
+.mshell .pc-strip button + button::before{content:""; position:absolute; left:0; top:6px; bottom:6px; width:.5px; background:var(--line)}
+.mshell .pc-strip b{font-size:1.0625rem; font-weight:700; color:var(--ink); line-height:1.15}
+.mshell .pc-strip small{font-size:.6875rem}
+.mshell .pc-strip .warn b{color:var(--tone-amber, #ff9f0a)}
+.mshell .pc-alert{display:flex; align-items:center; gap:12px; width:100%; margin:10px 0 0; padding:10px 14px; border:0; border-radius:22px; font:inherit; text-align:left;
+  background:color-mix(in srgb, var(--tone-amber, #ff9f0a) 14%, transparent); color:var(--ink)}
+.mshell .pc-alert-tx{flex:1; min-width:0; display:flex; flex-direction:column}
+.mshell .pc-alert-tx b{font-size:.9375rem; color:#ffd59a}
+:root:not([data-theme=dark]) .mshell .pc-alert-tx b{color:#9a5a00}
+.mshell .pc-alert-tx small{font-size:0.8125rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-alert-ch{color:var(--tone-amber, #ff9f0a); font-size:1.0625rem}
+.mshell .pc-oc[data-seg=general]:not([data-sec]) .pc-pane .card-head{grid-template-columns:30px minmax(0,1fr) auto auto auto !important; grid-template-rows:auto !important; min-height:50px !important}
+.mshell .pc-oc[data-seg=general]:not([data-sec]) .pc-pane .card-head .card-idx{grid-row:1 !important}
+.mshell .pc-oc[data-seg=general]:not([data-sec]) .pc-pane .card-head .hint{grid-column:3 !important; grid-row:1 !important; max-width:120px; text-align:right; font-size:0.9375rem !important}
+.mshell .pc-oc[data-seg=general]:not([data-sec]) .pc-pane .card-head .pc-lock{grid-column:4 !important; grid-row:1 !important}
+.mshell .pc-oc[data-seg=general]:not([data-sec]) .pc-pane .card-head .chev{grid-column:5 !important; grid-row:1 !important; transform:rotate(-90deg)}
+.mshell .pc-oc[data-seg=general]:not([data-sec]) .pc-pane > .pc-basics > .card-body-wrap,
+.mshell .pc-oc[data-seg=general]:not([data-sec]) .pc-pane .pc-sections > .card > .card-body-wrap{display:none !important}
+.mshell .pc-extra{display:flex; flex-direction:column; margin-top:14px; border-radius:22px; overflow:hidden; background:var(--panel)}
+.mshell .pc-extra button{display:flex; align-items:center; gap:12px; min-height:50px; padding:8px 14px; border:0; background:none; font:inherit; color:var(--ink); text-align:left; position:relative}
+.mshell .pc-extra button + button::before{content:""; position:absolute; top:0; left:56px; right:0; height:.5px; background:var(--line)}
+.mshell .pc-extra b{flex:1; font-size:1.0625rem; font-weight:600}
+.mshell .pc-extra em{font-style:normal; color:var(--tone-amber, #ff9f0a); font-size:0.9375rem}
+.mshell .pc-extra i{font-style:normal; color:var(--ink-faint)}
+.mshell .pc-sq{width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:var(--c); color:#fff; flex:none}
+.mshell .pc-oc[data-sec] > :not(.pc-pane):not(.pc-dock):not(.pc-proxies){display:none !important}
+.mshell .pc-oc[data-sec] .pc-pane > .pc-basics:not(.pc-sec-on),
+.mshell .pc-oc[data-sec] .pc-pane .pc-sections > .card:not(.pc-sec-on),
+.mshell .pc-oc[data-sec] .pc-pane > .pc-extra{display:none !important}
+.mshell .pc-oc[data-sec] .pc-pane .pc-sections{background:none !important; margin-top:0 !important; border:0 !important}
+.mshell .pc-oc[data-sec] .pc-sec-on{background:none !important}
+.mshell .pc-oc[data-sec] .pc-sec-on > .card-head{display:none !important}
+.mshell .pc-oc[data-sec] .pc-sec-on > .card-body-wrap{display:block !important; max-height:none !important; overflow:visible !important}
+.mshell .pc-sechead{padding:4px 4px 12px}
+.mshell .pc-sechead h2{margin:0; font-size:1.75rem; line-height:1.15; font-weight:700}
+.mshell .pc-sechead p{margin:4px 0 0; font-size:.8125rem; color:var(--ink-faint)}
+.mshell.mshell-card .mtop-mini{display:none !important}
+.mshell.mshell-card .mtop{position:sticky; top:0; z-index:120; background:linear-gradient(var(--bg) 0%, color-mix(in srgb, var(--bg) 70%, transparent) 60%, transparent) !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important; border:0 !important}
+.mshell .pc-oc[data-seg=general]:not([data-sec]) .pc-pane :is(.pc-basics, .pc-sections > .card){gap:0 !important; row-gap:0 !important; padding:0 !important}
+.mshell .pc-oc[data-seg=general]:not([data-sec]) .pc-pane :is(.pc-basics, .pc-sections > .card) > .card-head{margin:0 !important}
+.mshell .pc-oc[data-sec] .pc-sec-on .card-pad{padding:0 !important; display:flex; flex-direction:column; gap:10px}
+.mshell .pc-oc[data-sec] .pc-sec-on .note-target-add{display:none !important}
+.mshell .pc-oc[data-sec] .pc-sec-on .sec-h{margin:8px 4px 0; padding:0; border:0; font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid{display:flex !important; flex-direction:column; gap:0 !important; border-radius:22px; overflow:hidden; background:var(--panel)}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field{display:grid !important; grid-template-columns:minmax(0,42%) minmax(0,1fr); align-items:center; column-gap:12px; min-height:48px; margin:0; padding:8px 14px; position:relative}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field + .field::before{content:""; position:absolute; top:0; left:14px; right:0; height:.5px; background:var(--line)}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field > :is(.lbl, label){margin:0; font-size:.9375rem; font-weight:500; color:var(--ink)}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field > :not(.lbl):not(label){justify-self:end; text-align:right; font-size:.9375rem; font-weight:400; color:var(--ink-faint); min-width:0}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field > b{white-space:normal; line-height:1.3}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field .psel-value{border:0 !important; background:none !important; box-shadow:none !important; padding:0 !important; min-height:var(--m-hit); color:var(--ink-faint); font-size:1rem; text-align:right; justify-content:flex-end}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field .psel-value:disabled .psel-caret{display:none}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field .input{border:0 !important; background:none !important; text-align:right; color:var(--ink-faint); padding:0; min-height:var(--m-hit)}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field.ct-cell{grid-template-columns:1fr}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field.ct-cell > *{justify-self:stretch; text-align:left}
+.mshell .pc-oc[data-sec] .pc-sec-on .card-pad > .muted{margin:-4px 4px 0; font-size:.8125rem}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field:has(> b){display:flex !important; flex-direction:column; align-items:flex-start; gap:2px; padding:10px 14px}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field:has(> b) > :is(.lbl, label){font-size:.8125rem; color:var(--ink-faint); font-weight:500}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field:has(> b) > b{justify-self:start; text-align:left; color:var(--ink); font-size:1.0625rem; font-weight:500}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field:has(.psel){grid-template-columns:minmax(0,1fr) auto}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field > :is(.lbl, label){white-space:normal; line-height:1.25}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field .psel{max-width:56vw}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field .psel-label{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block}
+.mshell .pc-oc[data-sec] .pc-sec-on .ct-cell :is(.sec-h, .ct-sec-h){text-align:left; justify-content:flex-start; font-size:.8125rem; color:var(--ink-faint); text-transform:none; letter-spacing:0; margin:0}
+.mshell .pc-oc[data-sec] .pc-sec-on .ct-cell .ct-chain{text-align:left; font-size:0.9375rem; color:var(--ink-faint)}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field:has(> b) > b{text-align:left !important; justify-self:start !important; align-self:flex-start}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field .note-label-text{white-space:normal !important; overflow:visible !important; text-overflow:clip !important}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field .psel-label{font-size:.9375rem; font-weight:400}
+.mshell .pc-oc[data-sec] .pc-sec-on .grid > .field .psel{max-width:50vw}
+.mshell .pc-plate-line{font-family:inherit !important; letter-spacing:.02em}
+.mshell .pc-mv .pc-strip small{text-transform:lowercase}
+.mshell .pc-mv .pc-hero2 .pc-kicker{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-mv:not([data-sec]) .mv-oc > div{display:flex; flex-direction:column; gap:0 !important; border-radius:22px; overflow:hidden; background:var(--panel)}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card{margin:0 !important; border:0 !important; border-radius:0 !important; background:none !important; box-shadow:none !important; padding:0 !important}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card + .card{border-top:.5px solid var(--line) !important}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > :not(.card-head){display:none !important}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head{display:grid !important; grid-template-columns:30px minmax(0,1fr) auto auto; align-items:center; column-gap:12px; min-height:50px; margin:0 !important; padding:8px 14px !important; background:none !important; border:0 !important}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head .card-idx{width:30px; height:30px; border-radius:9px; display:grid; place-items:center; font-size:0.8125rem; font-weight:700}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head h3{margin:0; font-size:1.0625rem; font-weight:600; line-height:1.25; color:var(--ink) !important; white-space:normal; text-wrap:balance; overflow-wrap:anywhere}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head .hint{max-width:120px; text-align:right; font-size:0.9375rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head .chev{transform:rotate(-90deg)}
+.mshell .pc-mv[data-sec] .mv-oc .card:not(.pc-sec-on){display:none !important}
+.mshell .pc-mv[data-sec] .mv-oc .pc-sec-on{margin:0 !important; border:0 !important; background:none !important; box-shadow:none !important; padding:0 !important}
+.mshell .pc-mv[data-sec] .mv-oc .pc-sec-on > .card-head{display:none !important}
+.mshell .pc-mv[data-sec] .mv-oc .pc-sec-on > .card-pad{display:flex !important; flex-direction:column; gap:10px; padding:0 !important}
+html body .mshell .pc-mv .mv-oc .card > .card-head :is(h3, h3 *){color:var(--ink) !important}
+.mshell:has(#content .ps-top) .mtop, .mshell:has(#content .ps-top) .mtop-mini{display:none !important}
+.mshell .ps-top{position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px; margin:0 calc(-1 * var(--mpad, 14px)); padding:calc(env(safe-area-inset-top, 0px) + 8px) var(--mpad, 14px) 10px;
+  background:linear-gradient(var(--bg) 55%, color-mix(in srgb, var(--bg) 0%, transparent))}
+.mshell .ps-back, .mshell .ps-btn{height:34px; min-width:34px; padding:0 12px; border:0; border-radius:999px; display:inline-flex; align-items:center; gap:2px;
+  background:var(--mg-fill-strong, var(--panel)); -webkit-backdrop-filter:var(--mg-blur, blur(18px)); backdrop-filter:var(--mg-blur, blur(18px));
+  box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--ink) 16%, transparent); color:var(--accent); font:inherit; font-size:0.9375rem; font-weight:600; white-space:nowrap; cursor:pointer}
+.mshell .ps-back{padding:0 12px 0 8px; max-width:62%}
+.mshell .ps-back span{overflow:hidden; text-overflow:ellipsis}
+.mshell .ps-back:active, .mshell .ps-btn:active{transform:scale(.96)}
+.mshell .ps-mid{flex:1}
+.mshell .ps-right{display:flex; gap:8px}
+.mshell .ps-big{font-size:1.75rem; font-weight:700; letter-spacing:-.022em; line-height:1.08; margin:4px 2px 2px; text-wrap:balance; color:var(--ink)}
+.mshell .ps-sub{font-size:.8125rem; color:var(--ink-faint); margin:0 2px 14px}
+.mshell .ps-h{font-size:0.8125rem; font-weight:600; color:var(--ink-faint); margin:18px 16px 6px}
+.mshell .ps-gl{border-radius:22px; overflow:hidden; background:var(--panel); margin:10px 0 0}
+.mshell .ps-h + .ps-gl{margin-top:0}
+.mshell .ps-r{display:flex; align-items:center; gap:12px; min-height:46px; padding:7px 14px; position:relative; font-size:.9375rem; color:var(--ink)}
+.mshell .ps-r + .ps-r::before{content:""; position:absolute; top:0; left:56px; right:0; height:.5px; background:var(--line)}
+.mshell .ps-gl.flat .ps-r + .ps-r::before{left:14px}
+.mshell .ps-r:is([data-ps-go], [data-ps-tab], [data-ps-act], [data-ps-oi], [data-pc-doc]){cursor:pointer}
+.mshell .ps-r:is([data-ps-go], [data-ps-tab], [data-ps-oi], [data-pc-doc]):active{background:color-mix(in srgb, var(--ink) 8%, transparent)}
+.mshell .ps-sq{width:30px; height:30px; border-radius:8px; display:grid; place-items:center; flex:none; background:var(--c, #5b8def); color:#fff; font-size:0.8125rem; font-weight:700}
+.mshell .ps-sq svg{width:17px; height:17px}
+.mshell .ps-l{flex:1; min-width:48%; color:var(--ink)}
+.mshell .ps-tx{flex:1; min-width:48%}
+.mshell .ps-tx b{display:block; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .ps-tx small{display:block; font-size:0.8125rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px}
+.mshell .ps-tx small.w, .mshell .ps-v.w{color:var(--ink-faint)}
+.mshell .ps-r .need::before{content:""; display:inline-block; width:7px; height:7px; margin-right:6px; border-radius:50%; background:var(--tone-amber); vertical-align:1px}
+.mshell .ps-sq.ps-ico{color:#fff}
+.mshell .ps-sq.ps-ico svg{width:18px; height:18px}
+.mshell .ps-need{min-width:22px; height:22px; padding:0 7px; border-radius:999px; display:grid; place-items:center; flex:none; font-size:.8125rem; font-weight:700; font-variant-numeric:tabular-nums;
+  color:var(--tone-amber); background:color-mix(in srgb, var(--tone-amber) 20%, transparent)}
+.mshell .ps-ok{flex:none; font-weight:700; color:var(--tone-green)}
+.mshell .ps-eni{display:flex; flex-direction:column; gap:6px; padding:12px 16px 14px}
+.mshell .ps-eni-v{width:100%; border:0; font:inherit; color:var(--ink); text-align:left; cursor:pointer}
+.mshell .ps-eni-v:active{background:color-mix(in srgb, var(--ink) 8%, var(--panel))}
+.mshell .ps-eni-k{font-size:.8125rem; font-weight:600; color:var(--ink-faint)}
+.mshell .ps-eni-val{display:flex; align-items:center; justify-content:space-between; gap:8px; white-space:nowrap;
+  font-family:ui-monospace, "SF Mono", Menlo, monospace; font-weight:600; font-size:min(1.1875rem, 4.8vw); font-variant-numeric:tabular-nums}
+.mshell .ps-eni-val svg{flex:none; color:var(--ink-faint)}
+.mshell .ps-cad{min-height:48px; margin-top:4px; border:0; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-weight:600; cursor:pointer;
+  color:var(--ink-accent, var(--accent)); background:color-mix(in srgb, var(--accent) 16%, transparent)}
+.mshell .ps-cad:disabled{opacity:.5; cursor:default}
+.mshell .ps-cad:not(:disabled):active{transform:scale(.98)}
+.mshell .ps-cad-note{margin:0; font-size:.8125rem; line-height:1.4; color:var(--ink-faint)}
+.mshell .ps-cad-note:empty{display:none}
+.mshell .ps-cad-note.ok{padding:9px 12px; border-radius:12px; color:var(--ink); background:color-mix(in srgb, var(--tone-green) 16%, transparent)}
+.mshell .ps-cad-note.bad{color:var(--danger)}
+.mshell .ps-v{color:var(--ink-faint); font-size:0.9375rem; white-space:nowrap; max-width:38%; overflow:hidden; text-overflow:ellipsis; flex:0 1 auto}
+.mshell .ps-v.ink{color:var(--ink)}
+.mshell .ps-mono{font-family:ui-monospace, "SF Mono", Menlo, monospace; font-weight:700}
+.mshell .ps-ch{color:color-mix(in srgb, var(--ink) 35%, transparent); font-size:1.0625rem; margin-left:-4px}
+.mshell .ps-act{color:var(--accent); font-weight:600}
+.mshell .ps-r.ps-stack{flex-direction:column; align-items:flex-start; gap:2px}
+.mshell .ps-r.ps-stack small{font-size:.8125rem; color:var(--ink-faint)}
+.mshell .ps-r.ps-stack b{font-weight:500; line-height:1.35}
+.mshell .ps-lb{width:30px; height:30px; border-radius:8px; display:grid; place-items:center; flex:none; font-family:ui-monospace, "SF Mono", Menlo, monospace; font-weight:700; font-size:0.9375rem;
+  background:color-mix(in srgb, var(--accent) 22%, transparent); color:var(--accent)}
+.mshell .ps-lb.g{background:color-mix(in srgb, var(--tone-green, #30d158) 20%, transparent); color:var(--tone-green, #30d158)}
+.mshell .ps-av{width:30px; height:30px; border-radius:50%; display:grid; place-items:center; flex:none; font-size:.6875rem; font-weight:700; color:#fff;
+  background:linear-gradient(135deg, hsl(var(--h, 230) 80% 66%), hsl(calc(var(--h, 230) + 40) 70% 62%))}
+.mshell .ps-doc{width:36px; height:44px; border-radius:7px; display:grid; place-items:end center; padding-bottom:4px; font-size:0.6875rem; font-weight:700; color:#fff; flex:none;
+  background:linear-gradient(#e5534b 68%, #b33d36 68%)}
+.mshell .ps-note{font-size:0.8125rem; color:var(--ink-faint); margin:8px 16px 0; line-height:1.45}
+.mshell .ps-map{margin-top:10px; border-radius:22px; overflow:hidden}
+.mshell .ps-mapnone{height:150px; border-radius:22px; margin-top:10px; display:grid; place-items:end stretch; padding:12px; background:linear-gradient(135deg, color-mix(in srgb, var(--tone-green, #30d158) 14%, var(--panel)), var(--panel))}
+.mshell .ps-mapnone span{display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; width:100%; padding:0 14px; border-radius:999px; background:var(--mg-fill-strong, var(--panel)); box-shadow:inset 0 1px 0 var(--mg-edge, transparent); font-size:.9375rem; font-weight:600; color:var(--mg-ink, var(--ink))}
+.mshell .ps-wide{display:block; width:100%; margin:14px 0 0; padding:13px; border:0; border-radius:22px; background:var(--panel); color:var(--accent); font:inherit; font-weight:600; cursor:pointer}
+.mshell .ps-tick{color:var(--accent); font-weight:700}
+.mshell .pc-screen > .pc-segs, .mshell .pc-screen > .pc-proxies{display:none}
+.mshell .ps-mapnone{width:100%; border:0; display:flex; align-items:flex-end; justify-content:center; font:inherit; color:var(--ink); cursor:pointer}
+.mshell .ps-sum{display:flex; flex-direction:column; align-items:center; gap:2px; padding:16px 14px}
+.mshell .ps-sum small{font-size:0.8125rem; color:var(--ink-faint)}
+.mshell .ps-sum b{font-size:1.75rem; font-weight:700; letter-spacing:-.02em; color:var(--ink)}
+.mshell:has(#content .pc-oi-edit) .mtop, .mshell:has(#content .pc-oi-edit) .mtop-mini{display:none !important}
+.mshell .pc-oi-edit .pc-sec-on .field{display:grid !important; grid-template-columns:minmax(0,1fr) !important; width:100% !important; row-gap:6px; height:auto !important}
+.mshell .pc-oi-edit .pc-sec-on .field > *{grid-column:1 / -1 !important; max-width:100% !important; width:auto}
+.mshell .pc-oi-edit .pc-sec-on .field .note-label-text{white-space:normal; width:auto}
+.mshell .pc-oi-edit .pc-sec-on .grid.g-3{padding-top:14px !important; overflow:visible !important}
+.mshell .pc-oi-edit .pc-sec-on .field > label{margin-top:0 !important; transform:none !important; position:static !important}
+.mshell .pc-oi-edit > .pc-photonav{position:sticky; top:0; z-index:5; padding-top:env(safe-area-inset-top, 0px); background:linear-gradient(var(--bg) 60%, color-mix(in srgb, var(--bg) 0%, transparent))}
+.mshell .pc-oi-view .pc-lhero-tx .pc-title{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:1.375rem; line-height:1.15}
+.mshell .ps-top{background:linear-gradient(color-mix(in srgb, var(--bg) 72%, transparent), color-mix(in srgb, var(--bg) 0%, transparent))}
+.mshell .ps-back, .mshell .ps-btn{background:color-mix(in srgb, var(--ink) 11%, transparent); -webkit-backdrop-filter:blur(20px) saturate(170%); backdrop-filter:blur(20px) saturate(170%);
+  box-shadow:inset 0 .5px 0 color-mix(in srgb, #fff 28%, transparent), inset 0 0 0 .5px color-mix(in srgb, var(--ink) 14%, transparent)}
+:root[data-theme=light] .mshell :is(.ps-back, .ps-btn){background:color-mix(in srgb, #fff 70%, transparent)}
+.mshell .ps-back, .mshell .ps-btn, :root[data-theme=light] .mshell :is(.ps-back, .ps-btn){color:var(--mg-ink); background:var(--mg-fill);
+  -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur); box-shadow:inset 0 .5px 0 var(--mg-edge), 0 0 0 .5px var(--mg-line), var(--mg-shadow)}
+.mshell :is(.micon,.mback,.msheet-close.micon),.mshell .pc-dock .pc-more,.mshell .mtop .mback-cap,.mshell .mtop .mback-cap svg{color:var(--mg-ink)}
+.mshell .bnav.mtabbar.ios .mtab-cap .mtab:not(.active){color:var(--mg-ink)}
+.mshell .ps-btn.ps-ic{width:34px; padding:0; justify-content:center}
+.mshell .ps-btn.ps-ic svg{width:17px; height:17px}
+.mshell .ps-btn[hidden]{display:none}
+.mshell .ps-top .ps-mid{text-align:center; font-size:.8125rem; font-weight:600; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+.mshell .pc[data-seg=photo]:has(.ps-top [data-ps-fwd]) .pp-pills .pp-vw,
+.mshell .pc[data-seg=photo]:has(.ps-top [data-ps-fwd]) .pp-bar :is(.pp-count, [data-pp-select]){display:none !important}
+.mshell .pc[data-seg=photo]:has(.ps-top [data-ps-fwd]) .pp-bar:not(:has(.pp-busy)){display:none !important}
+.mshell .pc[data-seg=photo]:has(.ps-top [data-ps-fwd]) .pp-pills:not(:has(.pp-pill:not(.pp-vw))){display:none !important}
+.mshell .pc .pc-dock.pp-dock-c.pp-dock-c{left:50% !important; right:auto !important; transform:translateX(-50%)}
+.mshell .screen-ghost :is(.pc-segs, .pc-proxies){display:none !important}
+.mshell :is(.bnav, #content .pc-ldock, #content .pp-dock-c){--nb:max(8px, calc(env(safe-area-inset-bottom, 0px) - 12px)); --nbh:62px}
+html.nav-compact .mshell :is(.bnav, #content .pc-ldock, #content .pp-dock-c){--nbh:50px}
+.mshell #content .pc .pc-ldock:not([hidden]){
+  left:auto !important; right:14px !important; bottom:var(--nb) !important; top:auto !important; transform:none !important;
+  height:var(--nbh) !important; min-height:0 !important; margin:0 !important; padding:4px !important; box-sizing:border-box;
+  border-radius:calc(var(--nbh) / 2) !important; z-index:121 !important; transition:height 240ms var(--ease-out), border-radius 240ms var(--ease-out), width 240ms var(--ease-out)}
+.mshell #content .pc .pc-ldock-plus:not([hidden]){width:var(--nbh) !important; padding:0 !important; --tg:var(--m-action-rgb); --tg-a:.96;
+  background:radial-gradient(130% 90% at 50% -30%, rgb(255 255 255 / 50%), rgb(255 255 255 / 0%) 62%), rgb(var(--tg) / var(--tg-a)) !important;
+  border:.5px solid rgb(255 255 255 / 60%) !important;
+  box-shadow:inset 0 1.5px 0 rgb(255 255 255 / 75%), inset 0 -1px 1px rgb(0 0 0 / 10%), 0 10px 26px rgb(var(--tg) / 26%) !important;
+  -webkit-backdrop-filter:blur(16px) saturate(170%); backdrop-filter:blur(16px) saturate(170%)}
+:root[data-theme=dark] .mshell #content .pc .pc-ldock-plus:not([hidden]){--tg:40 120 220; --tg-a:.92; border-color:rgb(255 255 255 / 28%) !important}
+.mshell #content .pc .pc-ldock-plus .btn-primary{width:100%; height:100%; min-height:0 !important; padding:0 !important; border-radius:50% !important; font-size:0 !important; background:none !important; border:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none; backdrop-filter:none; position:relative}
+.mshell #content .pc .pc-ldock-plus .btn-primary::before{content:""; position:absolute; inset:0; margin:auto; width:24px; height:24px;
+  background:#fff; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4.5v15M4.5 12h15' stroke='%23000' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4.5v15M4.5 12h15' stroke='%23000' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center/contain no-repeat}
+.mshell #content .pc .pc-ldock-plus .btn-primary:active{transform:scale(.92)}
+.mshell:has(#content .pc .pc-ldock-plus:not([hidden])) .bnav.mtabbar.ios{right:calc(14px + var(--nbh) + 8px) !important; transition:right 240ms var(--ease-out), bottom 460ms var(--ease-drawer)}
+.mshell #content .pc-oi .pc-ldock-wide:not([hidden]){width:calc((100% - 36px) * .5) !important; padding:0 !important; background:none !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important}
+.mshell #content .pc-oi .pc-ldock .pc-primary{width:100%; height:100%; min-height:0 !important; border-radius:calc(var(--nbh) / 2) !important; padding:0 12px !important; gap:1px; justify-content:center; font-size:.9375rem; line-height:1.15; box-shadow:0 10px 28px rgb(0 0 0 / 40%)}
+.mshell #content .pc-oi .pc-ldock .pc-primary small{font-size:.6875rem; font-weight:500; opacity:.88}
+html.nav-compact .mshell #content .pc-oi .pc-ldock .pc-primary small{display:none}
+.mshell #content .pc-oi .pc-ldock .pc-primary.pc-primary-miss{background:var(--mg-fill-strong, rgb(30 31 36 / 92%)) !important; -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur);
+  color:var(--tone-amber, #ff9f0a) !important; box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--tone-amber, #ff9f0a) 50%, transparent), 0 10px 28px rgb(0 0 0 / 40%) !important}
+.mshell #content .pc-oi .pc-ldock .pc-primary.pc-primary-miss small{color:var(--ink-faint) !important; opacity:1}
+.mshell #content .pc-oi .pc-ldock .pc-primary:active{transform:scale(.97)}
+.mshell:has(#content .pc-oi .pc-ldock-wide:not([hidden])) .bnav.mtabbar.ios{right:calc((100% - 36px) * .5 + 22px) !important}
+.mshell .ps-back, .mshell .ps-btn{height:44px; min-width:44px; border-radius:999px; font-size:.9375rem}
+.mshell .ps-btn.ps-ic{width:44px}
+.mshell .ps-btn.ps-ic svg{width:19px; height:19px}
+.mshell .ps-top{padding-bottom:8px}
+.mshell .ps-sq.ps-num{background:var(--c, var(--tone-slate)); color:#161e29; font-weight:700}
+.mshell .ps-sq.ps-num svg{width:16px; height:16px}
+.mshell .ps-r{min-height:52px}
+.mshell .pc-oc .pc-stpill, .mshell .pc-mv .pc-stpill{min-height:44px; padding-inline:12px}
+.mshell .pc-strip > *{min-height:48px; justify-content:center}
+.mshell .pc-oi-view .pc-lhero{align-items:center}
+.mshell .pc-oi-view .pc-lhero-tx .pc-sub{margin:3px 0 0; font-size:.8125rem; color:var(--ink-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-oi-view .pc-lalert{margin-top:12px}
+.mshell .pc-lalert .pc-alert-go{flex:none; color:var(--accent); font-weight:600; font-size:.9375rem}
+.mshell:has(#content .pc-ldock-plus:not([hidden]), #content .pc-ldock-wide:not([hidden])) .bnav.mtabbar.ios .mtab-label{font-size:.5625rem; letter-spacing:-.02em}
+@media (max-width: 374px), (max-height: 700px) {
+  .mshell :is(.bnav, #content .pc-ldock, #content .pp-dock-c){--nbh:54px}
+  .mshell:has(#content .pc-ldock-plus:not([hidden]), #content .pc-ldock-wide:not([hidden])) .bnav.mtabbar.ios .mtab-label{display:none !important}
+  .mshell:has(#content .pc-ldock-plus:not([hidden]), #content .pc-ldock-wide:not([hidden])) .bnav.mtabbar.ios .mtab-cap{height:54px}
+  .mshell:has(#content .pc-ldock-plus:not([hidden]), #content .pc-ldock-wide:not([hidden])) .bnav.mtabbar.ios .mtab-cap .mtab{height:46px}
+  .mshell .ps-big{font-size:1.375rem}
+  .mshell .pc-hero2 .pc-title, .mshell .pc-oc .pc-title{font-size:1.375rem}
+}
+.mshell .pc-mv:not([data-sec]) .mv-oc > div{counter-reset:mvsec}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card:has(> .card-head .card-idx):not([hidden]){counter-increment:mvsec}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head{grid-template-columns:30px minmax(0,1fr) auto !important; grid-template-areas:"n t c" "n h c"; row-gap:1px; min-height:56px !important}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head .card-idx{grid-area:n !important; grid-column:1 !important; grid-row:1 / 3 !important; font-size:0 !important; color:#161e29 !important}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head .card-idx::after{content:counter(mvsec, decimal-leading-zero); font-size:0.8125rem; font-weight:700}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head h3{grid-area:t !important; grid-column:2 !important; grid-row:1 !important; align-self:end; min-width:0}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head:not(:has(.hint)) h3{grid-row:1 / 3 !important; align-self:center}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head .hint{grid-area:h !important; grid-column:2 !important; grid-row:2 !important; align-self:start; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:none !important; text-align:left !important; font-size:.8125rem !important}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head .chev{grid-area:c !important; grid-column:3 !important; grid-row:1 / 3 !important}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head > :not(.card-idx):not(h3):not(.hint):not(.chev){display:none !important}
+.mshell .pc-mv:not([data-sec]) .mv-oc .card > .card-head .chev{color:color-mix(in srgb, var(--ink) 35%, transparent) !important}
+.mshell .ibx-card.ibx-same .ibx-m-ava{visibility:hidden; height:0}
+.mshell .ibx-card.ibx-same .ibx-m-who{display:none}
+.mshell .ibx-card.ibx-same .ibx-m-top{position:absolute; right:14px; top:10px}
+.mshell .ibx-card.ibx-same{position:relative; padding-top:8px}
+.mshell .ibx-tag{display:inline-block; margin-left:4px; padding:1px 7px; border-radius:999px; font-size:.6875rem; font-weight:600; white-space:nowrap; vertical-align:1px;
+  color:var(--accent); background:color-mix(in srgb, var(--accent) 16%, transparent)}
+.mshell .ibx-card.ibx-same .ibx-m-sub{display:none}
+.mshell .ibx-card.ibx-same .ibx-text{padding-right:44px}
+.mshell #content .pc .pp-dock-c.pp-dock-c:not([hidden]){left:0 !important; right:0 !important; top:auto !important; bottom:0 !important; width:auto !important; max-width:none !important; height:0 !important; min-height:0 !important;
+  margin:0 !important; padding:0 !important; transform:none !important; display:block !important; background:none !important; box-shadow:none !important; border:0 !important; border-radius:0 !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important; z-index:121 !important; pointer-events:none; overflow:visible !important}
+.mshell #content .pc .pp-dock-c > *{pointer-events:auto; position:absolute !important}
+.mshell #content .pc .pp-dock-c.pp-dock-sel > .pp-selbar{left:14px; right:14px; bottom:var(--nb); height:var(--nbh); display:flex !important; gap:8px; align-items:center; padding:6px; box-sizing:border-box; border-radius:calc(var(--nbh) / 2);
+  background:var(--mg-fill-strong, rgb(30 31 36 / 96%)); -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur); box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--ink) 16%, transparent), 0 10px 28px rgb(0 0 0 / 45%)}
+.mshell .pp-dock-sel .pp-selbar button{
+  display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px;
+  height:100%; border-radius:999px; border:0; font:inherit; font-weight:600;
+}
+.mshell .pp-dock-sel .pp-selbar .pp-sel-cat{flex:1; color:var(--panel); background:var(--ink)}
+.mshell .pp-dock-sel .pp-selbar .pp-sel-del{flex:none; width:52px; background:var(--panel); color:var(--tone-rose)}
+.mshell .pp-dock-sel .pp-selbar .pp-sel-del svg{width:21px; height:21px}
+.mshell .pp-dock-sel .pp-selbar button:disabled{opacity:.48}
+.mshell:has(#content .pc .pp-dock-c.pp-dock-sel) .bnav.mtabbar.ios{visibility:hidden}
+.mshell #content .pc:has(.pp-dock-c:not([hidden])){padding-bottom:64px !important}
+.mshell .pp .pp-sec-h{background:none !important; position:static !important}
+.mshell .pc-viewer .vhead{padding-top:env(safe-area-inset-top, 0px) !important; background:var(--bg) !important}
+.mshell .pc-viewer .vhead .vmode{display:flex !important; align-items:center; gap:8px; padding:6px 12px 8px !important; min-height:0 !important; height:auto !important}
+.mshell .pc-viewer .vhead :is(.vmode-btn, .vchrome, .vchrome-up){display:none !important}
+.mshell .pc-viewer .vhead .vclose{order:0; flex:none}
+.mshell .pc-viewer .vhead .vtitle{order:1; flex:1 1 auto; min-width:0; text-align:center; color:var(--ink) !important; font-size:1.0625rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell .pc-viewer .vhead .vburger{order:3; flex:none}
+.mshell .pc-viewer .vmode :is([data-view-window], a.tool-btn[download]){order:2}
+.mshell .pc:has(> .pc-pane > .pc-viewer) > :is(.ps-top, .ps-big, .ps-sub){display:none !important}
+.mshell .gmenu{min-width:min(300px, calc(100vw - 28px))}
+.mshell .gmenu .gmenu-item > span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mshell #content .pc .pp-dock-c.pp-dock-sel > :not(.pp-selbar){display:none !important}
+.modal-back:has(.pdv-sheet){z-index:409}
+html.swapping .mshell *, html.swapping .mshell *::before, html.swapping .mshell *::after{-webkit-backdrop-filter:none !important; backdrop-filter:none !important}
+.mshell::before{will-change:transform; contain:strict}
+@media (max-width: 767px){
+  :root, :root[data-theme=dark], :root[data-glass], :root[data-theme=dark][data-glass]{--mg-blur:blur(18px)}
+  :root[data-glass=clear], :root[data-theme=dark][data-glass=clear]{--mg-blur:blur(12px)}
+  .mshell .ps-back, .mshell .ps-btn{-webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px)}
+}
+@media (max-width: 767px){
+  .lbx{-webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:color-mix(in srgb, #000 calc(var(--lbx-fade) * 100%), transparent) !important}
+  .lbx-head{-webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:rgb(0 0 0 / 72%) !important}
+  .lbx .lbx-head{color:rgb(255 255 255 / 96%); border-bottom-color:rgb(255 255 255 / 12%)}
+  .lbx .lbx-titles span, .lbx .lbx-pos{color:rgb(255 255 255 / 72%)}
+  .lbx .lbx-head .lbx-close{color:inherit}
+}
+@media (max-width: 767px){
+  .mshell #content .pc:is(.pc-oc, .pc-oi){padding-bottom:0 !important}
+  .mshell #content .pc:is(.pc-oc, .pc-oi):has(.pc-dock:not(.pc-dock-secondary):not(.pc-ldock-plus):not(.pc-dock-inline):not([hidden])){padding-bottom:72px !important}
+  .mshell #content .pc-oc:is([data-seg=items], [data-seg=docs]) .pc-pane{padding-bottom:0}
+  .mshell #content .pc-oc[data-seg=photo] .pc-pane{padding-bottom:64px}
+}
+@media (max-width: 767px){
+  .mshell .ps-r.ps-e{cursor:text}
+  .mshell select.ps-in{-webkit-appearance:none; appearance:none; text-align-last:right; direction:rtl; text-overflow:ellipsis}
+  .mshell select.ps-in option{direction:ltr}
+  .mshell .ps-u{flex:none; min-width:1.5em; text-align:left; color:var(--ink-faint); font-size:0.9375rem}
+  .mshell :is(.pc-list,.pc-rows){border-left:0}
+  .mshell .ps-ck input{position:absolute; opacity:0; pointer-events:none}
+  .mshell .ps-ck:active{background:color-mix(in srgb, var(--ink) 8%, transparent)}
+  .mshell .ps-btn.ps-done:disabled{opacity:.55}
+  .mshell input.ps-date{-webkit-appearance:none; appearance:none; min-width:0; text-align:right}
+  .mshell input.ps-date::-webkit-date-and-time-value{text-align:right}
+  .mshell .pc-screen > :is(.ps-gl, .ps-h, .ps-note, .ps-big, .ps-sub){flex:none}
+  .mshell .ps-pdel{flex:none; width:26px; height:26px; border:0; border-radius:50%; background:rgb(192 38 38 / 82%); color:#fff; font-size:1.0625rem; line-height:1; display:grid; place-items:center; position:relative}
+  .mshell .ps-pdel::after{content:""; position:absolute; inset:-9px}
+  .mshell .ps-padd{width:100%; border:0; background:none; font:inherit; font-size:.9375rem; font-weight:600; color:var(--accent); text-align:left; cursor:pointer}
+  .mshell .pc.ps-editing > .pc-segs{display:none}
+}
+@media (max-width: 767px){
+  .pp-vtog input[type=checkbox]{-webkit-appearance:none; appearance:none; flex:none; width:51px; height:31px; margin:0; border:0; border-radius:999px; background:var(--line); position:relative; transition:background 200ms var(--ease-out); cursor:pointer}
+  .pp-vtog input[type=checkbox]::after{content:""; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; box-shadow:0 2px 5px rgb(0 0 0 / 25%); transition:transform 200ms var(--ease-out)}
+  .pp-vtog input[type=checkbox]:checked{background:rgb(22 128 58)}
+  .pp-vtog input[type=checkbox]:checked::after{transform:translateX(20px)}
+  [data-deck-pager] [data-deck-step]{display:none !important}
+}
+@media (max-width: 767px){
+  .mshell .mbell{position:relative; flex:none}
+  .mshell .mbell-n{position:absolute; top:-3px; right:-3px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; display:grid; place-items:center; background:rgb(192 38 38); color:#fff; font-size:.6875rem; font-weight:700; line-height:1; box-shadow:0 0 0 2px var(--bg)}
+  .mshell .stack-nav{display:none !important}
+}
+@media (max-width: 767px){
+  .mshell .mtop:has(.mbell ~ .micon ~ .micon){gap:6px}
+  .mshell .mtop:has(.mbell ~ .micon ~ .micon) .mtop-title{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; hyphens:manual}
+  body[data-page=docs] .mshell .docs-stack-grid .stack-card{
+    inset:8px 20px 16px 8px !important; translate:calc(var(--i, 0) * 6px) calc(var(--i, 0) * -2px); rotate:calc(var(--i, 0) * 2.5deg);
+    scale:calc(1 - var(--i, 0) * .035); transform-origin:50% 100%; box-shadow:0 5px 14px rgb(20 40 70 / 10%); background:var(--panel);
+  }
+  body[data-page=docs] .mshell .docs-stack-grid .stack-card > *{opacity:calc(1 - var(--i, 0) * 2)}
+  :root[data-theme=dark] body[data-page=docs] .mshell .docs-stack-grid .stack-card{box-shadow:0 5px 14px rgb(0 0 0 / 35%)}
+}
+@media (max-width: 767px){
+  .pf{padding:0 2px 6px}
+  .pf-h{margin:18px 14px 6px; font-size:0.8125rem; font-weight:600; color:var(--ink-faint)}
+  .pf-gl{border-radius:22px; background:var(--panel); overflow:hidden}
+  .pf-r{display:flex; align-items:center; gap:12px; width:100%; min-height:48px; padding:8px 14px; position:relative; border:0; background:none; font:inherit; font-size:.9375rem; color:var(--ink); text-align:left}
+  .pf-r + .pf-r::before{content:""; position:absolute; top:0; left:14px; right:0; height:.5px; background:var(--line)}
+  button.pf-r{cursor:pointer}
+  button.pf-r:active{background:color-mix(in srgb, var(--ink) 8%, transparent)}
+  .pf-col{flex-direction:column; align-items:stretch; gap:6px}
+  .pf-cap{font-size:.8125rem; color:var(--ink-faint)}
+  .pf-l{flex:1; min-width:0}
+  .pf-v{color:var(--ink-faint); font-size:0.9375rem; font-variant-numeric:tabular-nums}
+  .pf-me{min-height:76px}
+  .pf-me .mprof-ava{width:52px; height:52px; font-size:1.0625rem; flex:none}
+  .pf-who{min-width:0; flex:1}
+  .pf-who .mprofile-name{font-size:1.0625rem !important; letter-spacing:0 !important; line-height:1.25; font-weight:600; white-space:normal; overflow-wrap:anywhere}
+  .pf-who .mprof-roles{display:flex; flex-direction:row; flex-wrap:wrap; justify-content:flex-start; gap:5px; margin-top:6px}
+  .pf-lang > *{flex:1; min-width:0; margin:0 !important; padding:0 !important; background:none !important; border:0 !important}
+  .pf-seg{display:flex; padding:3px; border-radius:12px; background:var(--line-soft)}
+  .pf-seg button{flex:1; min-height:34px; border:0; background:none; border-radius:8px; font:inherit; font-size:.8125rem; font-weight:600; color:var(--ink-dim); cursor:pointer}
+  .pf-seg button.on{background:var(--panel); color:var(--ink); box-shadow:0 1px 3px rgb(0 0 0 / 14%)}
+  .pf-sel{-webkit-appearance:none; appearance:none; border:0; outline:0; background:none; font:inherit; color:var(--ink-faint); text-align-last:right; direction:rtl; max-width:55%}
+  .pf-sel option{direction:ltr}
+  .pf-sw{flex:none; width:51px; height:31px; border-radius:999px; background:var(--line); position:relative; transition:background 200ms var(--ease-out)}
+  .pf-sw::after{content:""; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; box-shadow:0 2px 5px rgb(0 0 0 / 25%); transition:transform 200ms var(--ease-out)}
+  [aria-checked=true] > .pf-sw{background:rgb(22 128 58)}
+  [aria-checked=true] > .pf-sw::after{transform:translateX(20px)}
+  .pf-outbox{margin-top:14px}
+  .pf-out{justify-content:center; color:var(--danger); font-weight:600}
+  @media (prefers-reduced-motion:reduce){.pf-sw, .pf-sw::after{transition:none}}
+}
+@media (max-width: 767px){
+  .mshell::before{
+    background:radial-gradient(46vw 30vh at 4% 6%, color-mix(in srgb, var(--app-tint-a) 45%, transparent), transparent 66%),
+      radial-gradient(40vw 26vh at 96% 14%, color-mix(in srgb, var(--app-tint-c) 40%, transparent), transparent 68%),
+      radial-gradient(52vw 34vh at 60% 98%, var(--app-tint-b), transparent 70%);
+  }
+  .mtop-mini{background:color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px)}
+}
+@media (min-width:600px) and (max-width:767px){
+  .mshell.mshell-fold{--fold-w:clamp(230px, 38vw, 300px); padding-left:var(--fold-w)}
+  .mshell.mshell-fold .bnav{left:calc(var(--fold-w) + 10px) !important; right:10px !important; width:auto !important; max-width:none !important; transform:none !important}
+  .mshell .fold-list{position:fixed; z-index:6; left:0; top:0; bottom:0; width:var(--fold-w); overflow-y:auto; overscroll-behavior:contain;
+    padding:calc(env(safe-area-inset-top, 0px) + 12px) 8px calc(env(safe-area-inset-bottom, 0px) + 16px);
+    background:color-mix(in srgb, var(--bg) 70%, var(--panel)); border-right:1px solid var(--line)}
+  .mshell .fold-head{font-size:1.375rem; font-weight:700; color:var(--ink); padding:6px 6px 10px}
+  .mshell .fold-it{display:grid; gap:2px; width:100%; text-align:left; margin:0 0 6px; padding:9px 10px; border-radius:22px;
+    border:1px solid transparent; background:var(--panel); color:var(--ink); font:inherit; cursor:pointer}
+  .mshell .fold-it b{font-size:0.9375rem; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mshell .fold-it span{font-size:0.8125rem; color:var(--ink-muted, var(--muted)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mshell .fold-it i{font-style:normal; font-size:.6875rem; justify-self:start; padding:1px 8px; border-radius:99px; background:var(--surface-5, #eef2f6); color:var(--ink-muted, var(--muted))}
+  .mshell .fold-it i[data-tone=violet]{background:color-mix(in srgb, var(--violet-600, #7b4fc4) 14%, transparent); color:var(--violet-600, #7b4fc4)}
+  .mshell .fold-it i[data-tone=amber]{background:color-mix(in srgb, var(--tone-amber) 16%, transparent); color:var(--tone-amber)}
+  .mshell .fold-it i[data-tone=blue]{background:color-mix(in srgb, var(--tone-blue) 14%, transparent); color:var(--tone-blue)}
+  .mshell .fold-it i[data-tone=green], .mshell .fold-it i[data-tone=teal]{background:color-mix(in srgb, var(--tone-teal) 16%, transparent); color:var(--tone-teal)}
+  .mshell .fold-it.on{border-color:var(--accent, var(--tone-blue)); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent, var(--tone-blue)) 18%, transparent)}
+}
+@media (max-width:767px){
+  .cmdk-phone .cmdk-here{display:inline-flex; align-items:center; gap:4px}
+  .cmdk-phone .cmdk-x{font-style:normal; font-weight:700; opacity:.65; font-size:1.05em; line-height:1}
+  .cmdk-phone .cmdk-mark{background:color-mix(in srgb, var(--tone-amber) 28%, transparent); color:inherit; border-radius:3px; padding:0 1px}
+}
+@media (max-width:767px){
+  .mshell .ps-top .ps-right{display:flex; align-items:center; gap:8px}
+  .mshell .ps-top .ps-search{width:44px; padding:0; display:grid; place-items:center}
+}
+@media (max-width:767px){
+  .cmdk-phone .cmdk-here{max-width:46%; min-width:0; flex:0 1 auto}
+  .cmdk-phone .cmdk-here-t{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
+}
+@media (max-width:767px){
+  .mshell .dtbl-pg{gap:3px;min-width:0;justify-content:flex-end}
+  .mshell .dtbl-pg-controls{display:flex;align-items:center;gap:inherit;max-width:100%}
+  .mshell .dtbl-pg-size{flex:none}
+  .mshell .dtbl-pg-gap{padding:0}
+  .mshell .dtbl-pg .btn{min-width:30px; min-height:30px; padding:2px 6px; font-size:.8125rem}
+  body[data-page] .mshell .dtbl-pg .btn.dtbl-pg-num{min-width:30px;padding-inline:4px}
+  .mshell .dtbl-pg-of,.mshell .dtbl-pg-size{font-size:0.8125rem}
+}
+@media (max-width:350px){
+  .mshell .dtbl-pg-controls{gap:2px}
+  .mshell .dtbl-pg-size{gap:4px;margin-left:0}
+}
+.mshell .phf{display:flex; flex-direction:column; min-width:0}
+.mshell .phf-segs{display:flex; gap:8px; margin:0 -16px 10px; padding:0 16px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch}
+.mshell .phf-segs::-webkit-scrollbar{display:none}
+.mshell .phf-segs button{flex:none; min-height:36px; padding:0 15px; border:0; border-radius:999px; font:inherit; font-size:.9375rem; font-weight:600; color:var(--ink); background:var(--mg-fill-strong, var(--surface-5)); cursor:pointer}
+.mshell .phf-segs button.on{color:var(--panel); background:var(--ink)}
+.mshell .phf-search{display:flex; align-items:center; gap:8px; min-height:44px; margin-bottom:6px; padding:0 12px; border-radius:12px; color:var(--ink-faint); background:color-mix(in srgb, var(--ink) 9%, transparent)}
+.mshell .phf-search input{flex:1; min-width:0; min-height:44px; border:0; background:none; font:inherit; font-size:1.0625rem; color:var(--ink); outline:0}
+.mshell .phf-day{margin:16px 14px 7px; font-size:.8125rem; font-weight:700; letter-spacing:.02em; text-transform:uppercase; color:var(--ink-faint)}
+.mshell .phf-grp{border-radius:22px; background:var(--panel); overflow:hidden}
+.mshell .phf-ev{position:relative; display:flex; gap:12px; padding:12px 16px}
+.mshell .phf-ev+.phf-ev::before{content:""; position:absolute; top:0; left:62px; right:0; height:.5px; background:var(--line)}
+.mshell .phf-av{--c:var(--tone-blue); flex:none; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:.8125rem; font-weight:700; color:#fff; background:var(--c)}
+.mshell :is(.phf-av, .phf-st)[data-tone=blue]{--c:var(--tone-blue)}
+.mshell :is(.phf-av, .phf-st)[data-tone=violet]{--c:var(--violet-600)}
+.mshell :is(.phf-av, .phf-st)[data-tone=teal]{--c:var(--tone-teal)}
+.mshell :is(.phf-av, .phf-st)[data-tone=amber]{--c:var(--tone-amber)}
+.mshell :is(.phf-av, .phf-st)[data-tone=green]{--c:var(--green-700)}
+.mshell :is(.phf-av, .phf-st)[data-tone=slate]{--c:var(--tone-slate)}
+.mshell :is(.phf-av, .phf-st)[data-tone=rose]{--c:var(--danger)}
+.mshell .phf-tx{flex:1; min-width:0; display:flex; flex-direction:column; gap:3px}
+.mshell .phf-top{display:flex; align-items:baseline; gap:8px}
+.mshell .phf-top b{flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:1rem; font-weight:600}
+.mshell .phf-top time{flex:none; font-size:.875rem; color:var(--ink-faint); font-variant-numeric:tabular-nums}
+.mshell .phf-k{font-size:.8125rem; color:var(--ink-faint); overflow-wrap:anywhere}
+.mshell .phf-line{font-size:.9375rem; line-height:1.4; color:var(--ink); overflow-wrap:anywhere}
+.mshell .phf-line b{font-weight:600}
+.mshell .phf-line s{color:var(--ink-faint)}
+.mshell .phf-line.alarm b{color:var(--danger)}
+.mshell .phf-arr{margin:0 6px; color:var(--ink-faint)}
+.mshell .phf-st{--c:var(--tone-blue); display:inline-flex; align-items:center; min-height:24px; padding:0 9px; border-radius:999px; font-size:.8125rem; font-weight:600; color:var(--c); background:color-mix(in srgb, var(--c) 16%, transparent)}
+.mshell .phf-note{margin-top:2px; font-size:.8125rem; line-height:1.4; color:var(--ink-faint)}
+.mshell .phf-ev.ret .phf-note{color:var(--danger)}
+.mshell .phf-empty{display:flex; flex-direction:column; align-items:center; gap:10px; padding:36px 20px; text-align:center; color:var(--ink-faint)}
+.mshell .phf-btn{min-height:44px; padding:0 18px; border:0; border-radius:999px; font:inherit; font-weight:600; color:var(--blue-600); background:var(--mg-fill-strong, var(--surface-5)); cursor:pointer}
+.mshell .phf-more{align-self:center; margin-top:14px}
+@media (max-width:767px){
+  :root, :root[data-theme=dark]{
+    --dur-spring-sheet:300ms; --dur-spring-ui:290ms; --dur-exit:185ms; --dur-calm:85ms;
+    --scrim-blur:blur(3px); --scrim:rgba(6,17,38,.39);
+  }
+  :root[data-theme=dark]{--scrim:rgba(3,8,14,.48)}
+  .mshell .msheet-back, .mshell :is(#docs-filters,#registry-filters,#photos-filters),
+  body .modal-back:has(.modal-sheet),body:has(.mshell) .modal-back:has(.dfe-modal,.cod-edit-sheet,.pel){
+    background:var(--scrim); -webkit-backdrop-filter:var(--scrim-blur); backdrop-filter:var(--scrim-blur);
+  }
+  :root[data-glass=solid] .mshell, :root[data-glass=solid] body:has(.mshell){--scrim-blur:none}
+  .mshell .msheet-back .msheet, body .modal-back .modal.modal-sheet{
+    background:var(--panel); -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+  .mshell .pc-hero2 .pc-title{
+    display:block; white-space:normal; text-wrap:balance;
+    overflow-wrap:anywhere; font-size:clamp(1.4rem,6.8vw,1.8rem); line-height:1.15; letter-spacing:-.03em;
+  }
+  .modal-sheet :is(.pp-where-head,.pflow-head){touch-action:none}
+  .mshell .pc-hero2 .pc-idrow{gap:5px}
+  .mshell .pc-alert[data-pc-missing]{min-height:52px; padding:9px 13px; margin-top:0; border-radius:17px; gap:10px; background:var(--amber-50); color:var(--amber-700)}
+  .mshell .pc-alert[data-pc-missing] .pc-alert-tx{flex-direction:column; align-items:flex-start; gap:3px}
+  .mshell .pc-alert[data-pc-missing] small{color:inherit; font-size:.84rem; white-space:normal; overflow-wrap:anywhere}
+  .mshell .ps-r .ps-sq.ps-ico{
+    background:linear-gradient(165deg,rgba(255,255,255,.23),transparent 64%),var(--c);
+    width:36px; height:36px; border-radius:11px; box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+  }
+  .mshell .ps-r .ps-ico svg{width:20px; height:20px}
+  .mshell .pf-preview{
+    width:100%; display:flex; align-items:center; justify-content:space-between; position:relative;
+    border-radius:16px; padding:9px 12px; overflow:hidden; isolation:isolate;
+    background:linear-gradient(115deg,var(--accent),var(--surface-5) 46%,var(--tone-amber));
+  }
+  .pf-preview::before{content:''; position:absolute; inset:5px; z-index:-1; border-radius:13px;
+    background:var(--mg-fill); -webkit-backdrop-filter:var(--mg-blur); backdrop-filter:var(--mg-blur)}
+  .pf-preview span,.pf-preview b{font-size:.85rem; color:var(--mg-ink); padding:6px}
+  .mshell .pf-seg button{min-height:44px}
+  @media (prefers-reduced-transparency:reduce){
+    :root,:root[data-theme],:root[data-theme][data-glass]{--scrim-blur:none; --mg-blur:none; --mg-fill:var(--panel)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    :root,:root[data-theme]{--dur-spring-sheet:85ms; --dur-spring-ui:85ms; --dur-exit:85ms}
+  }
+}
+@media (max-width:767px){
+  body[data-page=inbox] .mshell .ibx-cgroup .ibx-ghead{
+    display:grid; grid-template-columns:44px minmax(0,1fr) auto 44px; grid-template-rows:auto auto;
+    gap:2px 4px; padding:10px 6px;
+  }
+  .mshell .ibx-cgroup .ibx-gtoggle{grid-column:1; grid-row:1/3; width:44px; height:44px}
+  .mshell .ibx-cgroup .ibx-gread{grid-column:4; grid-row:1/3; width:44px; height:44px}
+  body[data-page=inbox] .mshell .ibx-cgroup .ibx-ghead .ibx-gtitle{grid-column:2; grid-row:1/3; align-items:flex-start}
+  body[data-page=inbox] .mshell .ibx-cgroup .ibx-ghead .ibx-eni{max-width:100%; font-size:.81rem; letter-spacing:-.03em; white-space:normal; overflow-wrap:anywhere}
+  body[data-page=inbox] .mshell .ibx-cgroup .ibx-ghead .ibx-addr{max-width:100%; white-space:normal; overflow-wrap:anywhere}
+  .mshell .ibx-cgroup .ibx-gbadge{grid-column:3; grid-row:1; justify-self:end}
+  .mshell .ibx-cgroup .ibx-gmeta{grid-column:3; grid-row:2; justify-self:end}
+  .mshell .ibx-cgroup .ibx-gcont{grid-column:2/-1; grid-row:3}
+  body .modal-back .modal.pp-where-sheet{background:var(--panel) !important}
+  .pp-where-sheet .pp-where-it .pp-where-tx b{white-space:normal; overflow-wrap:anywhere}
+}
+@media (max-height:680px) and (max-width:767px){
+  .mshell .pp-body .pp-placeholder{padding:12px; gap:4px}
+  .mshell .pp-body .pp-placeholder svg{display:none}
+  .mshell .pp-head .pp-pill.pp-view-item{min-height:44px; padding:5px 12px}
+}

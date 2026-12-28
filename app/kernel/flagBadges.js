@@ -52,6 +52,8 @@ export function flagBadgesHTML(flags) {
   if (!on.length) return '';
 
   return `<span class="flag-badges" title="${esc(on.map((f) => f.title).join(', '))}">${on
-    .map((f) => `<span class="reg-badge ${f.cls}" title="${esc(f.title)}">${f.icon}</span>`)
+    .map((f) => (f.icon === 'ML'
+      ? `<span class="ml-pill ${f.key === 'ml' ? 'closed' : 'pend'}" title="${esc(f.title)}"><span class="ml-pill-text">ML${f.key === 'ml' ? ' ✓' : ''}</span></span>`
+      : `<span class="reg-badge ${f.cls}" title="${esc(f.title)}">${f.icon}</span>`))
     .join('')}</span>`;
 }

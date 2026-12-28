@@ -1,3 +1,4 @@
+import { dateFieldHTML } from '../../../kit/kernel/dateField.js';
 import { esc } from '../../../kernel/dom.js';
 import { roleLabel } from '../../../kernel/session.js';
 import { fieldLabel } from './fieldLabels.js';
@@ -63,8 +64,8 @@ function filterPanelHTML(ctx, allRows, objects) {
       ${msFilterHTML('Сотрудник', 'auditPersonOpen', ui.auditPersonOpen, personOptions, ui.auditPersonFilter || [], 'audit-person-opt')}
       ${msFilterHTML('Объект', 'auditObjectOpen', ui.auditObjectOpen, objectOptions, ui.auditObjectFilter || [], 'audit-object-opt')}
       ${msFilterHTML('Тип действия', 'auditActionOpen', ui.auditActionOpen, actionOptions, ui.auditActionFilter || [], 'audit-action-opt')}
-      <div class="field audit-filter-field"><label>С даты</label><input class="input" type="date" data-audit-date-from value="${esc(ui.auditDateFrom || '')}"></div>
-      <div class="field audit-filter-field"><label>По дату</label><input class="input" type="date" data-audit-date-to value="${esc(ui.auditDateTo || '')}"></div>
+      <div class="field audit-filter-field"><label>С даты</label>${dateFieldHTML({ value: ui.auditDateFrom || '', attrs: 'data-audit-date-from', calendar: true })}</div>
+      <div class="field audit-filter-field"><label>По дату</label>${dateFieldHTML({ value: ui.auditDateTo || '', attrs: 'data-audit-date-to', calendar: true })}</div>
       <div class="field audit-filter-search"><label>Поиск</label><input class="input" data-audit-search placeholder="Параметр или значение" value="${esc(ui.auditSearchText || '')}"></div>
     </div>
   </div>`;

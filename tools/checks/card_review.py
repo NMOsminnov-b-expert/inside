@@ -18,7 +18,7 @@ STATUS = "async ([t, oc]) => { const R = await import('./app/kernel/registry.js'
 
 
 def head_tabs(pg):
-    return pg.eval_on_selector_all('.oc-head-tabs [data-tab]', 'els => els.map((e) => e.dataset.tab)')
+    return pg.eval_on_selector_all('[data-oc-head] .tabs [data-tab]', 'els => els.map((e) => e.dataset.tab)')
 
 
 def has_review(pg):

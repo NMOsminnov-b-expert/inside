@@ -6,20 +6,8 @@ import { flowOf } from './status/flow.js';
 
 // Шапка карточки объекта оценки — одна на все типы ОЦ.
 //
-// Г-образный блок (макет пользователя 21.09.2026, канва «Шапка ОЦ: Г-образный
-// блок»): сверху сводка записи с действиями, снизу слева вкладки, а свободный
-// угол справа от них занимает шкала статусов (kernel/status/flow.view.js).
-// Раньше это были три блока друг под другом, и до содержимого карточки уходило
-// полэкрана. Статус отдельной плашкой среди действий больше не показывается:
-// его несёт шкала — и в развёрнутом, и в свёрнутом виде.
-//
-// Сделана в ядре по решению пользователя 21.09.2026 («шапку тоже распространи,
-// без неё режимы ломаются»): режим раскрытия просмотрщика сжимает именно эту
-// шапку и уводит её вправо, и типам ОЦ со старой шапкой раскрытие было некуда
-// применить. До этого шапка жила в модуле «гражданское здание».
-//
-// data-oc-head: шапка закреплена при прокрутке (kernel/stickyHead.js); шкала
-// при этом сжимается в одну строку.
+// Разметка — E-state: плашка со сводкой и действиями, под ней вкладки и шкала статусов.
+// data-oc-head: шапка закреплена при прокрутке (kernel/stickyHead.js).
 //
 // Разное у типов ОЦ передаётся параметрами:
 //   meta    — поля сводки, [{ label, value, wide, title }]; title — подсказка
@@ -39,38 +27,17 @@ const hm = (f) => `<div class="hm ${f.wide ? 'hm-wide' : ''}"><span class="lbl">
 export function ocHeadHTML(ctx, { meta = [], flags = [], menu = '', actions = null, tabs = [] } = {}) {
   const rec = ctx.rec;
 
-  const tab = (t) => `<button class="tab ${ctx.tab === t.key ? 'active' : ''}" role="tab"
-    aria-selected="${ctx.tab === t.key}" data-tab="${esc(t.key)}">${esc(t.label)}</button>`;
-
-  return `<div class="oc-head" data-oc-head>
-    <div class="oc-head-bg" aria-hidden="true">
-      <span class="oc-bg-top"></span><span class="oc-bg-tabs"></span><span class="oc-bg-corner"></span>
-    </div>
-
-    <div class="oc-head-top card-pad">
-      <div class="head-meta">
-        <span class="pill pill-cat">${esc(rec.category)}</span>
-        ${meta.map(hm).join('')}
-        ${flagBadgesHTML(flags)}
-
-        <span class="head-actions">
-          ${tabs.some((t) => t.key === INSPECTION_TAB.key) ? '' : inspectionHeadActionsHTML(ctx.manifest.id, rec)}
-          ${menu ? `<div class="dd" id="ddAddOi">
-            <button class="btn btn-primary" data-dd-toggle>+ Добавить ОИ ▾</button>
-            <div class="dd-menu">${menu}</div>
-          </div>` : ''}
-
-          ${actions !== null ? actions : `<button class="btn btn-ghost" id="btnEditOc">Редактировать</button>
-          <button class="btn btn-danger" id="btnDelOc">Удалить</button>`}
-        </span>
-      </div>
-    </div>
-
-    <div class="oc-head-tabs" role="tablist" aria-label="Разделы объекта оценки">
-      ${tabs.map(tab).join('')}
-    </div>
-    <div class="oc-head-status">${statusFlowHTML(rec, ctx.ui, inspectionStepNote(ctx.manifest.id, rec), ctx.manifest.id, flowOf(ctx.manifest))}</div>
-  </div>`;
+  const tab = (t) => `<button type="button" class="tab ${ctx.tab === t.key ? 'active' : ''}" role="tab" aria-selected="${ctx.tab === t.key}" data-tab="${esc(t.key)}">${esc(t.label)}</button>`;
+  return `<div class="oc-pin" data-oc-head><div class="card card-pad t-blue plate" data-edge="blue"><div class="head-meta">
+      <span class="pill pill-cat">${esc(rec.category)}</span>
+      ${meta.map(hm).join('')}${flagBadgesHTML(flags)}
+      <span class="head-actions">
+        ${tabs.some((x) => x.key === INSPECTION_TAB.key) ? '' : inspectionHeadActionsHTML(ctx.manifest.id, rec)}
+        ${menu ? `<div class="dd" id="ddAddOi"><button type="button" class="btn btn-ghost" data-dd-toggle>+ Добавить ОИ ▾</button><div class="dd-menu">${menu}</div></div>` : ''}
+        ${actions !== null ? actions : `<button type="button" class="btn btn-primary" id="btnEditOc">Редактировать</button>
+        <button type="button" class="btn btn-danger" id="btnDelOc">Удалить</button>`}
+      </span></div></div>
+    <div class="card-nav plate-row plate-row-end oc-pin-nav"><div class="tabs plate-hang" role="tablist" aria-label="Разделы объекта оценки">${tabs.map(tab).join('')}</div>${statusFlowHTML(rec, ctx.ui, inspectionStepNote(ctx.manifest.id, rec), ctx.manifest.id, flowOf(ctx.manifest))}</div></div>`;
 }
 
 // Вкладки карточки ОЦ одинаковы у всех типов: общие данные, фото, результаты

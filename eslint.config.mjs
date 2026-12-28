@@ -19,6 +19,7 @@ export default [
       'node_modules/**',
       // Вендорный PDF.js — чужой минифицированный код, его не правим.
       'app/vendor/**',
+      'app/system/vendor/**',
       'docs/**',
       'tools/visual-parity/out/**',
       '.claude/**',

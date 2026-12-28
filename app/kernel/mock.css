@@ -1,0 +1,10 @@
+/* Стили макета — нижний слой: правила набора (app/kit/kit.css) всегда главнее. */
+@layer base, mock, dark;
+@import url('../kernel/tokens.css') layer(mock);
+@import url('../kernel/motion.css') layer(mock);
+@import url('../shell/shell.css') layer(mock);
+@import url('../kernel/cards.css') layer(mock);
+@import url('../kernel/ocParts.css') layer(mock);
+@import url('../kernel/viewer.css') layer(mock);
+@import url('../kernel/contacts.css') layer(mock);
+@import url('./new-style-dark.css') layer(dark);

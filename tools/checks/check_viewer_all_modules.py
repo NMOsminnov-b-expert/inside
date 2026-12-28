@@ -64,6 +64,7 @@ def run(t):
 
         # --- режим раскрытия и свёрнутое меню ---------------------------------------
         if pg.locator('[data-vdock]').count():
+            pg.locator('.viewer [data-vmore]').first.click()
             pg.locator('[data-vdock]').first.click()
             t.wait_until("() => document.body.classList.contains('viewer-dock')")
             pg.click('[data-sidebar-toggle]')
@@ -74,6 +75,7 @@ def run(t):
             t.ck(ok, '%s: колонка раскрытия не поехала за свёрнутым меню: viewer/main %s' % (name, pg.evaluate(LEFT)))
             pg.click('[data-sidebar-toggle]')
             t.wait_until("() => !document.getElementById('appSidebar').classList.contains('collapsed')")
+            pg.locator('.viewer [data-vmore]').first.click()
             pg.locator('[data-vdock]').first.click()
             t.wait_until("() => !document.body.classList.contains('viewer-dock')")
         else:
@@ -87,6 +89,7 @@ def run(t):
             t.wait_for('.vattach-row')
             pg.click('[data-att-ok]')
         t.wait_for('.vstage canvas.ready', timeout=15000)
+        pg.locator('.viewer [data-vmore]').first.click()  # редкие действия — в меню «⋯» панели
         with pg.context.expect_page() as pi:
             pg.locator('[data-vpopout]').first.click()
         pop = pi.value

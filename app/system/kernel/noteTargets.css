@@ -1,0 +1,46 @@
+
+.note-target-add{display:inline-flex;align-items:center;justify-content:center;gap:3px;flex:none;align-self:center;
+  border:1px solid transparent;border-radius:var(--r-mini);padding:3px;background:transparent;color:var(--ink-faint);
+  cursor:pointer;line-height:1;min-width:24px;min-height:24px;margin-left:5px}
+.note-target-add:hover,.note-target-add:focus-visible,.note-target-add.has-notes{color:var(--notes-tab);background:var(--amber-50);border-color:var(--amber-100)}
+.note-target-add span{font-size:var(--t-micro)}
+.note-target-add:disabled{opacity:.5;cursor:wait}
+.note-target-link{position:relative;display:inline-flex;align-items:center;gap:4px;flex:0 1 auto;min-width:min(100%,140px);max-width:100%;
+  padding:0 4px;margin-left:-4px;border:0;border-radius:var(--r-mini);background:transparent;color:var(--blue-700);
+  font:inherit;font-size:var(--t-micro);line-height:1.35;text-align:left;cursor:pointer}
+.note-target-link>svg{flex:none;opacity:.75}
+.note-target-path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-target-link:hover,.note-target-link:focus-visible{background:var(--amber-50);color:var(--amber-700)}
+body [data-module] .note-target-selected,body .note-row.note-target-selected{border-color:var(--notes-tab);background:var(--amber-50)}
+.note-target-active{position:relative;outline:1.5px solid var(--notes-tab);outline-offset:4px;border-radius:var(--r-control);scroll-margin-block:120px}
+.note-target-active::after{content:'';position:absolute;inset:-5px;pointer-events:none;border-radius:inherit;border:2px solid var(--notes-tab);opacity:0;z-index:9}
+.note-target-pulse::after{animation:noteTargetPulse 1.2s ease-out 2}
+@keyframes noteTargetPulse{0%{opacity:.1;box-shadow:0 0 0 0 transparent}35%{opacity:1;box-shadow:0 0 0 5px var(--notes-tab-shadow)}100%{opacity:0;box-shadow:0 0 0 10px transparent}}
+@media(prefers-reduced-motion:reduce){.note-target-pulse::after{animation:none}}
+@media(pointer:coarse) and (max-width:767px){.note-target-add{min-width:36px;min-height:36px}.note-target-link::after{content:"";position:absolute;inset:-12px 0}}
+body .field > label:has(> .note-target-add),
+body .field > .lbl:has(> .note-target-add){display:flex;align-items:center!important;gap:5px}
+.field > label > .note-target-add,
+.field > .lbl > .note-target-add{margin-left:0;vertical-align:middle}
+.note-target-add > svg{display:block;flex-shrink:0}
+body .field.field > label:has(> .note-target-add),
+body .field.field > .lbl:has(> .note-target-add){flex-wrap:nowrap;min-width:0;max-width:100%;overflow-wrap:normal}
+.note-label-text{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field > label > .note-target-add,.field > .lbl > .note-target-add{flex:none}
+.note-anchor{position:absolute;top:4px;right:4px;z-index:25;display:flex}
+.note-anchor > .note-target-add{margin:0;background:var(--glass-pop);border-color:var(--glass-border);color:var(--ink-soft);
+  -webkit-backdrop-filter:var(--pop-blur);backdrop-filter:var(--pop-blur)}
+.note-anchor > .note-target-add:hover,.note-anchor > .note-target-add:focus-visible,
+.note-anchor > .note-target-add.has-notes{color:var(--notes-tab);background:var(--amber-50);border-color:var(--notes-tab)}
+body .stack-tile.note-target-active,body .up-item.note-target-active{outline:none;border-color:var(--notes-tab);
+  box-shadow:0 0 0 2px var(--notes-tab)}
+body .up-item.note-target-active{border-radius:var(--r-control)}
+.stack-tile.note-target-active::after,.up-item.note-target-active::after{content:none}
+.stack-tile.note-target-pulse,.up-item.note-target-pulse{animation:noteTilePulse 1.2s ease-out 2}
+@keyframes noteTilePulse{0%{box-shadow:0 0 0 2px var(--notes-tab),0 0 0 2px transparent}
+  35%{box-shadow:0 0 0 2px var(--notes-tab),0 0 0 7px var(--notes-tab-shadow)}
+  100%{box-shadow:0 0 0 2px var(--notes-tab),0 0 0 12px transparent}}
+@media(prefers-reduced-motion:reduce){.stack-tile.note-target-pulse,.up-item.note-target-pulse{animation:none}}
+.card-head > [data-note-anchor]{display:flex;align-items:center}
+.card-head > [data-note-anchor]:empty{display:none}
+.card-head > [data-note-anchor] > .note-target-add{margin-left:0}

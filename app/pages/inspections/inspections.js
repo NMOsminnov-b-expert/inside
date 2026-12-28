@@ -995,7 +995,7 @@ export function mountInspections(host) {
   // Оглавление карточки — ссылки на блоки, а не вкладки: щелчок прокручивает к блоку.
   const jumpsHTML = (attr, cur, items) => `<nav class="ip-jumps" data-glide="${attr}" aria-label="Разделы карточки">${items.map(([k, label]) =>
     `<button type="button" class="ip-jump-b ${cur === k ? 'on' : ''}" ${attr}="${k}" aria-current="${cur === k}">${esc(label)}</button>`).join('')}</nav>`;
-  const tile = (label, value, cls = '', hint = '') => `<div class="ip-tile ${cls}" ${hint ? `title="${esc(hint)}"` : ''}><span>${label}</span><b>${value}</b></div>`;
+  const tile = (label, value, cls = '', hint = '') => `<div class="ip-tile ins-tile ${cls}" ${hint ? `title="${esc(hint)}"` : ''}><span>${label}</span><b>${value}</b></div>`;
 
   // Назначения осмотрщика — действующие и законченные за 30 дней; щелчок —
   // подробности справа.
@@ -1216,7 +1216,7 @@ export function mountInspections(host) {
     // На «Маршруте» счётчики и «Назначить объекты» не повторяются: они в списке слева и в карточке (пользователь
     // 24.11.2026: «идет дублирование»); управление днём — сразу под шапкой («панели ниже перенести наверх»).
     ? ''
-    : `<div class="ip-tiles ip-tiles-head">${tile('В работе', me.live)}${tile('Просрочено', me.late, me.late ? 'warn' : '')}
+    : `<div class="ip-tiles ip-tiles-head ins-tiles">${tile('В работе', me.live)}${tile('Просрочено', me.late, me.late ? 'warn' : '')}
           ${tile('Свободно', `${me.free} дн.`, '', 'Рабочих дней без плановых осмотров из ближайших 10')}${tile('За 30 дн.', me.done, '', 'Объектов с законченным осмотром')}</div>
         <div class="ip-head-act">
           <button class="btn btn-primary" data-ip-assign-to="${esc(me.name)}">Назначить объекты</button>
@@ -2262,7 +2262,7 @@ export function mountInspections(host) {
     return `<section class="ip-work ip-card" aria-label="Все осмотрщики">
       <header class="ip-card-head">
         <div class="ip-card-title"><h1>Все осмотрщики</h1><p class="ip-card-contacts">${list.length} · ${esc(view.region ? zoneLabel(view.region) : 'все области')}</p></div>
-        <div class="ip-tiles ip-tiles-head">${tile('В работе', sum('live'))}${tile('Просрочено', sum('late'), sum('late') ? 'warn' : '')}
+        <div class="ip-tiles ip-tiles-head ins-tiles">${tile('В работе', sum('live'))}${tile('Просрочено', sum('late'), sum('late') ? 'warn' : '')}
           ${tile('Свободных дней', sum('free'), '', 'Сумма рабочих дней без плановых осмотров из ближайших 10')}${tile('За 30 дн.', sum('done'))}</div>
         <div class="ip-seg ip-allview" data-glide="allview" role="group" aria-label="Вид">${ALL_GROUPS.map(([k, l, ks]) => `<button type="button" data-ip-atab="${ks[0]}" aria-pressed="${g[0] === k}">${l}</button>`).join('')}</div>
       </header>
@@ -2808,12 +2808,14 @@ export function mountInspections(host) {
     const bar = document.querySelector('.topbar');
     if (!t || !bar) return;
     const r = bar.getBoundingClientRect();
-    // От левого края полосы до меню пользователя; по высоте — по середине полосы.
-    const user = bar.querySelector('#userMenu');
+    // От левого края полосы до кнопок справа (чаты, входящие, профиль); по высоте — по середине полосы.
+    const user = bar.querySelector('.top-actions') || bar.querySelector('#userMenu');
     const from = r.left + 12;
     const to = (user ? user.getBoundingClientRect().left : r.right) - 12;
     t.style.left = `${from}px`;
     t.style.width = `${Math.max(320, to - from)}px`;
+    // Подложка полосы — под режимами (inspections.css): до правого края полосы, за кнопки справа.
+    t.style.setProperty('--bar-rest', `${r.right - from - Math.max(320, to - from)}px`);
     t.style.top = `${r.top + (r.height - t.offsetHeight) / 2}px`;
   }
   const onResize = () => { placeTop(); fitSceneTop(); };
@@ -2995,7 +2997,7 @@ export function mountInspections(host) {
       <header class="ip-card-head">
         <div class="ip-card-title"><h1>${esc(cadKindLabel(r.kind))} № ${r.no}</h1>
           <p class="ip-card-contacts">${esc(r.person)} · создан ${esc(fmtDate(r.at))}${r.by ? `, ${esc(r.by)}` : ''}${r.due ? ` · срок <b class="${r.due < todayD && t.wait ? 'ip-late' : ''}">${esc(fmtDate(r.due))}</b>` : ''}${r.note ? ` · ${esc(r.note)}` : ''}${cadBranch(r.branch) ? ` · ${esc(cadBranch(r.branch).name)}` : ''}</p></div>
-        <div class="ip-tiles ip-tiles-head">${tile('Получено', `${t.got} из ${t.total}`)}${tile('Нет в кадастре', t.none, t.none ? 'warn' : '')}${tile('Отказ', t.refused, t.refused ? 'warn' : '')}${tile('Ждёт', t.wait)}</div>
+        <div class="ip-tiles ip-tiles-head ins-tiles">${tile('Получено', `${t.got} из ${t.total}`)}${tile('Нет в кадастре', t.none, t.none ? 'warn' : '')}${tile('Отказ', t.refused, t.refused ? 'warn' : '')}${tile('Ждёт', t.wait)}</div>
         <div class="ip-head-act">
           ${r.closedAt ? `<button class="btn btn-ghost btn-sm" data-ip-cad-reopen="${esc(r.id)}">Открыть снова</button>`
             : `<button class="btn btn-ghost btn-sm" data-ip-cad-edit="${esc(r.id)}">Изменить</button>
@@ -3163,7 +3165,7 @@ export function mountInspections(host) {
     // все четыре: требует действия, сроки, люди сегодня, уведомления), справа — список выбранного порциями, как в
     // «Журнале»; запросы ЦОД и переносы — с формой в строке.
     // Отметки отчётов дня: У — утренний, В — вечерний.
-    const fx = (rep, miss, letter, what) => `<i class="ip-fx ${rep ? 'ok' : miss ? 'no' : 'wait'}" title="${esc(`${what}: ${rep ? 'сдан' : miss ? 'не сдан' : 'ещё не сдан'}`)}">${letter}</i>`;
+    const fx = (rep, miss, letter, what) => `<i class="ip-fx ins-rep ${rep ? 'ok' : miss ? 'no' : 'wait'}" title="${esc(`${what}: ${rep ? 'сдан' : miss ? 'не сдан' : 'ещё не сдан'}`)}">${letter}</i>`;
     const noteRow = (n) => li(`data-ip-note="${esc(n.id)}"`, n.person || 'объект', n.text, n.date === todayD ? 'сегодня' : fmtDate(n.date));
     // Разобранное дело уходит (ответ пользователя 07.12.2026: «Надо уведомить и повесить в дела. Регионал потом сам разберет»).
     const doneRow = (n) => noteRow(n).replace(/^<li>/, '<li class="ip-today-dn">')
