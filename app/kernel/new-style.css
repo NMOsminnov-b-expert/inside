@@ -302,6 +302,5 @@ body[data-page="scans"] .sc-back.btn.btn{display:revert-layer}
 body[data-page="inspections"] .ip-flag.ip-flag{padding:1px 6px}
 
 /* Закрытый ящик заметок не ловит клавишу Tab и программы чтения */
-.notes-drawer .drawer-inner{transition-property:transform,visibility}
 .notes-drawer:not(.open) .drawer-inner{visibility:hidden}
 :root:root body[data-page="docs"] .app .dd-meta-row>.muted:last-child{display:revert-layer}
