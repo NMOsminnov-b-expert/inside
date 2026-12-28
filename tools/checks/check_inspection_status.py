@@ -20,7 +20,7 @@
   * приёмка ЦОД не ставит «Удостоверен после осмотра»;
   * под шагом нет подписи, где осмотр (назначен, ждёт приёмки, на доосмотре).
 """
-from card_review import open_review, close_review, open_section, section, last_toast, certify, reopen
+from card_review import open_review, close_review, open_section, section, toast_after, certify, reopen
 
 NAME = 'статус от осмотра'
 
@@ -51,10 +51,7 @@ def accept(t, pg, oc, oi):
     if not btn.count():
         close_review(t)
         return ''
-    n = pg.locator('#toastWrap .toast').count()
-    btn.click()
-    t.wait_until("([n]) => document.querySelectorAll('#toastWrap .toast').length > n", [n])
-    msg = last_toast(pg)
+    msg = toast_after(t, lambda: btn.click())
     close_review(t)
     return msg
 

@@ -67,8 +67,16 @@ def toasts(pg):
     return pg.inner_text('#toastWrap') if pg.locator('#toastWrap').count() else ''
 
 
-def last_toast(pg):
-    return pg.evaluate("() => { const l = document.querySelectorAll('#toastWrap .toast'); return l.length ? l[l.length - 1].textContent : ''; }")
+def toast_after(t, action):
+    """Сообщение, которое появилось после действия (пусто — не появилось). Ловится наблюдателем: счёт показанных
+    ненадёжен — прежние сообщения исчезают, пока появляется новое."""
+    pg = t.page
+    pg.evaluate("""() => { window.__toastNew = []; if (window.__toastObs) window.__toastObs.disconnect();
+      window.__toastObs = new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => window.__toastNew.push(n.textContent))));
+      window.__toastObs.observe(document.querySelector('#toastWrap'), { childList: true }); }""")
+    action()
+    t.wait_until("() => window.__toastNew.length > 0")
+    return pg.evaluate("() => window.__toastNew[window.__toastNew.length - 1] || ''")
 
 
 def certify(t, route):
@@ -79,10 +87,8 @@ def certify(t, route):
     pg.evaluate("() => window.dispatchEvent(new CustomEvent('inside:redraw'))")
     if not t.wait_until("() => !!document.querySelector('[data-cr-certify]')", timeout=3000):
         return ''
-    n = pg.locator('#toastWrap .toast').count()
-    pg.click('[data-cr-certify]')
-    t.wait_until("([n]) => document.querySelectorAll('#toastWrap .toast').length > n", [n])
-    return last_toast(pg)
+    msg = toast_after(t, lambda: pg.click('[data-cr-certify]'))
+    return msg
 
 
 def reopen(t, route):
@@ -95,7 +101,5 @@ def reopen(t, route):
 def act(t, sel):
     """Щелчок по кнопке приёмки; возвращает текст появившегося сообщения."""
     pg = t.page
-    n = pg.locator('#toastWrap .toast').count()
-    pg.click(sel)
-    t.wait_until("([n]) => document.querySelectorAll('#toastWrap .toast').length > n", [n])
-    return last_toast(pg)
+    msg = toast_after(t, lambda: pg.click(sel))
+    return msg

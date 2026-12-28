@@ -17,7 +17,7 @@
 С 14.12.2026 приёмка — в карточке ОЦ (pages/inspection/cardReview.js): «Принять ОИ» принимает данные всех, кто
 вносил; приёмки и возврата по отдельному осмотрщику в карточке нет — сценарий их не проверяет.
 """
-from card_review import open_review, close_review, open_section, section, last_toast
+from card_review import open_review, close_review, open_section, section, toast_after
 from ip_plan import open_pane
 
 NAME = 'совместный осмотр: несколько осмотрщиков на ОЦ'
@@ -33,10 +33,8 @@ SESSION = "async ([p]) => (await import('./app/kernel/session.js')).session.set(
 
 def oi_accept(t, pg, key):
     """«Принять ОИ» в разделе закладки; возвращает сообщение."""
-    n = pg.locator('#toastWrap .toast').count()
-    section(pg, key).locator('[data-cr-oi-accept]').click()
-    t.wait_until("([n]) => document.querySelectorAll('#toastWrap .toast').length > n", [n])
-    return last_toast(pg)
+    msg = toast_after(t, lambda: section(pg, key).locator('[data-cr-oi-accept]').click())
+    return msg
 
 
 def run(t):
